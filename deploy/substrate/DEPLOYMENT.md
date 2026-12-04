@@ -7,8 +7,8 @@ Agent Substrate control plane with Counter Actor lifecycle checks.
 
 | Layer | How |
 |-------|-----|
-| Nodes + VMs + Kubernetes | [`deploy-k8s-g5k`](../deploy-k8s-g5k) (EnOSlib, kubeadm, Cilium) |
-| Certificate APIs, local PV, registry, Substrate | this directory (`deploy-grid5000`) |
+| Nodes + VMs + Kubernetes | [`../cluster-enoslib`](../cluster-enoslib) (EnOSlib, kubeadm, Cilium) |
+| Certificate APIs, local PV, registry, Substrate | this directory (`deploy/substrate`) |
 
 Agent Sandbox (`04-install-agent-sandbox.sh`) and OpenSandbox are **separate**
 platforms. Agent Substrate is the stack automated here.
@@ -19,7 +19,7 @@ On the Rennes frontend (`frennes`):
 
 ```bash
 ssh -J bjin@access.grid5000.fr bjin@rennes
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
 bash 01-deploy.sh
 bash 02-prepare.sh
@@ -53,19 +53,19 @@ Sync automation from this repository:
 
 ```bash
 # Example: Agent_Sandbox already on the node or copied via scp
-~/Agent_Sandbox/deploy-grid5000/sync-to-substrate.sh \
-  /root/sandbox-platforms/substrate/deploy-grid5000
+~/Agent_Sandbox/deploy/substrate/sync-to-substrate.sh \
+  /root/sandbox-platforms/substrate/deploy/substrate
 ```
 
-Alternatively keep scripts only in `~/Agent_Sandbox/deploy-grid5000` and set
+Alternatively keep scripts only in `~/Agent_Sandbox/deploy/substrate` and set
 `SUBSTRATE_REPO_ROOT=/root/sandbox-platforms/substrate` in `config.env`.
 
 ## Phase C — Configure
 
 ```bash
 cd /root/sandbox-platforms/substrate   # or ~/Agent_Sandbox
-cp deploy-grid5000/config.env.example deploy-grid5000/config.env
-$EDITOR deploy-grid5000/config.env
+cp deploy/substrate/config.env.example deploy/substrate/config.env
+$EDITOR deploy/substrate/config.env
 ```
 
 Important keys:
@@ -85,7 +85,7 @@ Important keys:
 ## Phase D — Automated deploy
 
 ```bash
-sudo deploy-grid5000/deploy-all.sh
+sudo deploy/substrate/deploy-all.sh
 ```
 
 What each stage does:
@@ -100,10 +100,10 @@ What each stage does:
 Rerun a single phase after a failure:
 
 ```bash
-sudo deploy-grid5000/02-deploy-infrastructure.sh
+sudo deploy/substrate/02-deploy-infrastructure.sh
 ```
 
-Logs: `deploy-grid5000/.logs/` (image digests filtered). Backups: `deploy-grid5000/.state/`.
+Logs: `deploy/substrate/.logs/` (image digests filtered). Backups: `deploy/substrate/.state/`.
 
 **Provenance and validation:** The deploy always rebuilds `ate-setup` from the current checkout. Save `.state/substrate-commit.txt`, `.state/substrate-source.patch`, `.state/go-version.txt`, and the binary SHA-256 files with each experiment record. A non-empty source patch is expected because the Grid'5000 adaptation modifies upstream tracked files. The optional worker-pull check requires root SSH and `crictl` on each Worker; when skipped, the verifier explicitly logs that the registry pull has **not** been tested. The Actor acceptance test uses a unique identity and records it in `.state/last-verify-actor.txt`; by default it leaves the Actor suspended for inspection.
 
@@ -120,4 +120,4 @@ Logs: `deploy-grid5000/.logs/` (image digests filtered). Backups: `deploy-grid50
 - Grid'5000 nodes are ephemeral; `/tmp` data is lost when the job ends.  
 - Registry hostNetwork + `Recreate` avoids stuck rolling updates on port 5000.  
 - Worker host keys change across redeploys; SSH helpers disable strict host-key checks.  
-- Tear down the K8s job with `deploy-k8s-g5k/03-delete.sh` when finished.
+- Tear down the K8s job with `deploy/cluster-enoslib/03-delete.sh` when finished.

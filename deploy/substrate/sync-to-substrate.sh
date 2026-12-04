@@ -7,7 +7,7 @@ set -o nounset
 set -o pipefail
 
 deploy_dir=$(cd -- "$(dirname -- "$0")" && pwd)
-dest=${1:-${SUBSTRATE_REPO_ROOT:-/root/sandbox-platforms/substrate/deploy-grid5000}}
+dest=${1:-${SUBSTRATE_REPO_ROOT:-/root/sandbox-platforms/substrate/deploy/substrate}}
 
 mkdir -p "$(dirname -- "$dest")"
 rsync -a --delete \
@@ -16,7 +16,7 @@ rsync -a --delete \
   --exclude 'config.env' \
   "$deploy_dir/" "$dest/"
 
-printf 'Synced deploy-grid5000 -> %s\n' "$dest"
+printf 'Synced deploy/substrate -> %s\n' "$dest"
 printf 'Next:\n'
 printf '  cp %s/config.env.example %s/config.env\n' "$dest" "$dest"
 printf '  # edit hosts / REGISTRY_ENDPOINT / SUBSTRATE_REPO_ROOT\n'

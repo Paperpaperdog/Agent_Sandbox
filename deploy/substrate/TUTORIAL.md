@@ -17,11 +17,11 @@ builds and node availability.
 
 | Component | Role |
 |-----------|------|
-| [`deploy-k8s-g5k`](../deploy-k8s-g5k) | Reserve nodes, create VMs, install Kubernetes + Cilium |
-| [`deploy-grid5000`](./) (this directory) | Enable cert APIs, local storage/registry, build & deploy Substrate, verify |
+| [`../cluster-enoslib`](../cluster-enoslib) | Reserve nodes, create VMs, install Kubernetes + Cilium |
+| [`deploy/substrate`](./) (this directory) | Enable cert APIs, local storage/registry, build & deploy Substrate, verify |
 
 > **Not the same as Agent Sandbox / OpenSandbox.** Those installers live under
-> `deploy-k8s-g5k` (`04-install-agent-sandbox.sh`, `05-install-opensandbox.sh`).
+> `../cluster-enoslib` (`04-install-agent-sandbox.sh`, `05-install-opensandbox.sh`).
 > This tutorial targets **Agent Substrate** only.
 
 ---
@@ -34,7 +34,7 @@ You need:
 2. This repository on the Rennes frontend (`frennes`), typically at
    `~/Agent_Sandbox`  
 3. One-time K8s bootstrap setup already done (venv, QCOW2 image, SSH keys) —
-   see [`../deploy-k8s-g5k/DEPLOYMENT.md`](../deploy-k8s-g5k/DEPLOYMENT.md)  
+   see [`../cluster-enoslib/DEPLOYMENT.md`](../cluster-enoslib/DEPLOYMENT.md)  
 4. The **Agent Substrate** git repository URL you are allowed to clone  
 
 Connect to the frontend:
@@ -54,7 +54,7 @@ All commands in this part run on the **frontend** (`frennes`), not on the VMs.
 ### 1.1 Activate the environment
 
 ```bash
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
 ```
 
@@ -129,28 +129,28 @@ ls go.mod cmd/ate-setup
 ### 2.3 Install the automation scripts
 
 From the frontend (or after copying `Agent_Sandbox` onto the node), sync
-`deploy-grid5000` into the Substrate tree:
+`deploy/substrate` into the Substrate tree:
 
 ```bash
 # Example from frennes, with root SSH to the CP:
-scp -r ~/Agent_Sandbox/deploy-grid5000 root@<CONTROL_PLANE_IP>:/tmp/deploy-grid5000
+scp -r ~/Agent_Sandbox/deploy/substrate root@<CONTROL_PLANE_IP>:/tmp/deploy-substrate
 
 # On the control plane:
-/tmp/deploy-grid5000/sync-to-substrate.sh /root/sandbox-platforms/substrate/deploy-grid5000
+/tmp/deploy-substrate/sync-to-substrate.sh /root/sandbox-platforms/substrate/deploy/substrate
 ```
 
 Or, if `~/Agent_Sandbox` is already available on the node:
 
 ```bash
-~/Agent_Sandbox/deploy-grid5000/sync-to-substrate.sh \
-  /root/sandbox-platforms/substrate/deploy-grid5000
+~/Agent_Sandbox/deploy/substrate/sync-to-substrate.sh \
+  /root/sandbox-platforms/substrate/deploy/substrate
 ```
 
 You should now have:
 
 ```text
-/root/sandbox-platforms/substrate/deploy-grid5000/deploy-all.sh
-/root/sandbox-platforms/substrate/deploy-grid5000/config.env.example
+/root/sandbox-platforms/substrate/deploy/substrate/deploy-all.sh
+/root/sandbox-platforms/substrate/deploy/substrate/config.env.example
 ...
 ```
 
@@ -160,8 +160,8 @@ You should now have:
 
 ```bash
 cd /root/sandbox-platforms/substrate
-cp deploy-grid5000/config.env.example deploy-grid5000/config.env
-$EDITOR deploy-grid5000/config.env
+cp deploy/substrate/config.env.example deploy/substrate/config.env
+$EDITOR deploy/substrate/config.env
 ```
 
 ### 3.1 Settings you must update each reservation
@@ -211,7 +211,7 @@ Still as **root** on the control plane:
 
 ```bash
 cd /root/sandbox-platforms/substrate
-sudo deploy-grid5000/deploy-all.sh
+sudo deploy/substrate/deploy-all.sh
 ```
 
 ### 4.1 What happens in each phase
@@ -225,10 +225,10 @@ sudo deploy-grid5000/deploy-all.sh
 | 4 | `04-deploy-substrate.sh` | Builds `ate-setup` / `kubectl-ate`, deploys podcertificate-controller, ate-system, atenet, and the Counter demo |
 | 5 | `05-verify.sh` | Waits for healthy pods; creates a Counter Actor; request → suspend → resume → request; asserts the counter advanced by 1 |
 
-Logs are written under `deploy-grid5000/.logs/`. Image digests are filtered from
+Logs are written under `deploy/substrate/.logs/`. Image digests are filtered from
 log output. Apiserver backups and reproducibility artifacts (upstream commit,
 local patch, Go version and binary SHA-256 hashes) live under
-`deploy-grid5000/.state/`. The installer **rebuilds** `ate-setup` on each run.
+`deploy/substrate/.state/`. The installer **rebuilds** `ate-setup` on each run.
 The strict worker image-pull check is optional; if it is disabled, its
 status file records **SKIPPED**, not a successful pull.
 
@@ -237,10 +237,10 @@ status file records **SKIPPED**, not a successful pull.
 Phases are safe to rerun. Example: infrastructure failed, then continue:
 
 ```bash
-sudo deploy-grid5000/02-deploy-infrastructure.sh
-sudo deploy-grid5000/03-apply-source-patches.sh
-sudo deploy-grid5000/04-deploy-substrate.sh
-sudo deploy-grid5000/05-verify.sh
+sudo deploy/substrate/02-deploy-infrastructure.sh
+sudo deploy/substrate/03-apply-source-patches.sh
+sudo deploy/substrate/04-deploy-substrate.sh
+sudo deploy/substrate/05-verify.sh
 ```
 
 Or simply re-run `deploy-all.sh` after fixing the underlying issue.
@@ -273,7 +273,7 @@ That means a **freshly named** Counter Actor handled a request, was suspended,
 resumed, answered again and preserved its application counter state. This is
 not by itself proof of full Tier 2 live process-memory restoration. The test
 Actor is left suspended by default, and its name is saved in
-`deploy-grid5000/.state/last-verify-actor.txt`. To automatically delete it,
+`deploy/substrate/.state/last-verify-actor.txt`. To automatically delete it,
 set `VERIFY_CLEANUP_ACTOR=true` only after confirming the pinned
 `kubectl ate delete actor` command works. A separate opt-in test can verify
 worker image pulling using root SSH and `crictl`.
@@ -292,7 +292,7 @@ kubectl ate get actor -a ate-demo-counter
 When the experiment is finished, delete the Grid'5000 job from the **frontend**:
 
 ```bash
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
 bash 03-delete.sh
 ```
@@ -310,7 +310,7 @@ Remember: data under `/tmp/agent-substrate-data` disappears with the nodes.
 | Registry rollout stuck | Rolling update with `hostNetwork` port 5000 | Ensure `manifests/registry.yaml` uses `strategy: Recreate` |
 | Workers cannot pull images | containerd not configured for `REGISTRY_ENDPOINT` | Set `CONFIGURE_WORKERS_OVER_SSH=true` if SSH works, or pre-configure workers; re-run `02-deploy-infrastructure.sh` |
 | Counter verify fails (state not preserved) | Demo not ready or Actor not resumed | `kubectl get workerpool -n ate-demo-counter`; re-run `05-verify.sh`; check `.logs/actor-proxy.log` |
-| `docker` errors during install | Unexpected Docker use | Only `docker info` is stubbed via `tools/docker`; ensure `PATH` puts `deploy-grid5000/tools` first during deploy |
+| `docker` errors during install | Unexpected Docker use | Only `docker info` is stubbed via `tools/docker`; ensure `PATH` puts `deploy/substrate/tools` first during deploy |
 
 For deeper operational notes, see [DEPLOYMENT.md](./DEPLOYMENT.md) and
 [README.md](./README.md).
@@ -321,14 +321,14 @@ For deeper operational notes, see [DEPLOYMENT.md](./DEPLOYMENT.md) and
 
 ```bash
 # Frontend: create K8s
-cd ~/Agent_Sandbox/deploy-k8s-g5k && source ~/venvs/g5k/bin/activate
+cd ~/Agent_Sandbox/deploy/cluster-enoslib && source ~/venvs/g5k/bin/activate
 bash 01-deploy.sh && bash 02-prepare.sh
 
 # Control plane: Substrate
 git clone <SUBSTRATE_GIT_URL> /root/sandbox-platforms/substrate
-sync-to-substrate.sh /root/sandbox-platforms/substrate/deploy-grid5000
+sync-to-substrate.sh /root/sandbox-platforms/substrate/deploy/substrate
 cd /root/sandbox-platforms/substrate
-cp deploy-grid5000/config.env.example deploy-grid5000/config.env
+cp deploy/substrate/config.env.example deploy/substrate/config.env
 # edit hosts / IPs
-sudo deploy-grid5000/deploy-all.sh
+sudo deploy/substrate/deploy-all.sh
 ```

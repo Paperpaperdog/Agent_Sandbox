@@ -3,19 +3,20 @@
 .git.bak/
 **/.git.bak/
 
-# EnOSlib / deploy runtime artifacts
-deploy-k8s-g5k/cp_node_list
-deploy-k8s-g5k/all_node_list
-deploy-k8s-g5k/kubefed_inventory_*.ini
-deploy-k8s-g5k/**/opensandbox-server-config.yaml
-
-# Agent Substrate deploy runtime
-deploy-grid5000/.logs/
-deploy-grid5000/.state/
-deploy-grid5000/config.env
+# deploy runtime (reservations / local config)
+deploy/oar_job_id
+deploy/all_node_list
+deploy/cp_node_list
+deploy/config.env
+deploy/cluster-enoslib/cp_node_list
+deploy/cluster-enoslib/all_node_list
+deploy/cluster-enoslib/kubefed_inventory_*.ini
+deploy/cluster-enoslib/**/opensandbox-server-config.yaml
+deploy/substrate/.logs/
+deploy/substrate/.state/
+deploy/substrate/config.env
 
 # Local experiment copies / secrets
-deploy-k8s-g5k-verify/
 .venv/
 venv/
 **/.python-grid5000.yaml

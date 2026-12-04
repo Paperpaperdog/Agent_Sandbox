@@ -17,7 +17,7 @@ fi
 source "$CONFIG_FILE"
 
 # Prefer an explicit substrate checkout. When these scripts are copied into the
-# substrate tree as deploy-grid5000/, the parent directory is used by default.
+# substrate tree as deploy/substrate/, the parent directory is used by default.
 if [[ -n "${SUBSTRATE_REPO_ROOT:-}" ]]; then
   REPO_ROOT=$(cd -- "$SUBSTRATE_REPO_ROOT" && pwd)
 else

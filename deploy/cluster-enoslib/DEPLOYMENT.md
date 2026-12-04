@@ -7,7 +7,7 @@
 ## Overview
 
 Complete deployment workflow for running Kubernetes and Agent Sandbox on
-Grid'5000 using the PRIM `deploy-k8s-g5k` scripts in this repository.
+Grid'5000 using the PRIM `deploy/cluster-enoslib` scripts in this repository.
 
 The guide distinguishes between:
 
@@ -20,7 +20,7 @@ Paths in this document match the current account:
 
 | Item | Path |
 |------|------|
-| Repo | `~/Agent_Sandbox/deploy-k8s-g5k` |
+| Repo | `~/Agent_Sandbox/deploy/cluster-enoslib` |
 | Python venv | `~/venvs/g5k` |
 | QCOW2 image | `~/images/debian13-k8s-large.qcow2` |
 | Grid'5000 login | `bjin` |
@@ -57,7 +57,7 @@ After the initial setup, most experiments only require:
 
 ```bash
 ssh -J bjin@access.grid5000.fr bjin@rennes
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
 bash 01-deploy.sh
 ```
@@ -95,14 +95,14 @@ From your laptop (example with ProxyJump):
 ```bash
 scp -r \
   -o ProxyJump=bjin@access.grid5000.fr \
-  ./deploy-k8s-g5k \
+  ./deploy/cluster-enoslib \
   bjin@rennes:~/Agent_Sandbox/
 ```
 
 On the frontend:
 
 ```bash
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 ls
 ```
 
@@ -253,7 +253,7 @@ number_k8s = 1
 ## Step 8 – Start the deployment
 
 ```bash
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
 bash 01-deploy.sh
 ```
@@ -524,7 +524,7 @@ kubectl get crd | grep sandbox || true
 
 ```bash
 exit   # back to frennes
-cd ~/Agent_Sandbox/deploy-k8s-g5k
+cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
 bash 03-delete.sh
 oarstat -u

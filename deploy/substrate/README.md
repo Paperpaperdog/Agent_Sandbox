@@ -1,7 +1,7 @@
-# deploy-grid5000 — Agent Substrate on Grid'5000
+# deploy/substrate — Agent Substrate on Grid'5000
 
 Automate Agent Substrate source build and deploy on an **existing** two-node
-Kubernetes cluster (after [`../deploy-k8s-g5k`](../deploy-k8s-g5k)).
+Kubernetes cluster (after [`../cluster-enoslib`](../cluster-enoslib)).
 
 ## Prerequisites
 
@@ -12,10 +12,10 @@ Kubernetes cluster (after [`../deploy-k8s-g5k`](../deploy-k8s-g5k)).
 
 ## End-to-end flow
 
-1. **Create the cluster** with `deploy-k8s-g5k` (frontend):
+1. **Create the cluster** with `../cluster-enoslib` (frontend):
 
    ```bash
-   cd ~/Agent_Sandbox/deploy-k8s-g5k
+   cd ~/Agent_Sandbox/deploy/cluster-enoslib
    source ~/venvs/g5k/bin/activate
    bash 01-deploy.sh
    bash 02-prepare.sh
@@ -29,18 +29,18 @@ Kubernetes cluster (after [`../deploy-k8s-g5k`](../deploy-k8s-g5k)).
    git clone <substrate-repo-url> /root/sandbox-platforms/substrate
 
    # From frennes, or after copying Agent_Sandbox onto the node:
-   ~/Agent_Sandbox/deploy-grid5000/sync-to-substrate.sh \
-     /root/sandbox-platforms/substrate/deploy-grid5000
+   ~/Agent_Sandbox/deploy/substrate/sync-to-substrate.sh \
+     /root/sandbox-platforms/substrate/deploy/substrate
    ```
 
 3. **Configure and deploy**:
 
    ```bash
    cd /root/sandbox-platforms/substrate
-   cp deploy-grid5000/config.env.example deploy-grid5000/config.env
+   cp deploy/substrate/config.env.example deploy/substrate/config.env
    # Set CONTROL_PLANE_HOST, WORKER_HOSTS, CONTROL_PLANE_IP,
    # REGISTRY_ENDPOINT, KO_REPOSITORY, and node hostnames from kubectl get nodes
-   sudo deploy-grid5000/deploy-all.sh
+   sudo deploy/substrate/deploy-all.sh
    ```
 
 - **Tutorial (step-by-step):** [TUTORIAL.md](./TUTORIAL.md)
@@ -57,7 +57,7 @@ Kubernetes cluster (after [`../deploy-k8s-g5k`](../deploy-k8s-g5k)).
 | `04-deploy-substrate.sh` | Build `ate-setup`, deploy control plane + optional Counter demo |
 | `05-verify.sh` | Health checks + Actor request / suspend / resume / state check |
 
-Phases can be rerun with the **same** pinned source revision and reservation settings. Logs: `deploy-grid5000/.logs/`. Local state: `.state/`.
+Phases can be rerun with the **same** pinned source revision and reservation settings. Logs: `deploy/substrate/.logs/`. Local state: `.state/`.
 
 **Reservation safety:** `config.env` is required; the scripts no longer silently use `config.env.example`. The kube-apiserver flag renderer merges existing flags (Kubernetes v1.35+) rather than replacing them. `03-apply-source-patches.sh` renders the current `REGISTRY_ENDPOINT` into a temporary patch; when the IP or upstream checkout changes, use a reviewed clean/pinned Substrate checkout. Do not blindly reset a tree containing other work. **This is still an offline-tested script change, not a new Grid'5000 deployment result.**
 

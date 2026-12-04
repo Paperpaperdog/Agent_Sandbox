@@ -5,7 +5,7 @@
 **Supervisor:** Chih-Kai Huang  
 **Canonical research source:** [Agent_Sandbox_Proposal](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal), commit [`0669cd4`](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/commit/0669cd459a7e5d38d582df73300b563dd1d74529).
 
-This directory places the **full research plan next to its Grid'5000 deployment implementation**. It is a dated, reviewable copy, **not** a replacement for the canonical proposal repository and **not** automatically synchronized. The current deployment scripts remain in [`deploy-k8s-g5k`](../deploy-k8s-g5k) and [`deploy-grid5000`](../deploy-grid5000).
+This directory places the **full research plan next to its Grid'5000 deployment implementation**. It is a dated, reviewable copy, **not** a replacement for the canonical proposal repository and **not** automatically synchronized. The current deployment scripts live under [`deploy/`](../deploy) (cluster bootstrap + four platforms).
 
 ## Current implementation plan — Weeks 6–7 (6 December 2026)
 
@@ -77,11 +77,11 @@ Record actual cache/warm-pool preparation, CNI/runtime, image and resource setti
 
 ## 6. Implementation status versus proposed experiments
 
-**Repository source status (23 November 2026):** EnOSlib/VM Kubernetes bootstrap exists; the Agent Sandbox and OpenSandbox install helpers exist; Agent Substrate has automated multi-phase installation and Counter Actor suspend/resume smoke-test **code**, with source/version capture and CI for Bash, ShellCheck and Python unit tests. See [deployment guide](../deploy-grid5000/README.md) and [GitHub Actions workflow](../.github/workflows/substrate-deployment-checks.yml).
+**Repository source status (23 November 2026):** EnOSlib/VM Kubernetes bootstrap exists; the Agent Sandbox and OpenSandbox install helpers exist; Agent Substrate has automated multi-phase installation and Counter Actor suspend/resume smoke-test **code**, with source/version capture and CI for Bash, ShellCheck and Python unit tests. See [deployment guide](../deploy/substrate/README.md) and [GitHub Actions workflow](../.github/workflows/substrate-deployment-checks.yml).
 
 **Not established by the repository:** a clean current Grid'5000 reservation independently rerunning the revised scripts; a cross-platform `acquire/execute/release` task adapter; frozen A/B input images and task subsets; full monitoring and reproducible repeated A/B/C performance results. Existing Counter continuity is **not** proof of arbitrary process-memory restoration.
 
-The default `deploy-k8s-g5k/00-config.toml` is a **small VM PoC** (one physical server, one 8-vCPU/16-GiB control-plane VM and one 8-vCPU/16-GiB worker VM), not the preferred final one-control-plane/two-worker research topology. See [parameter and capacity gates](parameter-rationale.md) before declaring N=10/50/200 feasible.
+The default `deploy/cluster-enoslib/00-config.toml` is a **small VM PoC** (one physical server, one 8-vCPU/16-GiB control-plane VM and one 8-vCPU/16-GiB worker VM), not the preferred final one-control-plane/two-worker research topology. See [parameter and capacity gates](parameter-rationale.md) before declaring N=10/50/200 feasible.
 
 ## 7. Next experimental gates
 

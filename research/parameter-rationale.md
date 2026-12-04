@@ -133,7 +133,7 @@ For staggered **C1** the next user request is scheduled **300 s after that user'
 
 ## 6. Grid'5000 feasibility and next actions
 
-The current deployment script's [`00-config.toml`](../deploy-k8s-g5k/00-config.toml) reserves **one physical server** hosting an **8-vCPU/16-GiB control-plane VM and one 8-vCPU/16-GiB worker VM** for a default three-hour period. That is a **small PoC**, not the proposed final one-control-plane + two homogeneous-worker experimental topology. Actual allocatable worker resources are **less** than the VM totals once Kubernetes and other Pods are accounted for.
+The current deployment script's [`00-config.toml`](../cluster-enoslib/00-config.toml) reserves **one physical server** hosting an **8-vCPU/16-GiB control-plane VM and one 8-vCPU/16-GiB worker VM** for a default three-hour period. That is a **small PoC**, not the proposed final one-control-plane + two homogeneous-worker experimental topology. Actual allocatable worker resources are **less** than the VM totals once Kubernetes and other Pods are accounted for.
 
 Before the first comparable experiment: pin Kubernetes/runtime platform commits; verify all task images and state contracts; choose schedulable resource cells; test no-load and a small known load; verify worker image pulls, persistent data, API counters, CPU/memory series and complete failure logs; repeat comparable conditions; then increase N only subject to observed headroom.
 
