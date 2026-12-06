@@ -433,8 +433,8 @@ Parallelize independent work but do not split the main experiment into two separ
 ### Execution checklist
 
 - [x] T0 — Resolve live path references, validate Substrate source-root/sync handling and run migrated script offline checks. Evidence: [`t0_migration_audit.md`](t0_migration_audit.md). Runtime redeploy remains open under T2.
-- [ ] T1 — Confirm digest-pinned image can be pulled and run, including worker access.
-- [ ] T1 — Inspect actual 15 steps, replay semantics and provenance.
+- [~] T1 — Digest-pinned image pull blocked on `frennes` (no Docker; Artifact Registry anonymous 401). Scaffolding + catalog/API provenance recorded in [`t1_artifact_access.md`](t1_artifact_access.md); worker access still open.
+- [~] T1 — Replay API semantics documented from pinned `replay.py`; actual 15-step inventory waiting on successful `/trace.json` extraction.
 - [ ] T2 — Revalidate Grid'5000, Kubernetes and Substrate deployment/Counter acceptance.
 - [ ] T2 — Reproduce upstream Django four-cycle benchmark or document blocker.
 - [ ] T3 — Reproduce one EvoCode Oracle task or record a source-level walkthrough/blocker.

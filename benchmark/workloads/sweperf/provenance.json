@@ -1,0 +1,20 @@
+{
+  "arch": "x86_64",
+  "blocker": "docker not found on frennes; cannot pull or extract django-11099",
+  "catalog_source": "https://github.com/agent-substrate/substrate/blob/7319f1afa2ac90c8224117463f13f7bf782f63ac/benchmarking/workloads/manifests/sweperf/sweperf-images.json",
+  "detail": "Install/use a Docker-capable host or Grid'5000 worker with credentials, then re-run.",
+  "docker_available": false,
+  "expected_steps_from_catalog": 15,
+  "host": "frennes",
+  "image_digest": "sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
+  "image_ref": "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
+  "inspected_at_utc": "2026-12-06T16:13:42Z",
+  "platform": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
+  "registry_anonymous_pull": "unauthorized",
+  "replay_source": "https://github.com/gke-labs/sweperf/blob/c30c0d6d347d5715a48c543992f90363659fc6ef/generate-images/replay.py",
+  "run_dir": "/home/bjin/Agent_Sandbox/benchmark/workloads/sweperf/.cache/run-20261206T161341Z",
+  "status": "blocked_no_docker",
+  "task": "django-11099",
+  "trace_path": "/home/bjin/Agent_Sandbox/benchmark/workloads/sweperf/trace.json",
+  "trace_present": false
+}

@@ -1,0 +1,23 @@
+# Scenario A configuration (Week 5 canonical protocol).
+# Image digest is pinned; do not substitute mutable tags.
+
+scenario: A
+protocol_source: https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/scenario_a_unified_protocol.md
+
+workload:
+  name: django-11099
+  image: us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea
+  expected_steps: 15
+  ranges:
+    - {cycle: 1, start_step: 1, end_step: 4}
+    - {cycle: 2, start_step: 5, end_step: 8}
+    - {cycle: 3, start_step: 9, end_step: 12}
+    - {cycle: 4, start_step: 13, end_step: 15}
+  disable_internal_sleep: true
+  idle_gap_seconds: 243
+  observe_native_idle_policy: true
+
+resources:
+  # Template limits from upstream Django ActorTemplate; confirm against live YAML.
+  cpu: "2"
+  memory: 4Gi

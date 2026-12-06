@@ -23,3 +23,8 @@ venv/
 *.py[cod]
 **/.python-grid5000.yaml
 *.qcow2
+
+# Benchmark artifacts (may be large / redistribution-restricted)
+benchmark/workloads/sweperf/trace.json
+benchmark/workloads/sweperf/.cache/
+results/
