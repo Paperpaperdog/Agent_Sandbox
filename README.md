@@ -12,6 +12,11 @@ Typical order: create the cluster with `deploy-k8s-g5k`, then run `deploy-grid50
 
 **Tutorial:** [deploy-grid5000/TUTORIAL.md](./deploy-grid5000/TUTORIAL.md) — English walkthrough from Kubernetes to verified Agent Substrate.
 
+## Current implementation priority — Weeks 6–7 (December 2026)
+
+- [**Detailed Scenario A implementation and validation roadmap**](./research/weeks/week-06-07/scenario_a_implementation_plan.md) — upstream reproduction, pinned Django artifact and trace inspection, cumulative reference checks, shared driver, Native Pod/Substrate adapters, matched pilots, metrics, proposed repository structure, two-week schedule and acceptance gates.
+- [**Canonical selected Scenario A protocol (1 December 2026)**](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/scenario_a_unified_protocol.md) — one 15-step trace, four cycles, three 243 s idle gaps and native policy observation. This supersedes older Scenario A plans in the historical Week 4 snapshot below. Implementation and measured feasibility are still pending.
+
 ## Research proposal and Week 4 materials
 
 The full **Agent Sandbox Lifecycle Churn** plan is available in [research/README.md](./research/README.md):
