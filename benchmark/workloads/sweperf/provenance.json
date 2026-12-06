@@ -1,20 +1,45 @@
 {
-  "arch": "x86_64",
-  "blocker": "docker not found on frennes; cannot pull or extract django-11099",
-  "catalog_source": "https://github.com/agent-substrate/substrate/blob/7319f1afa2ac90c8224117463f13f7bf782f63ac/benchmarking/workloads/manifests/sweperf/sweperf-images.json",
-  "detail": "Install/use a Docker-capable host or Grid'5000 worker with credentials, then re-run.",
-  "docker_available": false,
-  "expected_steps_from_catalog": 15,
-  "host": "frennes",
-  "image_digest": "sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
-  "image_ref": "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
-  "inspected_at_utc": "2026-12-06T16:13:42Z",
-  "platform": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
-  "registry_anonymous_pull": "unauthorized",
-  "replay_source": "https://github.com/gke-labs/sweperf/blob/c30c0d6d347d5715a48c543992f90363659fc6ef/generate-images/replay.py",
-  "run_dir": "/home/bjin/Agent_Sandbox/benchmark/workloads/sweperf/.cache/run-20261206T161341Z",
-  "status": "blocked_no_docker",
   "task": "django-11099",
-  "trace_path": "/home/bjin/Agent_Sandbox/benchmark/workloads/sweperf/trace.json",
-  "trace_present": false
+  "expected_steps_from_catalog": 15,
+  "status": "trace_regenerated_from_public_traj_not_digest_verified",
+  "detail": "Extracted 15 commands via gke-labs/sweperf generate.py from the public SWE-bench verified trajectory. NOT proven identical to the Artifact Registry image digest contents.",
+  "image_ref_pinned": "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
+  "image_digest_pinned": "sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
+  "image_pull_status": "blocked_registry_iam",
+  "trajectory_source": "https://swe-bench-submissions.s3.amazonaws.com/verified/20251120_livesweagent_gemini-3-pro-preview/trajs/django__django-11099/django__django-11099.traj.json",
+  "trajectory_run": "20251120_livesweagent_gemini-3-pro-preview",
+  "generator": "gke-labs/sweperf generate-images/generate.py --local-trajs-dir",
+  "generator_workdir": "/home/bjin/sweperf-rebuild/django-11099/sweperf",
+  "trace_path": "/home/bjin/Agent_Sandbox/benchmark/workloads/sweperf/trace.regenerated-from-traj.json",
+  "trace_present": true,
+  "trace_sha256": "d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68",
+  "trace_bytes": 6636,
+  "trace_entry_count": 15,
+  "trace_entry_type": "string",
+  "catalog_source": "https://github.com/agent-substrate/substrate/blob/7319f1afa2ac90c8224117463f13f7bf782f63ac/benchmarking/workloads/manifests/sweperf/sweperf-images.json",
+  "replay_source": "https://github.com/gke-labs/sweperf/blob/c30c0d6d347d5715a48c543992f90363659fc6ef/generate-images/replay.py",
+  "inspected_at_utc": "2026-12-06T16:31:00Z",
+  "host": "frennes",
+  "cycle_ranges": [
+    {
+      "cycle": 1,
+      "start_step": 1,
+      "end_step": 4
+    },
+    {
+      "cycle": 2,
+      "start_step": 5,
+      "end_step": 8
+    },
+    {
+      "cycle": 3,
+      "start_step": 9,
+      "end_step": 12
+    },
+    {
+      "cycle": 4,
+      "start_step": 13,
+      "end_step": 15
+    }
+  ]
 }

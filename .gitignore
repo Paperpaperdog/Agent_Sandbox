@@ -25,9 +25,11 @@ venv/
 *.qcow2
 
 # Benchmark artifacts (may be large / redistribution-restricted)
+# Digested image extract stays local until licensing/redistribution is reviewed.
 benchmark/workloads/sweperf/trace.json
 benchmark/workloads/sweperf/.cache/
 results/
+# Regenerated-from-public-traj traces may be committed with explicit provenance.
 
 # Cloud credentials (never commit)
 **/secrets/

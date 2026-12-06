@@ -2,7 +2,7 @@
 
 **Date:** 6 December 2026  
 **Host:** `frennes` (Grid'5000 frontend, `x86_64`)  
-**Git:** post-`ce37b64` working tree with `benchmark/` scaffolding
+**Git:** includes regenerated-trace import after `df7af86`
 
 ## Goal
 
@@ -17,71 +17,66 @@ task: django-11099
 expected_steps: 15
 ```
 
-Catalog confirmation (upstream commit `7319f1a`):
-[`sweperf-images.json`](https://github.com/agent-substrate/substrate/blob/7319f1afa2ac90c8224117463f13f7bf782f63ac/benchmarking/workloads/manifests/sweperf/sweperf-images.json)
-lists `django-11099` with this digest and `"steps": 15`.
+## Path taken: regenerate commands from the public trajectory
 
-## What was created in-repo
+Direct Artifact Registry pull remains blocked (`IAM_PERMISSION_DENIED` /
+anonymous 401). Instead, the public SWE-bench verified trajectory was
+downloaded and converted with upstream `generate.py`:
 
-| Path | Role |
+| Item | Value |
 | --- | --- |
-| [`benchmark/README.md`](../../../benchmark/README.md) | Module entry |
-| [`benchmark/configs/scenario_a.yaml`](../../../benchmark/configs/scenario_a.yaml) | Pinned digest / ranges / idle |
-| [`benchmark/workloads/sweperf/inspect_artifact.sh`](../../../benchmark/workloads/sweperf/inspect_artifact.sh) | Pull → inspect → extract `/trace.json` |
-| [`benchmark/workloads/sweperf/analyze_trace.py`](../../../benchmark/workloads/sweperf/analyze_trace.py) | Build 15-step inventory once trace exists |
-| [`benchmark/workloads/sweperf/client.py`](../../../benchmark/workloads/sweperf/client.py) | Minimal `/execute` + `/status` helpers |
-| [`benchmark/workloads/sweperf/replay_api_notes.md`](../../../benchmark/workloads/sweperf/replay_api_notes.md) | Engine semantics from pinned `replay.py` |
-| [`benchmark/workloads/sweperf/provenance.json`](../../../benchmark/workloads/sweperf/provenance.json) | Machine-readable access status |
+| Trajectory URL | `https://swe-bench-submissions.s3.amazonaws.com/verified/20251120_livesweagent_gemini-3-pro-preview/trajs/django__django-11099/django__django-11099.traj.json` |
+| Run name | `20251120_livesweagent_gemini-3-pro-preview` (SWE-perf generator default) |
+| Generator | `gke-labs/sweperf` `generate-images/generate.py --local-trajs-dir ... --workers 1` |
+| Workdir | `/home/bjin/sweperf-rebuild/django-11099/sweperf` |
+| Output | `django__django-11099_trace.json` → repo copy `benchmark/workloads/sweperf/trace.regenerated-from-traj.json` |
+| Trace SHA-256 | `d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68` |
+| Entry count / type | **15** / JSON string commands |
 
-`trace.json` is gitignored until redistribution/licensing is reviewed.
+### Cycle mapping (Scenario A protocol)
 
-## Actual access attempts on `frennes`
+| Cycle | Steps | Role (high level) |
+| --- | --- | --- |
+| 1 | 1–4 | Explore layout; add `edit_file.py`; locate/read `validators.py` |
+| 2 | 5–8 | Write/run reproducer; patch regex `^...$` → `\A...\Z`; re-run |
+| 3 | 9–12 | Harden reproducer (Django settings / broader cases); re-run |
+| 4 | 13–15 | Re-read validators; cleanup helper scripts; final git diff submit |
+
+Full inventory: [`step_inventory.md`](../../../benchmark/workloads/sweperf/step_inventory.md) /
+[`step_inventory.json`](../../../benchmark/workloads/sweperf/step_inventory.json).
+
+## Important caveat (not a digest success)
+
+This trace is **derived from the public trajectory**, using the same generator
+family as SWE-perf. It is **not** yet proven byte-identical to `/trace.json`
+inside the pinned Artifact Registry digest. Until a successful pull+extract of
+that digest compares equal (or an authorized mirror of the same digest is
+inspected), Scenario A evidence must label this as:
+
+`trace_regenerated_from_public_traj_not_digest_verified`
+
+Do **not** claim upstream image reproduction solely from this file.
+
+## Registry auth status
 
 | Check | Result |
 | --- | --- |
-| `docker` / `podman` / `nerdctl` | **Not installed** |
-| Anonymous manifest GET to Artifact Registry | **HTTP 401** `UNAUTHORIZED` / no anonymous token |
-| Upstream catalog metadata | **OK** — digest and step count confirmed |
-| Upstream `replay.py` API read | **OK** — notes recorded; no invented django commands |
+| User-space `gcloud` | Installed (`~/tools/google-cloud-sdk`) |
+| Credentialed account with `gke-substrate-release` reader | Still missing / IAM denied on attempted paths |
+| Docker on `frennes` | Absent |
+| Auth playbook | [`AUTH.md`](../../../benchmark/workloads/sweperf/AUTH.md) |
 
-`bash benchmark/workloads/sweperf/inspect_artifact.sh` therefore exits with
-`blocked_no_docker` and refreshes `provenance.json`.
+## In-repo artifacts
 
-## Actionable blocker (not a success claim)
-
-To close the T1 gate (exact digest contents + 15-step inventory):
-
-1. Use a **Docker-capable** host (Grid'5000 node/VM with Docker or containerd+nerdctl, or an authorized workstation).
-2. Authenticate to `us-docker.pkg.dev` (typically `gcloud auth configure-docker` / service account with `Artifact Registry Reader`), **or** obtain an authorized mirror/cache of the same digest.
-3. Re-run:
-
-```bash
-cd ~/Agent_Sandbox
-bash benchmark/workloads/sweperf/inspect_artifact.sh
-python3 benchmark/workloads/sweperf/analyze_trace.py
-```
-
-4. Separately verify the same digest can be pulled on the **Grid'5000 worker runtime** that will run Native Pod / Substrate pilots (frontend success alone is insufficient).
-
-## What is explicitly not claimed
-
-- The 15 concrete django commands are **not** listed here (image contents not extracted).
-- No assertion contract derived yet (blocked on trace).
-- No worker-runtime pull proof yet.
-- Replay API notes describe the engine only.
-
-## Credential follow-up (6 December 2026, later same day)
-
-| Item | Status |
+| Path | Role |
 | --- | --- |
-| User-space `gcloud` (`~/tools/google-cloud-sdk`, v594.0.1) | Installed on `frennes` |
-| Credentialed GCP account | **None** (`gcloud auth list` empty) |
-| Docker on `frennes` | Still absent (`docker.io` available via apt, needs root/node) |
-| Auth helper | [`configure_registry_auth.sh`](../../../benchmark/workloads/sweperf/configure_registry_auth.sh) + [`AUTH.md`](../../../benchmark/workloads/sweperf/AUTH.md) |
-
-**Still required from a human with GCP access:** complete `gcloud auth login` (or provide a reader SA key outside git), then either pull `gke-substrate-release` directly or `sweperf copy-images` into an owned project. No repository script can grant IAM on Google's project.
+| `benchmark/workloads/sweperf/trace.regenerated-from-traj.json` | 15 commands (committed, provenance-labeled) |
+| `benchmark/workloads/sweperf/step_inventory.{md,json}` | Step/cycle inventory |
+| `benchmark/workloads/sweperf/provenance.json` | Machine-readable status |
+| `benchmark/workloads/sweperf/replay_api_notes.md` | Engine API from pinned `replay.py` |
+| `benchmark/workloads/sweperf/inspect_artifact.sh` | Still the path for digest-verified extract when IAM+Docker exist |
 
 ## Gate status
 
-- **Partial:** scaffolding + catalog/API provenance + reproducible blocker documented; `gcloud` ready for login.
-- **Open:** GCP identity with registry read, Docker-capable pull host, `/trace.json` extraction, 15-step inventory, worker pull check.
+- **Advanced:** 15 contiguous steps identified and inventoried from a public traj + official generator.
+- **Still open:** digest-pinned image pull/extract, equality check vs regenerated trace, worker-runtime pull proof, T4 assertions from a live reference run.
