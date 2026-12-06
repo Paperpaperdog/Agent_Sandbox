@@ -121,10 +121,10 @@ Do a narrow review before relying on the newly organized installation workflow. 
 | Observed issue / risk | Required action |
 | --- | --- |
 | Older roadmap links and proposed tree referred to `deploy-k8s-g5k/` and `deploy-grid5000/`. | This document now points at `deploy/cluster-enoslib/` and `deploy/substrate/`; audit remaining live references elsewhere and preserve genuinely historical references with context. |
-| [Substrate tutorial](../../../deploy/substrate/TUTORIAL.md) still describes Agent Sandbox/OpenSandbox installers under `../cluster-enoslib` with former `04-install-agent-sandbox.sh` / `05-install-opensandbox.sh` names. | Update to the current `deploy/agent-sandbox/install.sh` and `deploy/opensandbox/install-batch.sh` paths; audit quick-reference commands and local/remote execution locations. |
-| [Substrate lib.sh](../../../deploy/substrate/lib.sh) fallback is `DEPLOY_DIR/..`; when synchronized under `<substrate checkout>/deploy/substrate`, this resolves to `<checkout>/deploy`, not the source root. | Review default root resolution (two parent levels for that layout) and validate the resulting checkout has `go.mod` and expected source files. Keep explicit `SUBSTRATE_REPO_ROOT` working; fail closed if ambiguous. |
-| [sync-to-substrate.sh](../../../deploy/substrate/sync-to-substrate.sh) uses `rsync --delete`; an inferred destination based directly on `SUBSTRATE_REPO_ROOT` can be unsafe if that variable is the checkout root. | Use an explicit destination ending in `/deploy/substrate` inside the verified upstream checkout, inspect/dry-run before sync, and review guards against syncing into a checkout root or unrelated directory. Never reset or delete unrelated user files. |
-| [CI](../../../.github/workflows/substrate-deployment-checks.yml) passes for Substrate only. | Run syntax checks on other migrated/new Shell scripts; review path dependencies, permissions and safe config handling. Broader offline coverage is useful but should not block artifact work. |
+| [Substrate tutorial](../../../deploy/substrate/TUTORIAL.md) previously described Agent Sandbox/OpenSandbox installers under `../cluster-enoslib` with former `04-install-agent-sandbox.sh` / `05-install-opensandbox.sh` names. | **Fixed in T0:** docs now point at `deploy/agent-sandbox/install.sh` and `deploy/opensandbox/install-batch.sh` / `install-fsb.sh`. |
+| [Substrate lib.sh](../../../deploy/substrate/lib.sh) fallback was `DEPLOY_DIR/..`; when synchronized under `<substrate checkout>/deploy/substrate`, this resolved to `<checkout>/deploy`, not the source root. | **Fixed in T0:** `tools/path-safety.sh` resolves two parents when `go.mod` is present, keeps explicit `SUBSTRATE_REPO_ROOT`, and fails closed if ambiguous. Covered by offline unit tests. |
+| [sync-to-substrate.sh](../../../deploy/substrate/sync-to-substrate.sh) used `rsync --delete`; an inferred destination based directly on `SUBSTRATE_REPO_ROOT` was unsafe if that variable was the checkout root. | **Fixed in T0:** destination must be `<checkout>/deploy/substrate` (checkout root is rewritten), `--dry-run` supported, unrelated/relative paths rejected. Covered by offline unit tests. |
+| [CI](../../../.github/workflows/substrate-deployment-checks.yml) passes for Substrate only. | **Offline T0:** `bash -n` over `deploy/**/*.sh` and Substrate unit tests run locally. ShellCheck was unavailable on the audit host; CI remains Substrate-scoped and should not block T1. |
 
 On a clean checkout, after ensuring no local work would be overwritten, suggested non-mutating checks:
 
@@ -432,7 +432,7 @@ Parallelize independent work but do not split the main experiment into two separ
 
 ### Execution checklist
 
-- [ ] T0 — Resolve live path references, validate Substrate source-root/sync handling and run migrated script offline checks.
+- [x] T0 — Resolve live path references, validate Substrate source-root/sync handling and run migrated script offline checks. Evidence: [`t0_migration_audit.md`](t0_migration_audit.md). Runtime redeploy remains open under T2.
 - [ ] T1 — Confirm digest-pinned image can be pulled and run, including worker access.
 - [ ] T1 — Inspect actual 15 steps, replay semantics and provenance.
 - [ ] T2 — Revalidate Grid'5000, Kubernetes and Substrate deployment/Counter acceptance.

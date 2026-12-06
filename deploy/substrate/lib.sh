@@ -16,21 +16,6 @@ fi
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
 
-# Prefer an explicit substrate checkout. When these scripts are copied into the
-# substrate tree as deploy/substrate/, the parent directory is used by default.
-if [[ -n "${SUBSTRATE_REPO_ROOT:-}" ]]; then
-  REPO_ROOT=$(cd -- "$SUBSTRATE_REPO_ROOT" && pwd)
-else
-  REPO_ROOT=$(cd -- "$DEPLOY_DIR/.." && pwd)
-fi
-
-export KUBECONFIG
-export PATH="/usr/local/go/bin:/root/go/bin:$PATH"
-
-STATE_DIR=${STATE_DIR:-$DEPLOY_DIR/.state}
-LOG_DIR=${LOG_DIR:-$DEPLOY_DIR/.logs}
-mkdir -p "$STATE_DIR" "$LOG_DIR"
-
 log() {
   printf '[grid5000] %s\n' "$*"
 }
@@ -39,6 +24,20 @@ die() {
   printf '[grid5000] ERROR: %s\n' "$*" >&2
   exit 1
 }
+
+# Prefer an explicit substrate checkout. When these scripts live at
+# <checkout>/deploy/substrate/, resolve two parents (not one) via path-safety.
+# shellcheck source=tools/path-safety.sh
+source "$DEPLOY_DIR/tools/path-safety.sh"
+REPO_ROOT=$(resolve_substrate_repo_root "$DEPLOY_DIR" "${SUBSTRATE_REPO_ROOT:-}") ||
+  die "failed to resolve Substrate source root"
+
+export KUBECONFIG
+export PATH="/usr/local/go/bin:/root/go/bin:$PATH"
+
+STATE_DIR=${STATE_DIR:-$DEPLOY_DIR/.state}
+LOG_DIR=${LOG_DIR:-$DEPLOY_DIR/.logs}
+mkdir -p "$STATE_DIR" "$LOG_DIR"
 
 # Check required configuration before starting any mutating phase.
 for variable in CONTROL_PLANE_HOST CONTROL_PLANE_IP WORKER_HOSTS KUBECONFIG REGISTRY_ENDPOINT KO_REPOSITORY KUBE_CONTEXT ROLLOUT_TIMEOUT; do

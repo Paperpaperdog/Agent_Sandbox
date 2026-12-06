@@ -21,7 +21,9 @@ builds and node availability.
 | [`deploy/substrate`](./) (this directory) | Enable cert APIs, local storage/registry, build & deploy Substrate, verify |
 
 > **Not the same as Agent Sandbox / OpenSandbox.** Those installers live under
-> `../cluster-enoslib` (`04-install-agent-sandbox.sh`, `05-install-opensandbox.sh`).
+> [`../agent-sandbox/install.sh`](../agent-sandbox/install.sh) and
+> [`../opensandbox/install-batch.sh`](../opensandbox/install-batch.sh)
+> (Fast Sandbox: [`../opensandbox/install-fsb.sh`](../opensandbox/install-fsb.sh)).
 > This tutorial targets **Agent Substrate** only.
 
 ---

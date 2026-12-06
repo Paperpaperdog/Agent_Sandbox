@@ -113,15 +113,19 @@ Expected files:
 01-deploy.sh
 02-prepare.sh
 03-delete.sh
-04-install-agent-sandbox.sh
-05-install-opensandbox.sh
 create-cluster.py
 delete-cluster.py
 k8s.yml
 README.md
 DEPLOYMENT.md
-examples/
 ```
+
+Platform installers now live beside this directory:
+
+- Agent Sandbox: [`../agent-sandbox/install.sh`](../agent-sandbox/install.sh)
+- OpenSandbox Batch: [`../opensandbox/install-batch.sh`](../opensandbox/install-batch.sh)
+- OpenSandbox Fast Sandbox: [`../opensandbox/install-fsb.sh`](../opensandbox/install-fsb.sh)
+- Agent Substrate: [`../substrate/deploy-all.sh`](../substrate/deploy-all.sh)
 
 ---
 
@@ -351,8 +355,8 @@ kubectl rollout status \
 From this repo on the frontend you can also:
 
 ```bash
-scp 04-install-agent-sandbox.sh root@<CP_IP>:
-ssh root@<CP_IP> bash 04-install-agent-sandbox.sh
+scp ../agent-sandbox/install.sh root@<CP_IP>:
+ssh root@<CP_IP> bash install.sh
 ```
 
 ---
@@ -560,10 +564,10 @@ Charts live under `manifests/charts/` (not `./charts`).
 
 ## Step 27 – Install with the helper script
 
-From this repo, after copying `05-install-opensandbox.sh` to the CP:
+From this repo, after copying `../opensandbox/install-batch.sh` to the CP:
 
 ```bash
-bash 05-install-opensandbox.sh
+bash install-batch.sh
 ```
 
 Or manually:

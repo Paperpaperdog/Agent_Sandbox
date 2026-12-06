@@ -10,8 +10,9 @@ Agent Substrate control plane with Counter Actor lifecycle checks.
 | Nodes + VMs + Kubernetes | [`../cluster-enoslib`](../cluster-enoslib) (EnOSlib, kubeadm, Cilium) |
 | Certificate APIs, local PV, registry, Substrate | this directory (`deploy/substrate`) |
 
-Agent Sandbox (`04-install-agent-sandbox.sh`) and OpenSandbox are **separate**
-platforms. Agent Substrate is the stack automated here.
+Agent Sandbox ([`../agent-sandbox/install.sh`](../agent-sandbox/install.sh)) and
+OpenSandbox ([`../opensandbox/`](../opensandbox/)) are **separate** platforms.
+Agent Substrate is the stack automated here.
 
 ## Phase A — Kubernetes cluster
 

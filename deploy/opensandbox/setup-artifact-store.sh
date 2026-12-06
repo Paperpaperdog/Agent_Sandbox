@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy RustFS (S3) as service/minio + publish credentials + agent registry.
-# Run on the control plane after 04-install-opensandbox-fsb.sh.
+# Run on the control plane after install-fsb.sh / deploy-all.sh.
 set -euo pipefail
 # shellcheck disable=SC1091
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

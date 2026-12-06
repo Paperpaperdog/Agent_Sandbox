@@ -57,5 +57,5 @@ REMOTE
 
 log "Cluster Ready. Copy kubeconfig tip:"
 echo "  ssh root@${CP}  # then: export KUBECONFIG=/etc/kubernetes/admin.conf"
-echo "Next on control plane: bash 04-install-opensandbox-fsb.sh"
-echo "(scp this directory to the CP, or run remaining scripts via ssh)"
+echo "Next on control plane: bash ../opensandbox/install-fsb.sh"
+echo "(or: bash ../opensandbox/deploy-all.sh — scp deploy/ onto the CP first)"

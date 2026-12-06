@@ -19,5 +19,7 @@ deploy/substrate/config.env
 # Local experiment copies / secrets
 .venv/
 venv/
+**/__pycache__/
+*.py[cod]
 **/.python-grid5000.yaml
 *.qcow2

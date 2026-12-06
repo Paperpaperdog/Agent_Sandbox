@@ -28,9 +28,13 @@ Kubernetes cluster (after [`../cluster-enoslib`](../cluster-enoslib)).
    mkdir -p /root/sandbox-platforms
    git clone <substrate-repo-url> /root/sandbox-platforms/substrate
 
-   # From frennes, or after copying Agent_Sandbox onto the node:
+   # From frennes, or after copying Agent_Sandbox onto the node.
+   # Pass either the Substrate checkout root or .../deploy/substrate.
+   # Use --dry-run first to inspect the destination.
+   ~/Agent_Sandbox/deploy/substrate/sync-to-substrate.sh --dry-run \
+     /root/sandbox-platforms/substrate
    ~/Agent_Sandbox/deploy/substrate/sync-to-substrate.sh \
-     /root/sandbox-platforms/substrate/deploy/substrate
+     /root/sandbox-platforms/substrate
    ```
 
 3. **Configure and deploy**:
