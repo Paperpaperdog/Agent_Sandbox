@@ -7,6 +7,10 @@
 
 This directory places the **full research plan next to its Grid'5000 deployment implementation**. It is a dated, reviewable copy, **not** a replacement for the canonical proposal repository and **not** automatically synchronized. The current deployment scripts remain in [`deploy-k8s-g5k`](../deploy-k8s-g5k) and [`deploy-grid5000`](../deploy-grid5000).
 
+## Current implementation plan — Weeks 6–7 (6 December 2026)
+
+[**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) — the current two-week execution plan based on the Week 5 presentation and [canonical selected protocol at `9834f87`](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/scenario_a_unified_protocol.md). Use one SWE-perf django-11099 trace (four cycles, 15 steps, three 243 s idle gaps), cumulative and post-idle verification, and native idle policy. First reproduce the upstream benchmark, derive reference checks, and pilot Native Pod and Agent Substrate. The plan includes metrics, deliverables and feasibility gates; implementation and measurements remain pending. The sections below preserve the **historical Week 4 snapshot**: its earlier Scenario A two-turn design and initial adapter ordering are superseded for this implementation phase; Scenario B and optional C are unchanged.
+
 ## 1. Start here
 
 | Document | Purpose |
