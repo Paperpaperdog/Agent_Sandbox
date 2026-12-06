@@ -22,3 +22,14 @@ The inspect script records pull/inspect/extract evidence under
 `benchmark/workloads/sweperf/.cache/` and updates
 `benchmark/workloads/sweperf/provenance.json`. It does **not** invent trace
 commands if the image cannot be pulled.
+
+## Offline verifier / driver tests
+
+```bash
+cd ~/Agent_Sandbox
+PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
+```
+
+Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
+`adapters/base.py`. Live Native Pod / Substrate adapters are not implemented
+yet.

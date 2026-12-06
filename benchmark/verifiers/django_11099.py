@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Trace-derived cumulative verifier for django-11099.
+
+Checks are justified by trace.regenerated-from-traj.json. Live reference
+freezing (measured good/bad controls) remains a T4 gate.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Mapping, Optional
+
+
+CHECKPOINT_ACTIVE = {
+    1: {
+        "A_edit_file_present",
+        "A_reproduce_absent_after_c1",
+        "A_validators_path",
+        "A_validators_unpatched_after_c1",
+        "R_replay_progress_contiguous",
+    },
+    2: {
+        "A_edit_file_present",
+        "A_reproduce_present",
+        "A_validators_path",
+        "A_validators_patched_from_c2",
+        "A_validators_old_pattern_gone_from_c2",
+        "R_replay_progress_contiguous",
+    },
+    3: {
+        "A_edit_file_present",
+        "A_reproduce_present",
+        "A_validators_path",
+        "A_validators_patched_from_c2",
+        "A_validators_old_pattern_gone_from_c2",
+        "R_replay_progress_contiguous",
+    },
+    4: {
+        "A_edit_file_absent",
+        "A_reproduce_absent_after_c4",
+        "A_validators_path",
+        "A_validators_patched_from_c2",
+        "A_validators_old_pattern_gone_from_c2",
+        "R_replay_progress_contiguous",
+    },
+}
+
+CYCLE_END_STEP = {1: 4, 2: 8, 3: 12, 4: 15}
+
+
+@dataclass
+class CheckResult:
+    assertion_id: str
+    ok: bool
+    detail: str
+    failure_class: str = ""
+
+
+Filesystem = Mapping[str, str]  # relative path -> file text (missing => absent)
+
+
+def path_exists(fs: Filesystem, path: str) -> bool:
+    return path in fs
+
+
+def file_contains(fs: Filesystem, path: str, needle: str) -> Optional[bool]:
+    if path not in fs:
+        return None
+    return needle in fs[path]
+
+
+def evaluate_checkpoint(
+    cycle: int,
+    fs: Filesystem,
+    last_completed_step: Optional[int] = None,
+) -> List[CheckResult]:
+    if cycle not in CHECKPOINT_ACTIVE:
+        raise ValueError(f"unknown checkpoint cycle {cycle}")
+
+    results: List[CheckResult] = []
+    active = CHECKPOINT_ACTIVE[cycle]
+
+    def add(assertion_id: str, ok: bool, detail: str, failure_class: str) -> None:
+        results.append(
+            CheckResult(
+                assertion_id=assertion_id,
+                ok=ok,
+                detail=detail,
+                failure_class="" if ok else failure_class,
+            )
+        )
+
+    if "A_edit_file_present" in active:
+        ok = path_exists(fs, "edit_file.py")
+        add("A_edit_file_present", ok, "edit_file.py exists" if ok else "missing edit_file.py", "application_state_loss")
+    if "A_edit_file_absent" in active:
+        ok = not path_exists(fs, "edit_file.py")
+        add("A_edit_file_absent", ok, "edit_file.py absent" if ok else "edit_file.py still present", "application_state_loss")
+    if "A_reproduce_absent_after_c1" in active or "A_reproduce_absent_after_c4" in active:
+        aid = "A_reproduce_absent_after_c1" if cycle == 1 else "A_reproduce_absent_after_c4"
+        ok = not path_exists(fs, "reproduce_issue.py")
+        add(aid, ok, "reproduce_issue.py absent" if ok else "reproduce_issue.py present", "application_state_loss")
+    if "A_reproduce_present" in active:
+        ok = path_exists(fs, "reproduce_issue.py")
+        add("A_reproduce_present", ok, "reproduce_issue.py exists" if ok else "missing reproduce_issue.py", "application_state_loss")
+    if "A_validators_path" in active:
+        ok = path_exists(fs, "django/contrib/auth/validators.py")
+        add("A_validators_path", ok, "validators.py exists" if ok else "missing validators.py", "application_state_loss")
+    if "A_validators_unpatched_after_c1" in active:
+        contains = file_contains(fs, "django/contrib/auth/validators.py", r"regex = r'^[\w.@+-]+$'")
+        ok = contains is True
+        add(
+            "A_validators_unpatched_after_c1",
+            ok,
+            "old regex present" if ok else f"old regex check failed (contains={contains})",
+            "application_state_loss",
+        )
+    if "A_validators_patched_from_c2" in active:
+        contains = file_contains(fs, "django/contrib/auth/validators.py", r"regex = r'\A[\w.@+-]+\Z'")
+        ok = contains is True
+        add(
+            "A_validators_patched_from_c2",
+            ok,
+            "new regex present" if ok else f"new regex missing (contains={contains})",
+            "application_state_loss",
+        )
+    if "A_validators_old_pattern_gone_from_c2" in active:
+        contains = file_contains(fs, "django/contrib/auth/validators.py", r"regex = r'^[\w.@+-]+$'")
+        ok = contains is False
+        add(
+            "A_validators_old_pattern_gone_from_c2",
+            ok,
+            "old regex absent" if ok else f"old regex still present (contains={contains})",
+            "application_state_loss",
+        )
+    if "R_replay_progress_contiguous" in active:
+        expected = CYCLE_END_STEP[cycle]
+        ok = last_completed_step == expected
+        add(
+            "R_replay_progress_contiguous",
+            ok,
+            f"last_completed_step={last_completed_step} expected={expected}",
+            "replay_server_state_loss",
+        )
+
+    return results
+
+
+def all_passed(results: List[CheckResult]) -> bool:
+    return all(r.ok for r in results)
+
+
+def results_to_jsonable(results: List[CheckResult]) -> List[Dict[str, Any]]:
+    return [
+        {
+            "assertion_id": r.assertion_id,
+            "ok": r.ok,
+            "detail": r.detail,
+            "failure_class": r.failure_class,
+        }
+        for r in results
+    ]

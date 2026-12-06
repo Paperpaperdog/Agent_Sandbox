@@ -435,12 +435,12 @@ Parallelize independent work but do not split the main experiment into two separ
 - [x] T0 — Resolve live path references, validate Substrate source-root/sync handling and run migrated script offline checks. Evidence: [`t0_migration_audit.md`](t0_migration_audit.md). Runtime redeploy remains open under T2.
 - [~] T1 — Digest-pinned image pull still blocked (registry IAM / no Docker on `frennes`). Evidence: [`t1_artifact_access.md`](t1_artifact_access.md). Worker pull still open.
 - [x] T1 — 15-step inventory obtained via public SWE-bench traj + `generate.py` (SHA-256 `d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68`). Labeled `not_digest_verified` until pinned-image extract compares equal. See `benchmark/workloads/sweperf/step_inventory.md`.
-- [ ] T2 — Revalidate Grid'5000, Kubernetes and Substrate deployment/Counter acceptance.
+- [~] T2 — No active reservation on `frennes` (`oarstat` empty). Status: [`t2_environment_status.md`](t2_environment_status.md).
 - [ ] T2 — Reproduce upstream Django four-cycle benchmark or document blocker.
 - [ ] T3 — Reproduce one EvoCode Oracle task or record a source-level walkthrough/blocker.
-- [ ] T4 — Complete continuous four-cycle reference.
-- [ ] T4 — Freeze and validate cumulative assertions including negative controls.
-- [ ] T5 — Implement common driver, verifier and structured recorder; run tests.
+- [~] T4 — Assertion contract drafted from real 15 steps + unit-tested verifier; live four-cycle reference still open. Evidence: [`t4_assertion_contract.md`](t4_assertion_contract.md).
+- [~] T4 — Negative-control *logic* covered in unit tests; live workspace positive/negative freeze still open.
+- [~] T5 — Common driver + verifier skeleton + orchestration unit tests landed under `benchmark/`; structured recorder/adapters for live platforms still open.
 - [ ] T6 — Validate Native Pod adapter and zero-gap reference.
 - [ ] T6 — Validate Substrate adapter and zero-gap reference.
 - [ ] T7 — Run matched one-session pilots (243 s) and retain all failures.

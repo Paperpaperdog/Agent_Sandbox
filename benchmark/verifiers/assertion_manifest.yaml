@@ -1,0 +1,138 @@
+# Cumulative assertion contract for django-11099 (Scenario A).
+# Derived from trace.regenerated-from-traj.json (SHA-256
+# d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68).
+# Status: draft_from_trace_semantics — live reference values not yet frozen
+# against a running container (T4 gate still open for measured evidence).
+
+version: 1
+task: django-11099
+trace_ref: workloads/sweperf/trace.regenerated-from-traj.json
+trace_sha256: d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68
+provenance: regenerated_from_public_traj_not_digest_verified
+workspace_root: /testbed  # replay.py default when present
+
+checkpoints:
+  V1: { after_cycle: 1, steps: [1, 4] }
+  V1-2: { after_cycle: 2, steps: [5, 8] }
+  V1-3: { after_cycle: 3, steps: [9, 12] }
+  V1-4: { after_cycle: 4, steps: [13, 15] }
+
+assertions:
+  - id: A_edit_file_present
+    first_applicable_cycle: 1
+    active_through: 3
+    expected_changes: removed at cycle 4 by step 14
+    method: path_exists
+    path: edit_file.py
+    expected: true
+    failure_class: application_state_loss
+    evidence: "step 2 creates edit_file.py; step 14 removes it"
+
+  - id: A_edit_file_absent
+    first_applicable_cycle: 4
+    active_through: 4
+    expected_changes: must remain absent after C4
+    method: path_exists
+    path: edit_file.py
+    expected: false
+    failure_class: application_state_loss
+    evidence: "step 14 rm edit_file.py"
+
+  - id: A_reproduce_absent_after_c1
+    first_applicable_cycle: 1
+    active_through: 1
+    expected_changes: created in cycle 2
+    method: path_exists
+    path: reproduce_issue.py
+    expected: false
+    failure_class: application_state_loss
+    evidence: "reproduce_issue.py first written at step 5"
+
+  - id: A_reproduce_present
+    first_applicable_cycle: 2
+    active_through: 3
+    expected_changes: removed at cycle 4 by step 14
+    method: path_exists
+    path: reproduce_issue.py
+    expected: true
+    failure_class: application_state_loss
+    evidence: "steps 5/9/11 rewrite reproduce_issue.py; step 14 removes it"
+
+  - id: A_reproduce_absent_after_c4
+    first_applicable_cycle: 4
+    active_through: 4
+    expected_changes: must remain absent after C4
+    method: path_exists
+    path: reproduce_issue.py
+    expected: false
+    failure_class: application_state_loss
+    evidence: "step 14 rm reproduce_issue.py"
+
+  - id: A_validators_path
+    first_applicable_cycle: 1
+    active_through: 4
+    expected_changes: file remains; content changes after step 7
+    method: path_exists
+    path: django/contrib/auth/validators.py
+    expected: true
+    failure_class: application_state_loss
+    evidence: "steps 3–4 locate/read; step 7 patches; step 13 re-reads"
+
+  - id: A_validators_unpatched_after_c1
+    first_applicable_cycle: 1
+    active_through: 1
+    expected_changes: patched at step 7
+    method: file_contains
+    path: django/contrib/auth/validators.py
+    needle: "regex = r'^[\\w.@+-]+$'"
+    expected: true
+    failure_class: application_state_loss
+    evidence: "step 7 replaces this exact old_str; before C2 the old pattern should still be present"
+    note: "Confirm on live reference; if upstream image already differs, freeze observed C1 bytes instead."
+
+  - id: A_validators_patched_from_c2
+    first_applicable_cycle: 2
+    active_through: 4
+    expected_changes: stable through C4
+    method: file_contains
+    path: django/contrib/auth/validators.py
+    needle: "regex = r'\\A[\\w.@+-]+\\Z'"
+    expected: true
+    failure_class: application_state_loss
+    evidence: "step 7 new_str"
+
+  - id: A_validators_old_pattern_gone_from_c2
+    first_applicable_cycle: 2
+    active_through: 4
+    expected_changes: stable through C4
+    method: file_contains
+    path: django/contrib/auth/validators.py
+    needle: "regex = r'^[\\w.@+-]+$'"
+    expected: false
+    failure_class: application_state_loss
+    evidence: "step 7 replace removes old pattern"
+
+  - id: A_gap_functional_validator_behavior
+    first_applicable_cycle: 2
+    active_through: 4
+    expected_changes: TBD after live reference
+    method: deferred_non_mutating_python
+    expected: "ASCIIUsernameValidator/UnicodeUsernameValidator reject trailing newline"
+    failure_class: application_state_loss
+    evidence: "motivated by steps 5–12 reproducers; executable check requires Django testbed and frozen positive/negative controls"
+    status: gap_explicit
+
+  - id: R_replay_progress_contiguous
+    first_applicable_cycle: 1
+    active_through: 4
+    expected_changes: last_completed_step equals end of last successful range
+    method: replay_health_last_completed_step
+    expected: "matches cycle boundary (4/8/12/15)"
+    failure_class: replay_server_state_loss
+    evidence: "pinned replay.py keeps last_completed_step in memory"
+
+negative_controls_planned:
+  - wrong_validators_regex
+  - missing_edit_file_during_c2
+  - present_edit_file_after_c4
+  - health_last_completed_step_reset_while_files_ok
