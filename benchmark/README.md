@@ -11,10 +11,14 @@ trace and assertion contract are verified (see
 
 ```bash
 cd ~/Agent_Sandbox
+# 1) Registry auth (needs your GCP login or SA key) — see workloads/sweperf/AUTH.md
+export PATH="$HOME/tools/google-cloud-sdk/bin:$PATH"
+bash benchmark/workloads/sweperf/configure_registry_auth.sh --no-browser
+# 2) On a Docker-capable host, inspect the pinned digest:
 bash benchmark/workloads/sweperf/inspect_artifact.sh
 ```
 
-The script records pull/inspect/extract evidence under
+The inspect script records pull/inspect/extract evidence under
 `benchmark/workloads/sweperf/.cache/` and updates
 `benchmark/workloads/sweperf/provenance.json`. It does **not** invent trace
 commands if the image cannot be pulled.

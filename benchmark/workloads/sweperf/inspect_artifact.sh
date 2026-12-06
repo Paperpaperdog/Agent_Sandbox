@@ -11,10 +11,12 @@ ROOT=$(cd -- "$(dirname -- "$0")" && pwd)
 CACHE="$ROOT/.cache"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN_DIR="$CACHE/run-$STAMP"
-IMAGE_REF=${IMAGE_REF:-'us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea'}
+IMAGE_REF=${IMAGE_REF:-${SWEPERF_IMAGE_REF:-'us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea'}}
 IMAGE_DIGEST='sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea'
 TASK_NAME='django-11099'
 EXPECTED_STEPS=15
+# Prefer a user-space Cloud SDK if present (does not print secrets).
+export PATH="${HOME}/tools/google-cloud-sdk/bin:${HOME}/.local/bin:${PATH}"
 
 mkdir -p "$RUN_DIR"
 LOG="$RUN_DIR/inspect.log"

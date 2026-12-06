@@ -28,3 +28,9 @@ venv/
 benchmark/workloads/sweperf/trace.json
 benchmark/workloads/sweperf/.cache/
 results/
+
+# Cloud credentials (never commit)
+**/secrets/
+**/*service-account*.json
+**/application_default_credentials.json
+**/.docker/config.json

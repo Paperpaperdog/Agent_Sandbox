@@ -70,7 +70,18 @@ python3 benchmark/workloads/sweperf/analyze_trace.py
 - No worker-runtime pull proof yet.
 - Replay API notes describe the engine only.
 
+## Credential follow-up (6 December 2026, later same day)
+
+| Item | Status |
+| --- | --- |
+| User-space `gcloud` (`~/tools/google-cloud-sdk`, v594.0.1) | Installed on `frennes` |
+| Credentialed GCP account | **None** (`gcloud auth list` empty) |
+| Docker on `frennes` | Still absent (`docker.io` available via apt, needs root/node) |
+| Auth helper | [`configure_registry_auth.sh`](../../../benchmark/workloads/sweperf/configure_registry_auth.sh) + [`AUTH.md`](../../../benchmark/workloads/sweperf/AUTH.md) |
+
+**Still required from a human with GCP access:** complete `gcloud auth login` (or provide a reader SA key outside git), then either pull `gke-substrate-release` directly or `sweperf copy-images` into an owned project. No repository script can grant IAM on Google's project.
+
 ## Gate status
 
-- **Partial:** scaffolding + catalog/API provenance + reproducible blocker documented.
-- **Open:** image pull, `/trace.json` extraction, 15-step inventory, worker pull check.
+- **Partial:** scaffolding + catalog/API provenance + reproducible blocker documented; `gcloud` ready for login.
+- **Open:** GCP identity with registry read, Docker-capable pull host, `/trace.json` extraction, 15-step inventory, worker pull check.
