@@ -1,6 +1,7 @@
 # Scenario A — Implementation and Validation Plan (Weeks 6–7)
 
 **Prepared:** 6 December 2026  
+**Updated:** 6 December 2026, following the [deployment reorganization at `c22c17f`](https://github.com/Paperpaperdog/Agent_Sandbox/commit/c22c17ff1ef679bf6137fb3cab6b92d414896a14)  
 **Proposed working period:** 7–20 December 2026 (working days: 7–11 and 14–18 December)  
 **Project:** Agent Sandbox Lifecycle Churn, Télécom Paris  
 **Status:** implementation roadmap, not an experiment report. All new tasks below are pending until supported by recorded evidence. Dates, priorities, Python, directory layout and team assignments are proposed engineering choices.
@@ -20,16 +21,55 @@ The [canonical Week 5 protocol at commit 9834f87](https://github.com/Paperpaperd
 
 ### Current implementation status (repository inspection, 6 December 2026)
 
-- Main implementation repository: the latest commit found before this document is [196e474](https://github.com/Paperpaperdog/Agent_Sandbox/commit/196e4749d31ccbbfd5507ec16a2500ed36a872d4), dated 23 November. The Week 4 research snapshot is preserved as historical context.
-- Existing [Kubernetes bootstrap](../../../deploy-k8s-g5k) and [Agent Substrate deployment](../../../deploy-grid5000) scripts, Counter Actor acceptance code, provenance capture and offline CI are reusable. The revised deployment still needs current Grid'5000 runtime validation. Counter Actor continuity alone does not establish SWE-perf continuity or arbitrary memory fidelity.
+- Main implementation repository: the initial roadmap was written against [196e474](https://github.com/Paperpaperdog/Agent_Sandbox/commit/196e4749d31ccbbfd5507ec16a2500ed36a872d4), dated 23 November, and then the deployment directory was reorganized in [c22c17f](https://github.com/Paperpaperdog/Agent_Sandbox/commit/c22c17ff1ef679bf6137fb3cab6b92d414896a14) on 6 December 2026 at 15:56 UTC (16:56 CET). This update records the latter repository state. The Week 4 research snapshot is preserved as historical context.
+- Existing [EnOSlib Kubernetes bootstrap](../../../deploy/cluster-enoslib) and [Agent Substrate deployment](../../../deploy/substrate) scripts, Counter Actor acceptance code, provenance capture and offline CI are reusable. The new [bare-metal bootstrap](../../../deploy/cluster-baremetal) and independent [Agent Sandbox](../../../deploy/agent-sandbox) / [OpenSandbox](../../../deploy/opensandbox) paths also exist. The revised deployment still needs current Grid'5000 runtime validation. Counter Actor continuity alone does not establish SWE-perf continuity or arbitrary memory fidelity.
 - The separate proposal repository has the selected protocol as of 1 December ([9834f87](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/commit/9834f87968d91d59be24b0ad87e5f813f32255c5)). No verified Scenario A driver, cumulative verifier, cross-platform pilot or comparative performance results were found in the implementation repository.
 - Immediate blockers to resolve: pinned image access/contents/provenance, actual trace and checkpoint semantics, live Grid'5000 reservation, installed platform APIs and native policy, resource accounting and adapter feasibility.
+
+### Post-reorganization update: what actually changed
+
+The implementation repository now uses `deploy/` as a single installation entry point, with platform-specific subdirectories. See [the commit comparison](https://github.com/Paperpaperdog/Agent_Sandbox/compare/62113abd33f41bf4aad9f059500689149bf7da58...c22c17ff1ef679bf6137fb3cab6b92d414896a14) and [master deployment tutorial](../../../deploy/TUTORIAL.md).
+
+| Component | Change in `c22c17f` | Implication for the next milestone |
+| --- | --- | --- |
+| `deploy/cluster-enoslib/` | Existing VM cluster scripts moved from `deploy-k8s-g5k/`; configuration retained. | Reuse for the first two functional pilots; no new cluster installer needed. |
+| `deploy/cluster-baremetal/` | Added OAR/kadeploy reservation, node bootstrap and kubeadm cluster initialization. | Provides a path for KVM/Firecracker and future matched bare-metal experiments. |
+| `deploy/agent-sandbox/` | Independent SIGs Agent Sandbox installer, example CR and tutorial. | Later adapter integration; do not make this a prerequisite for the first two pilots. |
+| `deploy/opensandbox/` | Batch installer plus Fast Sandbox installation, artifact store, SandboxPool, smoke tests and tutorial. | Existing functional evidence lowers feasibility risk for later integration; same Django workload still needs validation. |
+| `deploy/substrate/` | Existing six deployment phases, configuration, helper scripts, manifests and tests moved from `deploy-grid5000/`. | Reuse and revalidate the existing workflow; pin the actual upstream source revision. |
+| Shared deployment tooling | `deploy/config.env.example`, `deploy/lib.sh`, `deploy/README.md` and `deploy/TUTORIAL.md`. | Use the new layout for commands, documentation and results provenance. |
+| GitHub Actions | Substrate workflow paths changed to `deploy/substrate/**`. | The push run for `c22c17f` completed successfully (Bash syntax, Python unit tests, ShellCheck). This is not a full deployment/runtime test and does not cover every newly added bare-metal/OpenSandbox script. |
+
+#### Newly archived historical OpenSandbox PoC evidence
+
+The [23 November 2026 PoC record](../week-03/poc-run-2026-11-23-opensandbox-fast.md) was added in the 6 December commit. It describes a prior two-node bare-metal run on Grid'5000 Rennes (`paradoxe`), not a new experiment conducted on 6 December. According to the record:
+
+- The bare-metal cluster used Debian 13, Kubernetes v1.31.13, containerd 1.7.24 and Cilium 1.16.6. Both nodes had `/dev/kvm`, `/dev/net/tun`, cgroup v2, XFS reflink and `FirecrackerReady=True` (9/9 checks).
+- OpenSandbox Batch created a `python:3.12-slim` sandbox, executed `echo hello-g5k` and `print(6*7)` (output `42`), and destroyed the sandbox; the BatchSandbox object was observed and cleaned up.
+- Fast Sandbox host/runtime readiness, RustFS S3-compatible artifact storage, a Firecracker SandboxPool (2/2 fastlets Ready) and a golden SandboxTemplate build succeeded. The SDK created a microVM from the template, executed commands (including `hello-firecracker`), identified the guest OS/kernel and destroyed the sandbox; cleanup was observed.
+- The PoC records operational fixes for namespace alignment, egress action handlers, runtime-injected volumes, registry secrets and artifact-store credentials. These are historical troubleshooting evidence, not proof the newly organized automation reruns without intervention.
+
+This is useful Tier-0 create/exec/destroy and prerequisite evidence, not a measured Scenario A result, not a verification of the digest-pinned Django image, and not a new validation of the reorganized scripts. Do not equate the historical Fast Sandbox microVM startup observation with a comparable verified continuation latency.
+
+#### Current status across the five architectures
+
+| Architecture | Deployment / functional evidence | Scenario A status |
+| --- | --- | --- |
+| Native Kubernetes Pod | Cluster bootstrap available; baseline requires no separate installer. | Django replay and verifier integration pending. |
+| SIGs Agent Sandbox | Installer and hello example available; current run evidence not established by this review. | Later adapter integration pending. |
+| Agent Substrate | Source deployment, Counter lifecycle acceptance and offline CI code available; current reservation rerun pending. | Upstream SWE-perf reproduction and adapter pending. |
+| OpenSandbox Batch | Historical create/exec/destroy PoC success reported. | Later Django adapter/verification pending. |
+| OpenSandbox + Fast Sandbox | Historical KVM, artifact store, pool, template, microVM create/exec/destroy success reported. | Later Django adapter, effective resource controls and native policy validation pending. |
+
+Distinguish three evidence levels: **deployment** (installer / control plane), **functional validation** (create, execute, check and destroy), and **research benchmark** (same workload, verified state, native idle policy, metrics and repeatable cross-platform trials). Deployment and some functional PoCs now have a foundation, but the research benchmark remains to be implemented. The priority is to move from deployment preparation into benchmark execution, not continue general infrastructure refactoring.
 
 ### Critical path
 
 ```mermaid
 flowchart TD
-  A[Selected Scenario A design] --> B[Verify pinned artifact and environment]
+  A[Selected Scenario A design] --> T0[Audit deployment path migration]
+  A --> B[Verify pinned artifact and environment]
+  T0 --> C[Reproduce upstream Substrate benchmark]
   B --> C[Reproduce upstream Substrate benchmark]
   B --> D[Continuous four-cycle reference]
   E[EvoCode Oracle example or source review] --> F[Define and validate cumulative checks]
@@ -74,6 +114,33 @@ Acquire once, execute the four cycles on the same logical identity, release afte
 
 ## 3. Week 6 — Reproduce upstream and establish the reference
 
+### T0. Resolve deployment migration follow-ups (P0; time-boxed)
+
+Do a narrow review before relying on the newly organized installation workflow. Do not redesign the deployment architecture again.
+
+| Observed issue / risk | Required action |
+| --- | --- |
+| Older roadmap links and proposed tree referred to `deploy-k8s-g5k/` and `deploy-grid5000/`. | This document now points at `deploy/cluster-enoslib/` and `deploy/substrate/`; audit remaining live references elsewhere and preserve genuinely historical references with context. |
+| [Substrate tutorial](../../../deploy/substrate/TUTORIAL.md) still describes Agent Sandbox/OpenSandbox installers under `../cluster-enoslib` with former `04-install-agent-sandbox.sh` / `05-install-opensandbox.sh` names. | Update to the current `deploy/agent-sandbox/install.sh` and `deploy/opensandbox/install-batch.sh` paths; audit quick-reference commands and local/remote execution locations. |
+| [Substrate lib.sh](../../../deploy/substrate/lib.sh) fallback is `DEPLOY_DIR/..`; when synchronized under `<substrate checkout>/deploy/substrate`, this resolves to `<checkout>/deploy`, not the source root. | Review default root resolution (two parent levels for that layout) and validate the resulting checkout has `go.mod` and expected source files. Keep explicit `SUBSTRATE_REPO_ROOT` working; fail closed if ambiguous. |
+| [sync-to-substrate.sh](../../../deploy/substrate/sync-to-substrate.sh) uses `rsync --delete`; an inferred destination based directly on `SUBSTRATE_REPO_ROOT` can be unsafe if that variable is the checkout root. | Use an explicit destination ending in `/deploy/substrate` inside the verified upstream checkout, inspect/dry-run before sync, and review guards against syncing into a checkout root or unrelated directory. Never reset or delete unrelated user files. |
+| [CI](../../../.github/workflows/substrate-deployment-checks.yml) passes for Substrate only. | Run syntax checks on other migrated/new Shell scripts; review path dependencies, permissions and safe config handling. Broader offline coverage is useful but should not block artifact work. |
+
+On a clean checkout, after ensuring no local work would be overwritten, suggested non-mutating checks:
+
+```bash
+cd ~/Agent_Sandbox
+git status --short
+git pull --ff-only origin main
+git grep -n -E 'deploy-k8s-g5k|deploy-grid5000|04-install-agent-sandbox\.sh|05-install-opensandbox\.sh' -- '*.md' '*.sh' '*.yml' '*.yaml' || true
+find deploy -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+python3 -m unittest discover -s deploy/substrate/tests -v
+```
+
+Review each grep match instead of blindly replacing paths in historical snapshots. Run ShellCheck where available and add narrow regression tests for checkout-root resolution and destination safety. The commands above are a proposed check procedure, not results from this document update.
+
+**Deliverable / gate:** current paths work, the Substrate checkout and sync destination are explicit and validated, relevant offline checks pass, and remaining runtime validation is documented. Start T1 in parallel; do not wait for all platform installation paths.
+
 ### T1. Verify and inspect the SWE-perf artifact (P0)
 
 **Goal:** establish the exact runnable artifact and inspect all 15 commands before writing assertions.
@@ -104,7 +171,34 @@ Suggested trace inventory: `step | cycle | command/reference | inputs | state ch
 
 ### T2. Reproduce original Agent Substrate SWE-perf benchmark (P0)
 
-Reuse the existing [deployment runbook](../../../deploy-grid5000/README.md) and [tutorial](../../../deploy-grid5000/TUTORIAL.md). Check Grid'5000 reservation and topology, Kubernetes readiness, worker registry access, resource capacity, installed Substrate revision/binaries and Counter Actor acceptance; rerun the revised deployment validation as needed. Record actual source/binary versions and configuration. Use the [pinned upstream benchmark guide](https://github.com/agent-substrate/substrate/blob/7319f1afa2ac90c8224117463f13f7bf782f63ac/docs/guides/benchmarking.md#sweperf-benchmark) and verify supported CLI flags in the installed build rather than guessing commands.
+Reuse the existing [deployment runbook](../../../deploy/substrate/README.md) and [tutorial](../../../deploy/substrate/TUTORIAL.md). Check Grid'5000 reservation and topology, Kubernetes readiness, worker registry access, resource capacity, installed Substrate revision/binaries and Counter Actor acceptance; rerun the revised deployment validation as needed. Record actual source/binary versions and configuration. Use the [pinned upstream benchmark guide](https://github.com/agent-substrate/substrate/blob/7319f1afa2ac90c8224117463f13f7bf782f63ac/docs/guides/benchmarking.md#sweperf-benchmark) and verify supported CLI flags in the installed build rather than guessing commands.
+
+#### Testbed choice and concrete bootstrap sequence
+
+| Criterion | EnOSlib VM Kubernetes | Bare-metal Kubernetes |
+| --- | --- | --- |
+| Native Pod | Supported on a Ready cluster | Supported on a Ready cluster |
+| Agent Substrate | Existing documented deployment path | Requires validation on the chosen bare-metal software stack |
+| Fast Sandbox | Not the recommended current path | Historical Firecracker/KVM PoC success; current run still needs validation |
+| Intended use | Initial single-session Native Pod/Substrate functional pilots | Candidate common hardware environment for later formal comparisons |
+
+**Recommendation:** begin with EnOSlib for the first two platforms, unless a suitable active cluster already exists. Later, prefer the same bare-metal hardware and matched Kubernetes/CNI/runtime/software conditions for formal comparisons across the five architectures, subject to all platforms supporting that configuration. Do not attribute VM-versus-bare-metal differences to sandbox architecture; if matched deployment is infeasible, separate and disclose testbed configurations rather than pooling results. The historical bare-metal PoC used a different Kubernetes version from the current EnOSlib playbook (`v1.36.2`), so version compatibility is an explicit gate.
+
+The current [EnOSlib configuration](../../../deploy/cluster-enoslib/00-config.toml) requests Rennes/paradoxe, one physical server for three hours, one 8-vCPU/16384-MiB control-plane VM and one 8-vCPU/16384-MiB worker VM. The Django template limit is 2 vCPU/4 GiB. This small topology is suitable as a candidate for a one-session feasibility pilot, not evidence that a session fits after runtime overhead or that 10/50/200 sessions are feasible. Check actual node allocatable CPU/RAM, disk, network, registry access, system overhead and reservation walltime before launching runs.
+
+On the authorized Grid'5000 frontend, first inspect existing reservations (`oarstat -u`) and cluster status. If a valid cluster is already available, use it after checking compatibility; do not create a duplicate reservation. If a new EnOSlib reservation is required, review the actual configuration, QCOW2 image path, account/site and walltime, then follow the [cluster tutorial](../../../deploy/cluster-enoslib/DEPLOYMENT.md):
+
+```bash
+cd ~/Agent_Sandbox
+git status --short
+git pull --ff-only origin main
+cd deploy/cluster-enoslib
+source ~/venvs/g5k/bin/activate
+bash 01-deploy.sh
+bash 02-prepare.sh
+```
+
+On the control-plane node, check `kubectl get nodes -o wide`, `kubectl get pods -A`, Kubernetes/CNI/container-runtime versions and allocatable resources. Establish a simple Native Pod create/exec/verify/delete smoke before the workload. Then follow the [Substrate tutorial](../../../deploy/substrate/TUTORIAL.md): use a clean, authorized, pinned upstream checkout; copy/sync to the exact `<checkout>/deploy/substrate` directory; explicitly configure `SUBSTRATE_REPO_ROOT`, reservation-specific control-plane/worker addresses and registry endpoint, kube context and expected commit. Do not copy illustrative addresses or overwrite existing config. With a reviewed config, run `sudo deploy/substrate/deploy-all.sh` from the upstream checkout. Save `.state/` provenance and `.logs/`, validate the worker runtime can pull the actual pinned Django image, run Counter acceptance, record actual health and clean up retained smoke Actors as appropriate. The optional existing worker-pull test may target a deployed Substrate image, so it is not sufficient evidence for Django access.
 
 Configure the Django catalog task and four cycles, not the default task. Run one fresh Actor at a time: Create → replay C1 → Suspend/Resume → replay C2 → Suspend/Resume → replay C3 → Suspend/Resume → replay C4 → Delete. Confirm request acceptance, terminal status of all four chunks, lifecycle events, and cleanup. Capture upstream logs and available lifecycle RPC durations, ResumeToFirstExec, CycleCEL and TaskCEL (ms); inspect their exact boundaries before comparing them to our measurements.
 
@@ -262,12 +356,20 @@ Suggested structured records: `run_id`, platform, mode, workload/image/trace/ver
 
 ## 6. Proposed repository layout (not existing implementation)
 
-Keep existing bootstrap and deployment scripts intact. Add a dedicated benchmark module with reusable orchestration, adapters, verifier and metrics. The tree below is a target structure, not a claim that code/files exist.
+Keep the reorganized `deploy/` layout and deployment scripts intact except for narrowly scoped T0 fixes. Add a dedicated benchmark module with reusable orchestration, adapters, verifier and metrics. The tree below is a target structure, not a claim that new benchmark code/files exist. Start only with the SWE-perf artifact acquisition and inspection subdirectory, then grow the remaining module once the trace and check contract are verified.
 
 ```text
 Agent_Sandbox/
-├── deploy-k8s-g5k/                 # existing
-├── deploy-grid5000/                # existing
+├── deploy/                         # existing, reorganized
+│   ├── cluster-enoslib/
+│   ├── cluster-baremetal/
+│   ├── agent-sandbox/
+│   ├── opensandbox/
+│   ├── substrate/
+│   ├── config.env.example
+│   ├── lib.sh
+│   ├── README.md
+│   └── TUTORIAL.md
 ├── research/                       # existing
 │   └── weeks/week-06-07/...
 ├── benchmark/                      # proposed
@@ -300,6 +402,7 @@ Dates are a proposed planning aid, not promised completion dates. Advance only w
 
 | Working dates | Task | Dependency | Output |
 | --- | --- | --- | --- |
+| Dec 7 (parallel) | T0 migration audit | Current checkout, existing docs | Narrow path/config/sync fixes and offline checks |
 | Dec 7–8 | T1 pinned image/trace | Docker and registry access | Image metadata, trace inventory, access evidence |
 | Dec 7–10 | T2 Grid'5000 deployment checks and upstream benchmark | Live reservation, usable Substrate; T1 for replay | Original run logs or blocker |
 | Dec 8–10 | T3 EvoCode Oracle | Harbor/task access; non-blocking | One example or source-level verification notes |
@@ -319,8 +422,17 @@ Dates are a proposed planning aid, not promised completion dates. Advance only w
 
 Parallelize independent work but do not split the main experiment into two separate workloads. Swap assignments as needed based on availability; these are recommendations, not agreed responsibilities.
 
+### Priorities after the deployment reorganization
+
+| Priority | Tasks |
+| --- | --- |
+| P0 — critical path | T0 fix remaining migration path/config issues; T1 pull/inspect Django and analyze 15 steps/API; T2 validate Grid'5000/Substrate and reproduce original SWE-perf; T4 continuous reference and cumulative assertions; T5/T6 shared driver, verifier and first two adapters; T7 matched 243 s pilot. |
+| P1 — parallel / secondary | T3 one EvoCode Oracle example; refine resource/lifecycle observation and expand offline CI to newly moved/added scripts. Minimal measurement/event logging remains part of P0. |
+| P2 — defer until initial feasibility | SIGs Agent Sandbox adapter; OpenSandbox Batch adapter; OpenSandbox + Fast Sandbox adapter; larger concurrency and optional idle sensitivity; Scenario B and optional Scenario C implementation. |
+
 ### Execution checklist
 
+- [ ] T0 — Resolve live path references, validate Substrate source-root/sync handling and run migrated script offline checks.
 - [ ] T1 — Confirm digest-pinned image can be pulled and run, including worker access.
 - [ ] T1 — Inspect actual 15 steps, replay semantics and provenance.
 - [ ] T2 — Revalidate Grid'5000, Kubernetes and Substrate deployment/Counter acceptance.
@@ -334,7 +446,36 @@ Parallelize independent work but do not split the main experiment into two separ
 - [ ] T7 — Run matched one-session pilots (243 s) and retain all failures.
 - [ ] T7 — Organize evidence, blockers and next presentation.
 
+### Immediate Cursor task (copy-ready implementation brief)
+
+```text
+Review the latest Agent_Sandbox repository and prepare the first implementation milestone for Scenario A.
+
+1. Audit the recent deploy/ directory reorganization. Fix obsolete path references in the implementation roadmap and deployment tutorials, verify Substrate repository-root resolution and sync-destination safety, and preserve existing deployment behavior. Run relevant offline checks.
+2. Create a minimal benchmark/workloads/sweperf/ structure for artifact acquisition and inspection.
+3. Use the exact digest-pinned django-11099 image specified in the canonical Scenario A protocol.
+4. Implement a reproducible script to pull and inspect the image, extract the trace, record provenance, and analyze all 15 recorded steps. Keep original input immutable; do not commit credentials or restricted artifacts.
+5. Inspect the pinned SWE-perf replay API and document execution, status polling, continuation state and failure semantics.
+6. Prepare the continuous four-cycle reference workflow using ranges 1–4, 5–8, 9–12 and 13–15, without extra idle or forced suspension.
+7. Save actual execution evidence and clearly report any blockers. In parallel, revalidate the existing Grid'5000/Substrate deployment and reproduce the original upstream benchmark when the environment is available.
+
+Do not invent trace commands or expected assertions. Do not claim successful reproduction without real execution logs. Do not modify the upstream replay engine or implement the remaining platform adapters yet.
+
+Follow research/weeks/week-06-07/scenario_a_implementation_plan.md and the canonical Week 5 Scenario A protocol.
+```
+
 ## 8. Next supervisor meeting: evidence, not further survey
+
+### First milestone: four concrete outputs
+
+| Required output | Why it matters |
+| --- | --- |
+| Actual trace.json (or authorized retrieval/checksum) and a 15-step analysis | Establishes artifact access and understanding; prevents invented checks. |
+| Original Substrate SWE-perf four-cycle logs (or reproducible blocker) | Establishes upstream explicit-lifecycle reproduction. |
+| Continuous reference run logs at all four boundaries | Establishes baseline segmented execution without added idle. |
+| Concrete cumulative assertion contract, validation and evidence | Establishes an independent common correctness oracle for the cross-platform experiment. |
+
+The immediate implementation target is these four evidence items, not more standalone design documents. Begin T1 and T0/T2 in parallel; do not build a complete driver or all adapters against hypothetical trace behavior.
 
 | Presentation item | Evidence to bring |
 | --- | --- |
@@ -349,6 +490,7 @@ If a blocker remains, identify failing layer, attempted command/config, evidence
 
 ## 9. Sources and synchronization policy
 
+- [Deployment reorganization commit `c22c17f`](https://github.com/Paperpaperdog/Agent_Sandbox/commit/c22c17ff1ef679bf6137fb3cab6b92d414896a14), [current deployment tutorial](../../../deploy/TUTORIAL.md), [Substrate CI definition](../../../.github/workflows/substrate-deployment-checks.yml) and [historical OpenSandbox/Fast Sandbox PoC](../week-03/poc-run-2026-11-23-opensandbox-fast.md). The commit's push CI passed; no new runtime tests were run for this documentation update.
 - [Week 5 presentation (slides 7–9 and speaker notes)](https://docs.google.com/presentation/d/1K1351WhcbIeB3r2O3uwuAcTyZQQOKVIy/edit?slide=id.p9#slide=id.p9), read 6 December 2026; modified 1 December 2026.
 - [Canonical selected Scenario A protocol](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/scenario_a_unified_protocol.md); [Week 5 focused presentation outline](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/week5_focused_presentation_outline.md).
 - [SWE-perf pinned source](https://github.com/gke-labs/sweperf/tree/c30c0d6d347d5715a48c543992f90363659fc6ef); [replay.py](https://github.com/gke-labs/sweperf/blob/c30c0d6d347d5715a48c543992f90363659fc6ef/generate-images/replay.py).
