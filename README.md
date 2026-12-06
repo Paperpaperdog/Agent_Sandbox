@@ -28,8 +28,10 @@ deploy/
 
 ## Current implementation priority — Weeks 6–7 (December 2026)
 
-- [**Detailed Scenario A implementation and validation roadmap**](./research/weeks/week-06-07/scenario_a_implementation_plan.md) — upstream reproduction, pinned Django artifact and trace inspection, cumulative reference checks, shared driver, Native Pod/Substrate adapters, matched pilots, metrics, proposed repository structure, two-week schedule and acceptance gates.
+- [**Detailed Scenario A implementation and validation roadmap**](./research/weeks/week-06-07/scenario_a_implementation_plan.md) — updated after the `deploy/` reorganization (`c22c17f`): five-platform status and historical OpenSandbox PoC, migration audit (T0), pinned Django artifact and trace inspection, upstream reproduction, cumulative reference checks, shared driver, Native Pod/Substrate adapters, matched pilots, metrics, proposed repository structure, priorities, two-week schedule, Cursor brief and acceptance gates.
 - [**Canonical selected Scenario A protocol (1 December 2026)**](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/scenario_a_unified_protocol.md) — one 15-step trace, four cycles, three 243 s idle gaps and native policy observation. This supersedes older Scenario A plans in the historical Week 4 snapshot below. Implementation and measured feasibility are still pending.
+
+**Immediate milestone:** audit remaining deployment migration issues while obtaining and inspecting the pinned Django image; reproduce the upstream Substrate benchmark and establish a four-cycle zero-extra-idle reference and cumulative assertion contract. Historical [OpenSandbox / Fast Sandbox PoC](./research/weeks/week-03/poc-run-2026-11-23-opensandbox-fast.md) is functional evidence, not a Scenario A measurement.
 
 ## Research
 
