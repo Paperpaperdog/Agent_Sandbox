@@ -31,5 +31,11 @@ PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
 ```
 
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
-`adapters/base.py`. Live Native Pod / Substrate adapters are not implemented
-yet.
+`metrics/recorder.py`, `adapters/native_pod.py` (needs live cluster + pullable
+image), `adapters/substrate.py` (fails closed until T2).
+
+```bash
+# Live attempt only on a Ready cluster with image access:
+PYTHONPATH=. python3 benchmark/run.py --platform native_pod --mode reference \
+  --run-dir results/scenario_a_reference
+```

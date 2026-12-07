@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from benchmark.adapters.base import JobHandle, LogicalHandle, PlatformAdapter
+from benchmark.metrics.recorder import EventRecorder
 from benchmark.verifiers import django_11099 as verifier
 
 
@@ -39,15 +40,20 @@ class ScenarioADriver:
         config: ScenarioAConfig,
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
+        recorder: Optional[EventRecorder] = None,
     ) -> None:
         self.adapter = adapter
         self.config = config
         self.clock = clock
         self.sleeper = sleeper
+        self.recorder = recorder
         self.events: List[Event] = []
 
     def _event(self, name: str, **payload: Any) -> None:
-        self.events.append(Event(name=name, t_mono=self.clock(), payload=payload))
+        event = Event(name=name, t_mono=self.clock(), payload=payload)
+        self.events.append(event)
+        if self.recorder is not None:
+            self.recorder.emit(name, **payload)
 
     def _idle(self) -> None:
         # No workload interaction during idle (no status polls).
