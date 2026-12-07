@@ -30,7 +30,13 @@ conf = (
         id="not_linked_to_any_machine", type="slash_22", roles=["my_subnet"], site=site
     )
     .add_machine(
-    roles=["role0"], cluster=cluster, nodes=number_servers, primary_network=prod_network
+        # Pass site explicitly so EnOSlib does not enumerate every Grid'5000
+        # site's clusters (a single site 503 otherwise aborts reservation).
+        roles=["role0"],
+        cluster=cluster,
+        site=site,
+        nodes=number_servers,
+        primary_network=prod_network,
     ).finalize()
 )
 
