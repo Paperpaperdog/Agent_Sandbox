@@ -66,7 +66,15 @@ configure_kubelet_feature_gates() {
     -o UserKnownHostsFile=/dev/null \
     -o LogLevel=ERROR \
     "$local_dst" "root@$node:$remote_tmp"
-  run_on_node "$node" bash -c "install -m 0644 '$remote_tmp' '$kubelet_config' && systemctl restart kubelet && systemctl is-active --quiet kubelet" ||
+  # Pass a single remote shell string; nested bash -c quoting previously dropped paths.
+  ssh \
+    -o BatchMode=yes \
+    -o ConnectTimeout=15 \
+    -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null \
+    -o LogLevel=ERROR \
+    "root@$node" \
+    "install -m 0644 ${remote_tmp} ${kubelet_config} && systemctl restart kubelet && systemctl is-active --quiet kubelet" ||
     die "kubelet failed to restart on $node after feature-gate update"
   rm -f "$local_src" "$local_dst"
   log "kubelet certificate feature gates enabled on $node"

@@ -1,0 +1,26 @@
+pod/ate-api-server-79c5cc5c9d-kbblt condition met
+pod/ate-api-server-79c5cc5c9d-v4hxg condition met
+pod/ate-controller-5db8869997-r4mkl condition met
+pod/ate-idp-server-796b54cbbf-2ss6l condition met
+pod/ate-idp-server-796b54cbbf-jmchq condition met
+pod/atelet-chr5t condition met
+pod/atenet-egress-86f8f995cf-wxcrw condition met
+pod/atenet-router-5b7b88658b-9dhvm condition met
+pod/postgres-0 condition met
+pod/rustfs-6c4ffdd956-bdqg2 condition met
+daemon set "atelet" successfully rolled out
+[grid5000] worker image-pull test SKIPPED (set VERIFY_WORKER_PULL=true for strict validation)
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261207124951-45891   ate-demo-counter/counter   ACTOR_STATE_SUSPENDED   <none>                    1         0s
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261207124951-45891   ate-demo-counter/counter   ACTOR_STATE_SUSPENDED   <none>                    5         2s
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                 WORKER POD                                 WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261207124951-45891   ate-demo-counter/counter   ACTOR_STATE_RUNNING   ate-demo-counter/counter-7797b97d7-xtxkg   10.0.0.162   7         3s
+[grid5000] lifecycle verification passed: counter advanced from 1 to 2 (actor=grid5000-counter-check-20261207124951-45891)
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261207124951-45891   ate-demo-counter/counter   ACTOR_STATE_SUSPENDED   <none>                    9         3s
+[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261207124951-45891 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)

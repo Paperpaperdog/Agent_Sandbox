@@ -16,6 +16,17 @@ fi
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
 
+# Defaults for keys often omitted when hand-writing a reservation config.env.
+# config.env.example documents the intended values.
+: "${ATENET_DATAPLANE:=agentgateway}"
+: "${SANDBOX_CLASSES:=gvisor}"
+: "${INSTALL_COUNTER_DEMO:=true}"
+: "${VERIFY_ACTOR_LIFECYCLE:=true}"
+: "${VERIFY_ACTOR_NAME:=grid5000-counter-check}"
+: "${VERIFY_PROXY_PORT:=18080}"
+: "${VERIFY_WORKER_PULL:=false}"
+: "${VERIFY_CLEANUP_ACTOR:=false}"
+
 log() {
   printf '[grid5000] %s\n' "$*"
 }

@@ -1,0 +1,60 @@
+storageclass.storage.k8s.io/ate-local created
+persistentvolume/ate-postgres-pv created
+persistentvolume/ate-rustfs-pv created
+namespace/ate-registry created
+deployment.apps/registry created
+Waiting for deployment "registry" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "registry" rollout to finish: 0 of 1 updated replicas are available...
+deployment "registry" successfully rolled out
+[grid5000] configuring containerd registry access on virtual-158-4-1
+updated containerd v2 images.registry config_path
+[grid5000] configuring containerd registry access on virtual-158-4-2
+updated containerd v2 images.registry config_path
+node/virtual-158-4-1 condition met
+node/virtual-158-4-2 condition met
+[grid5000] local storage and registry are ready
+[grid5000] applied patch: tmp.MK5NDof3IJ
+[grid5000] Grid'5000 source adaptations are present (registry=10.158.4.1:5000)
+[grid5000] running build-ate-setup (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/build-ate-setup.log)
+[grid5000] built ate-setup from 90c70ed99d806e449f2061c81c67e1be0adc6e67 (source diff and binary SHA-256 recorded in /root/sandbox-platforms/substrate/deploy/substrate/.state)
+[grid5000] running deploy-podcertificate-controller (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-podcertificate-controller.log)
+configuration: 4 set, 59 default
+  context         kubernetes-admin@kubernetes  (from --context)
+  ko.dockerRepo   10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig      /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout  10m                          (from --rollout-timeout)
+[1;36m[step]: create_podcertificate_controller_cas[0m
+  created pool secret podcertificate-controller-system/service-dns-ca-pool
+  created pool secret podcertificate-controller-system/pod-identity-ca-pool
+  created pool secret podcertificate-controller-system/postgres-ca-pool
+[1;36m[step]: images: built from source with ko[0m
+2026/12/07 13:44:26 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:44:26 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/amd64
+2026/12/07 13:44:27 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:44:27 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/arm64/v8
+2026/12/07 13:45:04 Publishing 10.158.4.1:5000/substrate/podcertcontroller:latest
+  (ko resolve -f - took 42.808s)
+  (apply of 7 objects took 0.039s)
+  (rollout status deployment/podcertificate-controller took 4.004s)
+Waiting for podcertificate ClusterTrustBundles to be ready...
+  (wait for clustertrustbundles took 8.012s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml
+deploy/substrate/04-deploy-substrate.sh: line 45: ATENET_DATAPLANE: unbound variable

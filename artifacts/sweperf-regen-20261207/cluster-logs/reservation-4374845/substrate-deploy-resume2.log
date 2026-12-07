@@ -1,0 +1,256 @@
+[grid5000] running build-ate-setup (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/build-ate-setup.log)
+[grid5000] built ate-setup from 90c70ed99d806e449f2061c81c67e1be0adc6e67 (source diff and binary SHA-256 recorded in /root/sandbox-platforms/substrate/deploy/substrate/.state)
+[grid5000] running deploy-podcertificate-controller (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-podcertificate-controller.log)
+configuration: 4 set, 59 default
+  context         kubernetes-admin@kubernetes  (from --context)
+  ko.dockerRepo   10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig      /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout  10m                          (from --rollout-timeout)
+[1;36m[step]: images: built from source with ko[0m
+2026/12/07 13:46:32 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:32 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/arm64/v8
+2026/12/07 13:46:32 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:32 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/amd64
+2026/12/07 13:46:34 Publishing 10.158.4.1:5000/substrate/podcertcontroller:latest
+  (ko resolve -f - took 4.711s)
+  (apply of 7 objects took 0.020s)
+  (rollout status deployment/podcertificate-controller took 0.001s)
+Waiting for podcertificate ClusterTrustBundles to be ready...
+  (wait for clustertrustbundles took 0.009s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml
+[grid5000] running deploy-ate-system (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-ate-system.log)
+configuration: 11 set, 52 default
+  atenet.dataplane                  agentgateway                 (from --atenet-dataplane)
+  atenet.egress.credentialProvider  {"enabled":false}            (from --credential-provider)
+  context                           kubernetes-admin@kubernetes  (from --context)
+  kindCluster.enabled               true                         (from --kind)
+  ko.defaultPlatforms               linux/amd64                  (from the --kind profile)
+  ko.dockerRepo                     10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig                        /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout                    10m                          (from --rollout-timeout)
+  sandboxClasses                    gvisor                       (from --sandbox-classes)
+  storage.bucketName                ate-snapshots                (from the --kind profile)
+  storage.snapshotLocation          gs://ate-snapshots/          (from the --kind profile)
+[1;36m[step]: deploy_ate_system[0m
+  (apply of 1 objects took 0.006s)
+[1;36m[step]: deploy_crds[0m
+[1;36m[step]: images: built from source with ko[0m
+  (ko resolve -f - took 0.056s)
+  (apply of 4 objects took 0.056s)
+  (apply of 2 objects took 0.018s)
+  (apply of 1 objects took 0.017s)
+[1;36m[step]: ensure_apiserver_prerequisites[0m
+[1;36m[step]: create_jwt_authority_pool_secret[0m
+  created pool secret ate-system/actor-id-jwt-pool
+[1;36m[step]: create_actor_id_ca_pool_secret[0m
+  created pool secret ate-system/actor-id-ca-pool
+[1;36m[step]: create_actor_id_ca_certs_secret[0m
+[1;36m[step]: create_api_server_env_vars[0m
+[1;36m[step]: create_api_config[0m
+ate-api-config apiconfig.textproto:
+  | logging: {
+  |   level: "info"
+  | }
+[1;36m[step]: create_api_authentication_config[0m
+ate-api-authentication authentication.yaml:
+  | jwtProviders:
+  | - audiences:
+  |   - api.ate-system.svc
+  |   certificateAuthorityFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+  |   discoveryTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+  |   issuer: https://kubernetes.default.svc.cluster.local
+  |   name: kubernetes
+2026/12/07 13:46:39 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:39 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/amd64
+2026/12/07 13:46:42 Publishing 10.158.4.1:5000/substrate/podcertcontroller:latest
+  (ko resolve -f - took 4.162s)
+  (apply of 7 objects took 0.021s)
+  (rollout status deployment/podcertificate-controller took 2.003s)
+Waiting for podcertificate ClusterTrustBundles to be ready...
+  (wait for clustertrustbundles took 0.007s)
+[1;36m[step]: setup_csi[0m
+Skipping CSI driver setup.
+  (apply of 1 objects took 0.114s)
+  (apply of 3 objects took 0.175s)
+  (rollout status statefulset/postgres took 12.003s)
+[1;36m[step]: setup_bundled_postgres[0m
+2026/12/07 13:46:58 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:58 Building go.ate.dev/substrate/cmd/objectstore-plugin for linux/amd64
+2026/12/07 13:46:59 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:59 Building go.ate.dev/substrate/cmd/ate-idp-server for linux/amd64
+2026/12/07 13:46:59 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:59 Building go.ate.dev/substrate/cmd/atecontroller for linux/amd64
+2026/12/07 13:46:59 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:59 Building go.ate.dev/substrate/cmd/ateapi for linux/amd64
+2026/12/07 13:46:59 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:46:59 Building go.ate.dev/substrate/cmd/atelet for linux/amd64
+2026/12/07 13:47:27 Publishing 10.158.4.1:5000/substrate/ate-idp-server:latest
+2026/12/07 13:47:48 Publishing 10.158.4.1:5000/substrate/objectstore-plugin:latest
+2026/12/07 13:47:51 Publishing 10.158.4.1:5000/substrate/atecontroller:latest
+2026/12/07 13:47:51 Publishing 10.158.4.1:5000/substrate/ateapi:latest
+2026/12/07 13:47:52 Publishing 10.158.4.1:5000/substrate/atelet:latest
+  (ko resolve -f - took 60.659s)
+  (delete of 8 objects took 0.011s)
+Warning: system:serviceaccount:ate-system:ate-client is a bootstrap owner, so anyone who can mint a token for it is a global owner of this install. It is the default so the demos, benchmarks and e2e tests work; for a shared or production install, set --ateapi-authz-bootstrap-owners (ATE_API_AUTHZ_BOOTSTRAP_OWNERS) to your operators' own principals. See docs/authorization.md.
+  (apply of 58 objects took 11.184s)
+[1;36m[step]: create_egress_mitm_ca_pool_secret[0m
+  created pool secret ate-system/egress-mitm-ca-pool
+  (ko resolve -f - took 0.118s)
+  (apply of 6 objects took 1.037s)
+[1;36m[step]: Waiting for ATE system components to be ready...[0m
+  (rollout status deployment/ate-api-server took 2.004s)
+  (rollout status deployment/ate-idp-server took 0.002s)
+  (rollout status deployment/ate-controller took 0.001s)
+  (rollout status daemonset/atelet took 2.004s)
+  (rollout status deployment/atenet-router took 20.003s)
+  (rollout status deployment/atenet-egress took 0.001s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml
+[grid5000] running deploy-atenet-policy (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-atenet-policy.log)
+configuration: 7 set, 56 default
+  atenet.dataplane                  agentgateway                                           (from --atenet-dataplane)
+  atenet.egress.credentialProvider  {"enabled":false}                                      (from --credential-provider)
+  context                           kubernetes-admin@kubernetes                            (from --context)
+  ingressAllowedSPIFFEIDs           spiffe://cluster.local/ns/ate-system/sa/atenet-client  (from --ingress-allowed-spiffe-ids)
+  ko.dockerRepo                     10.158.4.1:5000/substrate                              (from KO_DOCKER_REPO)
+  kubeconfig                        /etc/kubernetes/admin.conf                             (from KUBECONFIG)
+  rolloutTimeout                    10m                                                    (from --rollout-timeout)
+[1;36m[step]: deploy_atenet[0m
+[1;36m[step]: ensure_crds[0m
+  (apply of 1 objects took 0.002s)
+  (apply of 1 objects took 0.004s)
+[1;36m[step]: images: built from source with ko[0m
+  (ko resolve -f - took 0.055s)
+  (apply of 7 objects took 0.029s)
+  (ko resolve -f - took 0.060s)
+  (apply of 6 objects took 1.044s)
+  (rollout status deployment/atenet-router took 0.001s)
+  (rollout status deployment/atenet-egress took 0.002s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml
+[grid5000] running deploy-counter-demo (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-counter-demo.log)
+configuration: 8 set, 55 default
+  context                   kubernetes-admin@kubernetes  (from --context)
+  kindCluster.enabled       true                         (from --kind)
+  ko.defaultPlatforms       linux/amd64                  (from the --kind profile)
+  ko.dockerRepo             10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig                /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout            10m                          (from --rollout-timeout)
+  storage.bucketName        ate-snapshots                (from the --kind profile)
+  storage.snapshotLocation  gs://ate-snapshots/          (from the --kind profile)
+[1;36m[step]: demo-counter_deploy[0m
+[1;36m[step]: ensure_crds[0m
+[1;36m[step]: images: built from source with ko[0m
+2026/12/07 13:48:41 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:48:41 Building go.ate.dev/substrate/cmd/ateworker-gvisor for linux/amd64
+2026/12/07 13:48:45 Publishing 10.158.4.1:5000/substrate/ateworker-gvisor:latest
+  (ko resolve -f - took 7.958s)
+  (apply of 2 objects took 0.009s)
+  (rollout status deployment/counter took 14.003s)
+2026/12/07 13:49:03 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 13:49:03 Building go.ate.dev/substrate/demos/counter for linux/amd64
+2026/12/07 13:49:03 Publishing 10.158.4.1:5000/substrate/counter:latest
+  (ko resolve -f - took 3.560s)
+[1;36m[step]: Waiting for the ate-demo-counter/counter golden snapshot...[0m
+[grid5000] Agent Substrate deployment completed
+pod/ate-api-server-79c5cc5c9d-kbblt condition met
+pod/ate-api-server-79c5cc5c9d-v4hxg condition met
+pod/ate-controller-5db8869997-r4mkl condition met
+pod/ate-idp-server-796b54cbbf-2ss6l condition met
+pod/ate-idp-server-796b54cbbf-jmchq condition met
+pod/atelet-chr5t condition met
+pod/atenet-egress-86f8f995cf-wxcrw condition met
+pod/atenet-router-5b7b88658b-9dhvm condition met
+pod/postgres-0 condition met
+pod/rustfs-6c4ffdd956-bdqg2 condition met
+daemon set "atelet" successfully rolled out
+[grid5000] worker image-pull test SKIPPED (set VERIFY_WORKER_PULL=true for strict validation)
+deploy/substrate/05-verify.sh: line 81: VERIFY_ACTOR_NAME: unbound variable

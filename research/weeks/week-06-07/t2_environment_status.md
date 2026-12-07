@@ -1,8 +1,9 @@
 # T2 — Grid'5000 / Substrate environment status
 
-**Updated:** 7 December 2026 (~11:20 CET)  
+**Updated:** 7 December 2026 (~14:10 CET)  
 **Host:** `frennes` → CP `virtual-158-4-1` (`10.158.4.1`)  
-**OAR:** `4374535` on `paradoxe-14` (walltime 3h from 10:08 CET)
+**OAR (current):** `4374845` on `paradoxe-46` (walltime 4h from ~13:37 CET)  
+**OAR (prior):** `4374535` on `paradoxe-14` (ended Error at 13:08 CET)
 
 ## Live cluster
 
@@ -43,4 +44,5 @@ Pinned digest pull with active gcloud account `suzyjin0418@gmail.com` still retu
 - **Native Pod continuous four-cycle:** completed on Path C regen image (`last_completed_step=15`); evidence [`t2_native_pod_four_cycle.md`](t2_native_pod_four_cycle.md). **Not** digest-verified against the pinned AR artifact.
 - **Substrate Actor django four-cycle with explicit suspend/resume:** completed on the same Path C regen image; progress preserved across three suspend/resume gaps (`4→8→12→15`). Evidence [`t2_substrate_django_four_cycle.md`](t2_substrate_django_four_cycle.md).
 - **Pinned AR digest access:** still **403** without IAM / authorized mirror.
-- **Reservation end:** OAR `4374535` hit walltime at **13:08 CET** and entered Error; CP `10.158.4.1` unreachable afterward. Regen OCI tar + reference driver results preserved under `artifacts/sweperf-regen-20261207/`.
+- **Reservation `4374535`:** hit walltime at **13:08 CET** and entered Error; reference driver results from that session were partially lost on CP.
+- **Reservation `4374845`:** redeployed Substrate (Counter verify passed); reloaded Path C regen image into local registry; matched Native Pod + Substrate **243 s idle** pilots both **PASSED**; results copied to `artifacts/sweperf-regen-20261207/results/`.

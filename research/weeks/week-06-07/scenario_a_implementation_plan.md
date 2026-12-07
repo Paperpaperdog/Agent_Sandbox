@@ -443,8 +443,8 @@ Parallelize independent work but do not split the main experiment into two separ
 - [~] T5 — Common driver with phase timestamps, transport pause, resource samples; Native Pod + Substrate adapters live. Evidence: [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md).
 - [x] T6 — Native Pod zero-gap reference on regen (`native_pod_reference_regen2` PASSED).
 - [x] T6 — Substrate zero-gap reference on regen (`substrate_reference_regen3` PASSED).
-- [~] T7 — Matched 243 s idle pilots: Native Pod idle **started** then reservation walltime killed the cluster; Substrate idle **not run**. Retained failure/incomplete notes in [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md).
-- [~] T7 — Evidence organized under `artifacts/sweperf-regen-20261207/` + week notes; next reservation must finish idle pilots and copy `results/` early.
+- [x] T7 — Matched 243 s idle pilots on OAR `4374845` (Path C regen, `not_digest_verified`): Native Pod and Substrate both **PASSED** (3×~243 s measured idle + post-idle rechecks). Evidence: [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md), `artifacts/sweperf-regen-20261207/results/`.
+- [x] T7 — Idle results copied off CP into `artifacts/sweperf-regen-20261207/results/` before walltime.
 
 ### Immediate Cursor task (copy-ready implementation brief)
 
