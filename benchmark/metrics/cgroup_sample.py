@@ -88,18 +88,23 @@ def read_pod_cgroup_counters(
     if not node or not pod_uid:
         return {"unavailable_reason": "missing_node_or_uid"}
     # Prefer pod-level cgroup (sums containers).
+    # Note: do not use bash var name UID (readonly in bash).
     script = f"""set -euo pipefail
-UID='{pod_uid}'
-for qos in guaranteed burstable besteffort; do
-  p="/sys/fs/cgroup/kubepods/$qos/pod$UID"
-  if [[ -d "$p" ]]; then
-    echo "path=$p"
-    if [[ -f "$p/cpu.stat" ]]; then
-      usage=$(awk '/^usage_usec /{{print $2}}' "$p/cpu.stat")
+POD_UID='{pod_uid}'
+for candidate in \
+  "/sys/fs/cgroup/kubepods/pod$POD_UID" \
+  "/sys/fs/cgroup/kubepods/guaranteed/pod$POD_UID" \
+  "/sys/fs/cgroup/kubepods/burstable/pod$POD_UID" \
+  "/sys/fs/cgroup/kubepods/besteffort/pod$POD_UID"
+do
+  if [[ -d "$candidate" ]]; then
+    echo "path=$candidate"
+    if [[ -f "$candidate/cpu.stat" ]]; then
+      usage=$(awk '/^usage_usec /{{print $2}}' "$candidate/cpu.stat")
       echo "usage_usec=$usage"
     fi
-    if [[ -f "$p/memory.current" ]]; then
-      echo "memory_current=$(cat "$p/memory.current")"
+    if [[ -f "$candidate/memory.current" ]]; then
+      echo "memory_current=$(cat "$candidate/memory.current")"
     fi
     exit 0
   fi
@@ -149,9 +154,14 @@ def cgroup_path_exists(
     node: str, pod_uid: str, ssh_user: str = "root"
 ) -> bool:
     script = f"""set -euo pipefail
-UID='{pod_uid}'
-for qos in guaranteed burstable besteffort; do
-  [[ -d "/sys/fs/cgroup/kubepods/$qos/pod$UID" ]] && exit 0
+POD_UID='{pod_uid}'
+for candidate in \
+  "/sys/fs/cgroup/kubepods/pod$POD_UID" \
+  "/sys/fs/cgroup/kubepods/guaranteed/pod$POD_UID" \
+  "/sys/fs/cgroup/kubepods/burstable/pod$POD_UID" \
+  "/sys/fs/cgroup/kubepods/besteffort/pod$POD_UID"
+do
+  [[ -d "$candidate" ]] && exit 0
 done
 exit 1
 """

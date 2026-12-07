@@ -181,22 +181,25 @@ class ScenarioADriver:
                 raise
 
         points: List[ResourcePoint] = []
-        remaining = float(self.config.idle_seconds)
         interval = min(
             float(self.config.lifecycle_poll_interval_s),
             float(self.config.resource_sample_interval_s),
         )
         if interval <= 0:
-            interval = remaining or 1.0
+            interval = float(self.config.idle_seconds) or 1.0
 
         # Passive observation only: no workload HTTP/status.
+        # Target a monotonic deadline so observation work does not stretch the gap.
+        deadline = t0 + float(self.config.idle_seconds)
         points.append(self._sample_point(handle))
         self._observe_lifecycle(handle, "idle_start")
 
-        while remaining > 1e-9:
-            step = min(interval, remaining)
-            self.sleeper(step)
-            remaining -= step
+        while True:
+            now = self.clock()
+            remaining = deadline - now
+            if remaining <= 1e-9:
+                break
+            self.sleeper(min(interval, remaining))
             points.append(self._sample_point(handle))
             self._observe_lifecycle(handle, "idle_window")
 

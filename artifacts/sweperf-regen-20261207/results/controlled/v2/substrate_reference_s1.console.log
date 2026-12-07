@@ -1,0 +1,2 @@
+RUN FAILED: checkpoint V after cycle 2 failed: [CheckResult(assertion_id='A_in_sandbox_django_validator', ok=False, detail="rc=2 stderr=runsc_django_check_failed /usr/bin/python3: can't open file '/tmp/sa_django_check.py': [Errno 2] No such file or directory\n", failure_class='verification_infra_error')]
+events preserved under: results/controlled_validation_v2/substrate_reference_s1

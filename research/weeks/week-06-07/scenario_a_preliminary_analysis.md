@@ -1,58 +1,51 @@
-# Scenario A preliminary analysis (draft)
+# Scenario A preliminary analysis
 
-**Status:** P0 measurement contract landed (`a5dbbb0`+); controlled validation runs pending new Grid'5000 reservation (OAR wait).  
-**Workload:** Path C regen django-11099 — **`not_digest_verified`**. Canonical AR digest still IAM-blocked.
+**Measurement contract:** post-`9bdf956` controlled path (`a5dbbb0`…`6a9217c`)  
+**Workload:** Path C regen django-11099 — **`not_digest_verified`**  
+**Reservation:** OAR `4375717` (paradoxe-1, 12 h, CP `10.158.4.1`)
 
-## Provenance check
+## Provenance
 
 | Item | Value | Verified |
 | --- | --- | --- |
-| OCI tar SHA-256 | `e892fbeca11e7ce568f6627b83ba5b813100996ad0e072d911c6773b59558a65` | `sha256sum -c` **OK** (7 Dec 2026) |
-| Local registry manifest digest | `sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985` | Matches config + MANIFEST |
+| OCI tar SHA-256 | `e892fbeca11e7ce568f6627b83ba5b813100996ad0e072d911c6773b59558a65` | `sha256sum -c` **OK** |
+| Registry manifest digest | `sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985` | Restored + pushed |
 | Trace SHA-256 | `d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68` | Recorded |
-| Canonical AR pin | `sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea` | **Not accessible** (403) |
+| Canonical AR pin | `sha256:7e4baaf6…` | Still **403** / not used |
 
-## Feasibility baseline (pre-contract; OAR `4374845`)
+## Validation matrix (1 session / combo, sequential)
 
-These runs **passed functionally** but used the old contract (hidden `transport_resumed` before post-idle verify; Metrics API / `top actor` broken). Treat as feasibility only.
+Artifacts: `artifacts/sweperf-regen-20261207/results/controlled/v2/` (Native Pod) and `…/v3/` (Substrate).
 
-| Combo | Outcome | Notes |
-| --- | --- | --- |
-| Native Pod reference | PASSED (earlier reservation) | `native_pod_reference_regen2` |
-| Native Pod idle | PASSED | `4c33ff8cf8de`; 3×~243.003 s; 3× `transport_resumed` (warm path) |
-| Substrate reference | PASSED (earlier) | `substrate_reference_regen3` |
-| Substrate idle | PASSED | `f8b31c38133f`; 3×~243.00 s; same warm-path limitation |
+| Combo | Outcome | `transport_resumed` | Notes |
+| --- | --- | --- | --- |
+| Native Pod reference | **PASSED** | 0 | In-sandbox Django OK; reclaim logical+physical |
+| Native Pod idle | **PASSED** | 0 | 3× `post_idle_transport`; follow-up totals ~1.0–1.25 s (proxy≈0 + health≈0.51 s) |
+| Substrate reference | **PASSED** | 0 | In-sandbox via runsc stdin; reclaim OK |
+| Substrate idle | **PASSED** | 0 | 3× `post_idle_transport`; follow-up totals ~2.7–3.0 s |
 
-Raw events: `artifacts/sweperf-regen-20261207/results/`.
+### Contract gates (validation)
 
-## P0 contract corrections (for controlled runs)
+- No hidden pre-verify transport resume on native-idle path
+- Follow-up latency includes proxy establishment + health
+- Monotonic idle / phase durations
+- Passive lifecycle observations during idle (Substrate idle: 51 lifecycle events in one gap window)
+- In-sandbox `ASCIIUsernameValidator` (alice / alice+newline)
+- Logical delete + physical reclaim recorded
+- Unique result dirs (overwrite refused)
 
-1. Native-idle no longer resumes transport before first post-idle interaction; follow-up latency includes proxy+health.
-2. Idle `measured_seconds` uses monotonic clock; passive lifecycle + cgroup integrals during idle.
-3. Resource path: node cgroup v2 (CPU-seconds, GiB-seconds); Metrics API absence recorded explicitly.
-4. In-sandbox Django `ASCIIUsernameValidator` checks; missing vs transport failure classes.
-5. Logical delete + physical reclaim checks; unique result dirs; failures preserved.
+### Resource integrals (validation)
 
-## Controlled matrix (pending)
+Initial validation idles reported `cgroup_read_failed` because the sampler used bash readonly `UID`. Fixed before the 5× pilot (`cgroup_v2_ssh` smoke now returns CPU seconds + memory bytes). Re-measure integrals from pilot sessions.
 
-Reservation OAR `4375717` (12 h, paradoxe) scheduled ~18:27 CET 7 Dec 2026. Plan:
+## Engineering pilot (5 sessions / combo)
 
-1. One validation session per combo (sequential, no overlap)
-2. After gates: five independent sessions per combo
-3. Fill success rates, follow-up latency components, idle resource integrals, lifecycle traces below
-
-### Results placeholders
-
-| Combo | validation | pilot success | follow-up p50 | idle CPU-s | idle GiB-s | reclaim OK |
-| --- | --- | --- | --- | --- | --- | --- |
-| NP reference | TBD | TBD | — | — | — | TBD |
-| NP idle | TBD | TBD | TBD | TBD | TBD | TBD |
-| Sub reference | TBD | TBD | — | — | — | TBD |
-| Sub idle | TBD | TBD | TBD | TBD | TBD | TBD |
+**Started** on CP at 18:56 UTC under `results/controlled_pilot_5/` (no platform overlap). Sync home when complete.
 
 ## Limitations
 
-- Regen ≠ canonical digest until IAM / protocol change approved.
-- No Metrics Server on EnOSlib cluster; cgroup SSH sampling is the supported path.
-- Substrate `kubectl-ate top worker` reports `metrics unavailable` without Metrics API; cgroup on worker pod used instead.
-- Concurrency / additional platforms deferred until two-platform contract validates.
+- Regen ≠ canonical AR digest until IAM / protocol approval
+- No Metrics Server; cgroup SSH is the supported meter
+- Substrate `kubectl-ate top worker` still reports metrics unavailable; worker-pod cgroup used
+- Idle windows in first validation were slightly longer than 243 s due to observation overhead; deadline-based sleep shipped before pilot
+- Concurrency / extra platforms deferred
