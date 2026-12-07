@@ -16,6 +16,10 @@ from urllib.parse import quote, urljoin
 from urllib.request import urlopen
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.metrics.cgroup_sample import (
+    cgroup_path_exists,
+    sample_native_pod_resources,
+)
 from benchmark.workloads.sweperf.client import execute_range, health
 
 
@@ -34,6 +38,39 @@ WORKSPACE_PATHS = [
     "django/contrib/auth/validators.py",
 ]
 
+IN_SANDBOX_DJANGO_VALIDATOR = r"""
+import importlib.util, json, sys
+path = "/testbed/django/contrib/auth/validators.py"
+spec = importlib.util.spec_from_file_location("scenario_a_validators", path)
+if spec is None or spec.loader is None:
+    print(json.dumps({"ok": False, "failure_class": "verification_infra_error", "detail": "spec_load_failed"}))
+    sys.exit(0)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+validator = mod.ASCIIUsernameValidator()
+pos_ok = True
+try:
+    validator("alice")
+except Exception as exc:  # noqa: BLE001
+    pos_ok = False
+    pos_err = str(exc)
+else:
+    pos_err = ""
+neg_rejected = False
+neg_err = ""
+try:
+    validator("alice\n")
+except Exception as exc:  # noqa: BLE001
+    neg_rejected = True
+    neg_err = str(exc)
+ok = pos_ok and neg_rejected
+print(json.dumps({
+    "ok": ok,
+    "detail": f"pos_ok={pos_ok} neg_rejected={neg_rejected} pos_err={pos_err!r} neg_err={neg_err!r}",
+    "failure_class": "" if ok else "application_state_loss",
+}))
+"""
+
 
 class NativePodAdapter:
     name = "native_pod"
@@ -49,6 +86,8 @@ class NativePodAdapter:
         memory: str = "4Gi",
         digest_label: str = "not_digest_verified_path_c_regen",
         enable_readiness_probe: bool = False,
+        ssh_user: str = "root",
+        reclaim_timeout_s: float = 120.0,
     ) -> None:
         self.namespace = namespace
         self.image = image
@@ -58,11 +97,12 @@ class NativePodAdapter:
         self.cpu = cpu
         self.memory = memory
         self.digest_label = digest_label
-        # Default off for Scenario A idle observation: kubelet readiness probes
-        # would otherwise GET /health every few seconds during "idle".
         self.enable_readiness_probe = enable_readiness_probe
+        self.ssh_user = ssh_user
+        self.reclaim_timeout_s = reclaim_timeout_s
         self._pf: Optional[subprocess.Popen[str]] = None
         self._pod_name = ""
+        self._clock = time.monotonic
 
     def _cmd(self, *args: str) -> List[str]:
         cmd = ["kubectl"]
@@ -92,7 +132,13 @@ class NativePodAdapter:
                 out["kubernetes_raw"] = ver.stdout[:500]
         return out
 
-    def _start_port_forward(self, namespace: str, name: str) -> None:
+    def _transport_up(self) -> bool:
+        return self._pf is not None and self._pf.poll() is None
+
+    def _start_port_forward(self, namespace: str, name: str, *, wait_health: bool = True) -> Dict[str, float]:
+        """Start port-forward. Timing uses monotonic clock."""
+        timing = {"proxy_establish_s": 0.0, "health_s": 0.0}
+        t0 = self._clock()
         self._stop_port_forward()
         self._pf = subprocess.Popen(
             self._cmd("port-forward", "-n", namespace, f"pod/{name}", f"{self.local_port}:80"),
@@ -100,12 +146,17 @@ class NativePodAdapter:
             stderr=subprocess.DEVNULL,
             text=True,
         )
-        deadline = time.time() + 60
+        timing["proxy_establish_s"] = self._clock() - t0
+        if not wait_health:
+            return timing
+        t_h = self._clock()
+        deadline = self._clock() + 60
         last_err = ""
-        while time.time() < deadline:
+        while self._clock() < deadline:
             try:
                 health(f"http://127.0.0.1:{self.local_port}")
-                return
+                timing["health_s"] = self._clock() - t_h
+                return timing
             except Exception as exc:  # noqa: BLE001
                 last_err = str(exc)
                 time.sleep(0.5)
@@ -124,10 +175,24 @@ class NativePodAdapter:
         """Drop port-forward during idle gaps (no client keepalive)."""
         self._stop_port_forward()
 
-    def resume_transport(self) -> None:
-        if not self._pod_name:
-            raise RuntimeError("resume_transport without acquired pod")
-        self._start_port_forward(self.namespace, self._pod_name)
+    def ensure_transport(self, handle: LogicalHandle) -> Dict[str, Any]:
+        """Lazy port-forward + health; used as first post-idle interaction cost."""
+        if self._transport_up():
+            t0 = self._clock()
+            try:
+                health(handle.meta["base_url"])
+                return {
+                    "already_up": True,
+                    "proxy_establish_s": 0.0,
+                    "health_s": self._clock() - t0,
+                }
+            except Exception:
+                self._stop_port_forward()
+        namespace = str(handle.meta.get("namespace") or self.namespace)
+        pod = str(handle.meta.get("pod") or self._pod_name)
+        timing = self._start_port_forward(namespace, pod, wait_health=True)
+        handle.meta["base_url"] = f"http://127.0.0.1:{self.local_port}"
+        return {"already_up": False, **timing}
 
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
         self._require_tools()
@@ -186,8 +251,8 @@ class NativePodAdapter:
         if apply.returncode != 0:
             raise RuntimeError(f"kubectl apply failed: {apply.stderr.strip()}")
 
-        deadline = time.time() + int(config.get("ready_timeout_s", 300))
-        while time.time() < deadline:
+        deadline = self._clock() + int(config.get("ready_timeout_s", 300))
+        while self._clock() < deadline:
             got = self._kubectl(
                 "get", "pod", name, "-n", namespace, "-o", "jsonpath={.status.phase}", check=False
             )
@@ -198,7 +263,14 @@ class NativePodAdapter:
             describe = self._kubectl("describe", "pod", name, "-n", namespace, check=False)
             raise RuntimeError(f"pod not Running before timeout\n{describe.stdout}\n{describe.stderr}")
 
-        self._start_port_forward(namespace, name)
+        uid = self._kubectl(
+            "get", "pod", name, "-n", namespace, "-o", "jsonpath={.metadata.uid}", check=False
+        ).stdout.strip()
+        node = self._kubectl(
+            "get", "pod", name, "-n", namespace, "-o", "jsonpath={.spec.nodeName}", check=False
+        ).stdout.strip()
+
+        timing = self._start_port_forward(namespace, name)
         base = f"http://127.0.0.1:{self.local_port}"
         handle = LogicalHandle(
             platform=self.name,
@@ -206,12 +278,22 @@ class NativePodAdapter:
             meta={
                 "namespace": namespace,
                 "pod": name,
+                "pod_uid": uid,
+                "node_name": node,
                 "image": image,
                 "base_url": base,
                 "transport": "kubectl_port_forward",
                 "digest_label": self.digest_label,
                 "readiness_probe_enabled": enable_probe,
+                "resource_limits": {"cpu": cpu, "memory": memory},
+                "native_idle_policy": {
+                    "readiness_probe": enable_probe,
+                    "restart_policy": "Never",
+                    "client_transport_paused_during_idle": True,
+                    "no_explicit_suspend": True,
+                },
                 "platform_versions": self.platform_versions(),
+                "acquire_transport_timing": timing,
             },
         )
         try:
@@ -245,16 +327,53 @@ class NativePodAdapter:
         except Exception as exc:  # noqa: BLE001
             return {"status": "DOWN", "failure_class": "transport_failure", "error": str(exc)}
 
-    def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
+    def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
+        namespace = str(handle.meta.get("namespace") or self.namespace)
+        pod = str(handle.meta.get("pod") or "")
+        raw = self._kubectl("get", "pod", pod, "-n", namespace, "-o", "json", check=False)
+        if raw.returncode != 0:
+            return {
+                "exists": False,
+                "error": (raw.stderr or raw.stdout)[:500],
+                "pod": pod,
+                "namespace": namespace,
+            }
+        data = json.loads(raw.stdout)
+        status = data.get("status") or {}
+        return {
+            "exists": True,
+            "pod": pod,
+            "namespace": namespace,
+            "uid": (data.get("metadata") or {}).get("uid"),
+            "phase": status.get("phase"),
+            "node_name": (data.get("spec") or {}).get("nodeName"),
+            "pod_ip": status.get("podIP"),
+            "container_statuses": [
+                {
+                    "name": c.get("name"),
+                    "ready": c.get("ready"),
+                    "started": c.get("started"),
+                    "state": next(iter((c.get("state") or {}).keys()), None),
+                    "restart_count": c.get("restartCount"),
+                }
+                for c in status.get("containerStatuses") or []
+            ],
+            "native_idle_policy": handle.meta.get("native_idle_policy"),
+        }
+
+    def read_workspace_detailed(self, handle: LogicalHandle) -> Dict[str, Any]:
         namespace = handle.meta["namespace"]
         pod = handle.meta["pod"]
         out: Dict[str, str] = {}
+        path_status: Dict[str, str] = {}
+        transport_ok = True
+        errors: List[str] = []
         for rel in WORKSPACE_PATHS:
             proc = self._kubectl(
                 "exec",
                 "-n",
-                namespace,
-                pod,
+                str(namespace),
+                str(pod),
                 "--",
                 "bash",
                 "-lc",
@@ -263,7 +382,22 @@ class NativePodAdapter:
             )
             if proc.returncode == 0:
                 out[rel] = proc.stdout
-        return out
+                path_status[rel] = "present"
+            elif proc.returncode == 2:
+                path_status[rel] = "missing"
+            else:
+                path_status[rel] = "transport_failure"
+                transport_ok = False
+                errors.append(f"{rel}:rc={proc.returncode}:{(proc.stderr or '')[:200]}")
+        return {
+            "files": out,
+            "path_status": path_status,
+            "transport_ok": transport_ok,
+            "error": "; ".join(errors) if errors else "",
+        }
+
+    def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
+        return self.read_workspace_detailed(handle)["files"]
 
     def exec_python(self, handle: LogicalHandle, code: str) -> subprocess.CompletedProcess[str]:
         namespace = handle.meta["namespace"]
@@ -271,8 +405,8 @@ class NativePodAdapter:
         return self._kubectl(
             "exec",
             "-n",
-            namespace,
-            pod,
+            str(namespace),
+            str(pod),
             "--",
             "bash",
             "-lc",
@@ -280,27 +414,81 @@ class NativePodAdapter:
             check=False,
         )
 
+    def run_in_sandbox_django_validator(self, handle: LogicalHandle) -> Dict[str, Any]:
+        proc = self.exec_python(handle, IN_SANDBOX_DJANGO_VALIDATOR)
+        if proc.returncode != 0:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": f"exec_rc={proc.returncode} stderr={(proc.stderr or '')[:300]}",
+            }
+        try:
+            return json.loads(proc.stdout.strip().splitlines()[-1])
+        except (json.JSONDecodeError, IndexError):
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": f"bad_json stdout={(proc.stdout or '')[:300]}",
+            }
+
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
-        namespace = handle.meta.get("namespace", self.namespace)
-        pod = handle.meta.get("pod")
+        namespace = str(handle.meta.get("namespace", self.namespace))
+        pod = str(handle.meta.get("pod") or "")
         if not pod:
-            return {}
-        top = self._kubectl("top", "pod", str(pod), "-n", str(namespace), "--no-headers", check=False)
-        raw = self._kubectl("get", "pod", str(pod), "-n", str(namespace), "-o", "json", check=False)
-        phase = ""
-        if raw.returncode == 0:
-            try:
-                phase = json.loads(raw.stdout).get("status", {}).get("phase", "")
-            except json.JSONDecodeError:
-                phase = ""
-        return {
-            "kubectl_top": top.stdout.strip() if top.returncode == 0 else top.stderr.strip()[:500],
-            "pod_phase": phase,
+            return {"unavailable_reason": "no_pod"}
+        sample = sample_native_pod_resources(self._cmd(), namespace, pod, ssh_user=self.ssh_user)
+        # Keep lifecycle fields even when counters unavailable.
+        life = self.observe_lifecycle(handle)
+        sample["lifecycle"] = {
+            "phase": life.get("phase"),
+            "uid": life.get("uid"),
+            "node_name": life.get("node_name"),
         }
+        if "cpu_usage_seconds" not in sample and "unavailable_reason" not in sample:
+            sample["unavailable_reason"] = "counters_missing"
+        return sample
 
     def release(self, handle: LogicalHandle) -> None:
+        self.release_with_reclaim(handle)
+
+    def release_with_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
         self._stop_port_forward()
-        namespace = handle.meta.get("namespace", self.namespace)
+        namespace = str(handle.meta.get("namespace", self.namespace))
         pod = handle.meta.get("pod")
-        if pod:
-            self._kubectl("delete", "pod", str(pod), "-n", str(namespace), "--wait=false", check=False)
+        uid = str(handle.meta.get("pod_uid") or "")
+        node = str(handle.meta.get("node_name") or "")
+        result: Dict[str, Any] = {
+            "logical_deleted": False,
+            "physically_reclaimed": None,
+            "pod": pod,
+            "uid": uid,
+        }
+        if not pod:
+            return result
+        delete = self._kubectl(
+            "delete", "pod", str(pod), "-n", namespace, "--wait=false", check=False
+        )
+        result["delete_rc"] = delete.returncode
+        result["delete_stderr"] = (delete.stderr or "")[:300]
+        # Wait until API object is gone.
+        deadline = self._clock() + self.reclaim_timeout_s
+        gone = False
+        while self._clock() < deadline:
+            got = self._kubectl("get", "pod", str(pod), "-n", namespace, check=False)
+            if got.returncode != 0:
+                gone = True
+                break
+            time.sleep(1)
+        result["logical_deleted"] = gone
+        if gone and uid and node:
+            # Physical reclaim: cgroup path absent on node.
+            still = cgroup_path_exists(node, uid, ssh_user=self.ssh_user)
+            result["physically_reclaimed"] = not still
+            result["cgroup_still_present"] = still
+        elif gone:
+            result["physically_reclaimed"] = None
+            result["unavailable_reason"] = "missing_node_or_uid_for_cgroup_check"
+        else:
+            result["physically_reclaimed"] = False
+            result["error"] = "pod_still_present_after_timeout"
+        return result

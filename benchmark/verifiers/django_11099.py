@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional  # Any used by in_sandbox payload
 
 
 CHECKPOINT_ACTIVE = {
@@ -57,6 +57,9 @@ CHECKPOINT_ACTIVE = {
     },
 }
 
+# Opt-in: evaluated when caller supplies in_sandbox_django (live driver does).
+IN_SANDBOX_ASSERTION = "A_in_sandbox_django_validator"
+
 VALIDATORS_REL = "django/contrib/auth/validators.py"
 OLD_REGEX = r"regex = r'^[\w.@+-]+$'"
 NEW_REGEX = r"regex = r'\A[\w.@+-]+\Z'"
@@ -86,10 +89,28 @@ def file_contains(fs: Filesystem, path: str, needle: str) -> Optional[bool]:
     return needle in fs[path]
 
 
+def _classify_missing(
+    path: str,
+    path_status: Optional[Mapping[str, str]],
+    default: str = "application_state_loss",
+) -> str:
+    """Distinguish transport failures from true missing files when adapters report status."""
+    if not path_status:
+        return default
+    st = path_status.get(path, "")
+    if st == "transport_failure":
+        return "transport_failure"
+    if st == "missing":
+        return "application_state_loss"
+    return default
+
+
 def evaluate_checkpoint(
     cycle: int,
     fs: Filesystem,
     last_completed_step: Optional[int] = None,
+    path_status: Optional[Mapping[str, str]] = None,
+    in_sandbox_django: Optional[Mapping[str, Any]] = None,
 ) -> List[CheckResult]:
     if cycle not in CHECKPOINT_ACTIVE:
         raise ValueError(f"unknown checkpoint cycle {cycle}")
@@ -109,20 +130,52 @@ def evaluate_checkpoint(
 
     if "A_edit_file_present" in active:
         ok = path_exists(fs, "edit_file.py")
-        add("A_edit_file_present", ok, "edit_file.py exists" if ok else "missing edit_file.py", "application_state_loss")
+        add(
+            "A_edit_file_present",
+            ok,
+            "edit_file.py exists" if ok else "missing edit_file.py",
+            _classify_missing("edit_file.py", path_status),
+        )
     if "A_edit_file_absent" in active:
-        ok = not path_exists(fs, "edit_file.py")
-        add("A_edit_file_absent", ok, "edit_file.py absent" if ok else "edit_file.py still present", "application_state_loss")
+        # Transport failure while checking absence must not look like success.
+        if path_status and path_status.get("edit_file.py") == "transport_failure":
+            add(
+                "A_edit_file_absent",
+                False,
+                "transport_failure while checking edit_file.py absence",
+                "transport_failure",
+            )
+        else:
+            ok = not path_exists(fs, "edit_file.py")
+            add(
+                "A_edit_file_absent",
+                ok,
+                "edit_file.py absent" if ok else "edit_file.py still present",
+                "application_state_loss",
+            )
     if "A_reproduce_absent_after_c1" in active or "A_reproduce_absent_after_c4" in active:
         aid = "A_reproduce_absent_after_c1" if cycle == 1 else "A_reproduce_absent_after_c4"
-        ok = not path_exists(fs, "reproduce_issue.py")
-        add(aid, ok, "reproduce_issue.py absent" if ok else "reproduce_issue.py present", "application_state_loss")
+        if path_status and path_status.get("reproduce_issue.py") == "transport_failure":
+            add(aid, False, "transport_failure while checking reproduce_issue.py", "transport_failure")
+        else:
+            ok = not path_exists(fs, "reproduce_issue.py")
+            add(aid, ok, "reproduce_issue.py absent" if ok else "reproduce_issue.py present", "application_state_loss")
     if "A_reproduce_present" in active:
         ok = path_exists(fs, "reproduce_issue.py")
-        add("A_reproduce_present", ok, "reproduce_issue.py exists" if ok else "missing reproduce_issue.py", "application_state_loss")
+        add(
+            "A_reproduce_present",
+            ok,
+            "reproduce_issue.py exists" if ok else "missing reproduce_issue.py",
+            _classify_missing("reproduce_issue.py", path_status),
+        )
     if "A_validators_path" in active:
         ok = path_exists(fs, "django/contrib/auth/validators.py")
-        add("A_validators_path", ok, "validators.py exists" if ok else "missing validators.py", "application_state_loss")
+        add(
+            "A_validators_path",
+            ok,
+            "validators.py exists" if ok else "missing validators.py",
+            _classify_missing("django/contrib/auth/validators.py", path_status),
+        )
     if "A_validators_unpatched_after_c1" in active:
         contains = file_contains(fs, "django/contrib/auth/validators.py", r"regex = r'^[\w.@+-]+$'")
         ok = contains is True
@@ -197,6 +250,15 @@ def evaluate_checkpoint(
             detail,
             "application_state_loss",
         )
+    if in_sandbox_django is not None and cycle >= 2:
+        ok = bool(in_sandbox_django.get("ok"))
+        detail = str(
+            in_sandbox_django.get("detail")
+            or in_sandbox_django.get("error")
+            or in_sandbox_django
+        )
+        fc = str(in_sandbox_django.get("failure_class") or "application_state_loss")
+        add(IN_SANDBOX_ASSERTION, ok, detail, fc)
 
     return results
 

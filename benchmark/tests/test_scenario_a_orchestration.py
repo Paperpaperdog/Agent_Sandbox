@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import unittest
-from typing import Any, Dict, List, Mapping
+from typing import Any, Dict, List, Mapping, Optional
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
-from benchmark.scenarios.scenario_a import CYCLES, ScenarioAConfig, ScenarioADriver
+from benchmark.scenarios.scenario_a import (
+    EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
+    CYCLES,
+    ScenarioAConfig,
+    ScenarioADriver,
+)
 from benchmark.tests.test_django_11099_verifier import NEW, OLD
 
 
@@ -26,6 +31,7 @@ class FakeAdapter:
 
     def __init__(self) -> None:
         self.released = False
+        self.reclaim_called = False
         self.workspace: Dict[str, str] = {
             "edit_file.py": "x",
             "django/contrib/auth/validators.py": f"{OLD}\n",
@@ -34,13 +40,19 @@ class FakeAdapter:
         self.status_polls_during_idle = 0
         self._in_idle = False
         self.submitted: List[tuple[int, int]] = []
+        self.transport_up = True
+        self.pause_calls = 0
+        self.ensure_calls = 0
+        self.resume_transport_calls = 0
+        self.suspend_calls = 0
+        self.resume_sandbox_calls = 0
+        self.lifecycle_snapshots = 0
 
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
         return LogicalHandle(platform=self.name, identity="fake-1", meta=dict(config))
 
     def execute_range(self, handle: LogicalHandle, start_step: int, end_step: int) -> JobHandle:
         self.submitted.append((start_step, end_step))
-        # Apply filesystem effects approximating the real trace boundaries.
         if end_step >= 4 and self.last_completed_step < 4:
             self.workspace["edit_file.py"] = "x"
             self.workspace["django/contrib/auth/validators.py"] = f"{OLD}\n"
@@ -61,13 +73,73 @@ class FakeAdapter:
         return {"status": "COMPLETED", "job_id": job.job_id}
 
     def health(self, handle: LogicalHandle) -> Dict[str, Any]:
+        if not self.transport_up:
+            return {"status": "DOWN", "failure_class": "transport_failure", "error": "down"}
         return {"status": "UP", "last_completed_step": self.last_completed_step, "total_steps": 15}
 
     def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
         return dict(self.workspace)
 
+    def read_workspace_detailed(self, handle: LogicalHandle) -> Dict[str, Any]:
+        files = dict(self.workspace)
+        status = {
+            "edit_file.py": "present" if "edit_file.py" in files else "missing",
+            "reproduce_issue.py": "present" if "reproduce_issue.py" in files else "missing",
+            "django/contrib/auth/validators.py": (
+                "present" if "django/contrib/auth/validators.py" in files else "missing"
+            ),
+        }
+        return {"files": files, "path_status": status, "transport_ok": True, "error": ""}
+
+    def pause_transport(self) -> None:
+        self.pause_calls += 1
+        self.transport_up = False
+
+    def resume_transport(self) -> None:
+        # Must not be called by native-idle driver path.
+        self.resume_transport_calls += 1
+        self.transport_up = True
+
+    def ensure_transport(self, handle: LogicalHandle) -> Dict[str, Any]:
+        self.ensure_calls += 1
+        was_down = not self.transport_up
+        self.transport_up = True
+        return {
+            "already_up": not was_down,
+            "proxy_establish_s": 1.5 if was_down else 0.0,
+            "health_s": 0.25 if was_down else 0.01,
+        }
+
+    def suspend_sandbox(self, handle: LogicalHandle) -> Dict[str, Any]:
+        self.suspend_calls += 1
+        return {"state": "SUSPENDED"}
+
+    def resume_sandbox(self, handle: LogicalHandle) -> Dict[str, Any]:
+        self.resume_sandbox_calls += 1
+        return {"state": "RUNNING", "duration_s": 0.4}
+
+    def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
+        self.lifecycle_snapshots += 1
+        return {"exists": True, "phase": "Running" if self.transport_up else "Running", "uid": "u1"}
+
+    def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
+        # Cumulative CPU grows slowly for integral tests.
+        return {
+            "cpu_usage_seconds": 10.0 + self.lifecycle_snapshots * 0.01,
+            "memory_bytes": 100 * 1024**2,
+            "source": "fake",
+        }
+
+    def run_in_sandbox_django_validator(self, handle: LogicalHandle) -> Dict[str, Any]:
+        return {"ok": True, "detail": "fake_django_ok", "failure_class": ""}
+
     def release(self, handle: LogicalHandle) -> None:
         self.released = True
+
+    def release_with_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
+        self.reclaim_called = True
+        self.released = True
+        return {"logical_deleted": True, "physically_reclaimed": True}
 
 
 class OrchestrationTests(unittest.TestCase):
@@ -89,13 +161,13 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual(names.count("idle_begin"), 0)
         self.assertEqual(adapter.submitted, [(1, 4), (5, 8), (9, 12), (13, 15)])
         self.assertTrue(adapter.released)
+        self.assertTrue(adapter.reclaim_called)
 
-    def test_idle_mode_three_idles_and_seven_verifies(self):
+    def test_idle_mode_no_hidden_resume_and_followup_includes_transport(self):
         clock = FakeClock()
         adapter = FakeAdapter()
 
         def sleeper(seconds: float) -> None:
-            # Mark idle window for poll detection.
             if seconds >= 1:
                 adapter._in_idle = True
             clock.sleep(seconds)
@@ -103,27 +175,74 @@ class OrchestrationTests(unittest.TestCase):
 
         driver = ScenarioADriver(
             adapter,
-            ScenarioAConfig(reference_mode=False, idle_seconds=243, poll_interval_s=0.01),
+            ScenarioAConfig(
+                reference_mode=False,
+                idle_seconds=10,
+                poll_interval_s=0.01,
+                lifecycle_poll_interval_s=5,
+                resource_sample_interval_s=5,
+            ),
             clock=clock,
             sleeper=sleeper,
         )
         events = driver.run()
         names = [e.name for e in events]
         self.assertEqual(names.count("idle_begin"), 3)
-        self.assertEqual(names.count("verify"), 7)  # 3 post-idle + 4 post-replay
+        self.assertEqual(names.count("transport_paused"), 3)
+        self.assertEqual(names.count("transport_resumed"), 0)
+        self.assertEqual(adapter.resume_transport_calls, 0)
+        self.assertEqual(adapter.pause_calls, 3)
+        self.assertGreaterEqual(adapter.ensure_calls, 3)
+        self.assertIn("post_idle_transport", names)
+        self.assertIn("post_idle_followup_total", names)
+        # Idle measured with monotonic clock (= FakeClock).
+        idle_ends = [e for e in events if e.name == "idle_end"]
+        self.assertEqual(len(idle_ends), 3)
+        for e in idle_ends:
+            self.assertAlmostEqual(e.payload["measured_seconds"], 10.0, places=3)
+            self.assertIn("resource_integrals", e.payload)
         self.assertEqual(adapter.status_polls_during_idle, 0)
-        self.assertAlmostEqual(clock.t, 243 * 3, places=3)
+        self.assertGreater(adapter.lifecycle_snapshots, 0)
         self.assertTrue(adapter.released)
+
+    def test_explicit_suspend_resume_calls_sandbox_hooks(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(
+                reference_mode=False,
+                idle_seconds=5,
+                experiment_kind=EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
+                lifecycle_poll_interval_s=5,
+                resource_sample_interval_s=5,
+            ),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        driver.run()
+        self.assertEqual(adapter.suspend_calls, 3)
+        self.assertEqual(adapter.resume_sandbox_calls, 3)
+        self.assertEqual(adapter.resume_transport_calls, 0)
 
     def test_release_on_verify_failure(self):
         clock = FakeClock()
         adapter = FakeAdapter()
 
         def boom_read(handle: LogicalHandle) -> Mapping[str, str]:
-            # Force C1 failure: missing validators
             return {"edit_file.py": "x"}
 
         adapter.read_workspace = boom_read  # type: ignore[method-assign]
+        adapter.read_workspace_detailed = lambda handle: {  # type: ignore[method-assign]
+            "files": {"edit_file.py": "x"},
+            "path_status": {
+                "edit_file.py": "present",
+                "reproduce_issue.py": "missing",
+                "django/contrib/auth/validators.py": "missing",
+            },
+            "transport_ok": True,
+            "error": "",
+        }
         driver = ScenarioADriver(
             adapter,
             ScenarioAConfig(reference_mode=True),
@@ -133,6 +252,37 @@ class OrchestrationTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             driver.run()
         self.assertTrue(adapter.released)
+
+
+class ResourceIntegralTests(unittest.TestCase):
+    def test_integrals(self):
+        from benchmark.metrics.resources import ResourcePoint, summarize_window
+
+        pts = [
+            ResourcePoint(t_mono=0.0, cpu_usage_seconds=1.0, memory_bytes=1 * 1024**3, source="t"),
+            ResourcePoint(t_mono=10.0, cpu_usage_seconds=3.0, memory_bytes=1 * 1024**3, source="t"),
+        ]
+        s = summarize_window(pts)
+        self.assertAlmostEqual(s["cpu_seconds"], 2.0, places=6)
+        self.assertAlmostEqual(s["memory_gib_seconds"], 10.0, places=6)
+
+
+class VerifierTransportClassTests(unittest.TestCase):
+    def test_missing_vs_transport(self):
+        from benchmark.verifiers import django_11099 as v
+
+        results = v.evaluate_checkpoint(
+            1,
+            {},
+            last_completed_step=4,
+            path_status={
+                "edit_file.py": "transport_failure",
+                "django/contrib/auth/validators.py": "missing",
+            },
+        )
+        by_id = {r.assertion_id: r for r in results}
+        self.assertEqual(by_id["A_edit_file_present"].failure_class, "transport_failure")
+        self.assertEqual(by_id["A_validators_path"].failure_class, "application_state_loss")
 
 
 if __name__ == "__main__":

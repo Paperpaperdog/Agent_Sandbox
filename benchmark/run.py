@@ -15,7 +15,12 @@ import yaml
 from benchmark.adapters.native_pod import NativePodAdapter
 from benchmark.adapters.substrate import SubstrateAdapter
 from benchmark.metrics.recorder import EventRecorder
-from benchmark.scenarios.scenario_a import ScenarioAConfig, ScenarioADriver
+from benchmark.scenarios.scenario_a import (
+    EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
+    EXPERIMENT_NATIVE_IDLE,
+    ScenarioAConfig,
+    ScenarioADriver,
+)
 
 
 REGEN_IMAGE = (
@@ -34,10 +39,29 @@ def _load_config(path: Path | None) -> dict[str, Any]:
     return yaml.safe_load(path.read_text()) or {}
 
 
+def _unique_run_dir(base: Path) -> Path:
+    """Refuse silent overwrite; preserve failed/prior attempts."""
+    if not base.exists():
+        return base
+    if not any(base.iterdir()):
+        return base
+    for i in range(1, 1000):
+        candidate = base.parent / f"{base.name}__attempt{i}"
+        if not candidate.exists():
+            return candidate
+    raise RuntimeError(f"could not allocate unique run dir near {base}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", choices=("native_pod", "substrate"), required=True)
-    parser.add_argument("--mode", choices=("reference", "idle"), default="reference")
+    parser.add_argument(
+        "--mode",
+        choices=("reference", "idle", "explicit_suspend_resume"),
+        default="reference",
+        help="reference=0 idle; idle=native-policy 243s gaps; "
+        "explicit_suspend_resume=mechanism experiment (Substrate)",
+    )
     parser.add_argument("--run-dir", type=Path, default=None)
     parser.add_argument("--config", type=Path, default=None, help="YAML config (pinned or regen)")
     parser.add_argument("--image", default=None, help="Override workload image reference")
@@ -49,7 +73,22 @@ def main() -> int:
         default="regen",
         help="regen uses Path C local digest (default); pinned keeps canonical AR ref",
     )
+    parser.add_argument(
+        "--lifecycle-poll-interval",
+        type=float,
+        default=5.0,
+        help="Passive lifecycle/resource poll interval during idle (seconds)",
+    )
+    parser.add_argument(
+        "--no-in-sandbox-django",
+        action="store_true",
+        help="Skip in-sandbox Django ASCIIUsernameValidator checks",
+    )
     args = parser.parse_args()
+
+    if args.mode == "explicit_suspend_resume" and args.platform != "substrate":
+        print("REFUSING: explicit_suspend_resume is Substrate-only", file=sys.stderr)
+        return 2
 
     cfg = _load_config(args.config)
     workload = cfg.get("workload", {}) if isinstance(cfg, dict) else {}
@@ -82,7 +121,17 @@ def main() -> int:
         return 2
 
     run_id = uuid.uuid4().hex[:12]
-    run_dir = args.run_dir or Path("results") / f"scenario_a_{args.platform}_{args.mode}_{run_id}"
+    requested = args.run_dir or Path("results") / f"scenario_a_{args.platform}_{args.mode}_{run_id}"
+    run_dir = _unique_run_dir(requested)
+    if run_dir != requested:
+        print(f"NOTE: refusing overwrite of {requested}; using {run_dir}", file=sys.stderr)
+
+    experiment_kind = (
+        EXPERIMENT_EXPLICIT_SUSPEND_RESUME
+        if args.mode == "explicit_suspend_resume"
+        else EXPERIMENT_NATIVE_IDLE
+    )
+    reference_mode = args.mode == "reference"
 
     adapter: Any
     if args.platform == "native_pod":
@@ -97,6 +146,7 @@ def main() -> int:
             kubeconfig=args.kubeconfig,
             image=image,
             digest_label=digest_label,
+            allow_auto_resume_sandbox=(experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME),
         )
 
     idle_seconds = args.idle_seconds
@@ -104,20 +154,26 @@ def main() -> int:
         idle_seconds = float(workload.get("idle_gap_seconds", 243.0))
 
     config = ScenarioAConfig(
-        reference_mode=(args.mode == "reference"),
+        reference_mode=reference_mode,
         idle_seconds=idle_seconds,
+        experiment_kind=experiment_kind,
         digest_label=digest_label,
         run_id=run_id,
+        lifecycle_poll_interval_s=args.lifecycle_poll_interval,
+        resource_sample_interval_s=args.lifecycle_poll_interval,
+        in_sandbox_django_checks=not args.no_in_sandbox_django,
     )
     recorder = EventRecorder(run_dir)
     recorder.write_meta(
         platform=args.platform,
         mode=args.mode,
+        experiment_kind=experiment_kind,
         image=image,
         workload_variant=args.workload_variant,
         digest_label=digest_label,
         run_id=run_id,
         canonical_pinned_image=PINNED_IMAGE,
+        observe_native_idle_policy=bool(workload.get("observe_native_idle_policy", True)),
         note="Regenerated-image success is not digest equivalence with the AR pin",
     )
     driver = ScenarioADriver(adapter, config, recorder=recorder)
@@ -130,7 +186,7 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         recorder.emit("run_error", error=str(exc), run_id=run_id)
         print(f"RUN FAILED: {exc}", file=sys.stderr)
-        print(f"events: {recorder.path}", file=sys.stderr)
+        print(f"events preserved under: {run_dir}", file=sys.stderr)
         return 1
 
     summary = {
@@ -140,6 +196,8 @@ def main() -> int:
         "run_dir": str(run_dir),
         "digest_label": digest_label,
         "image": image,
+        "mode": args.mode,
+        "experiment_kind": experiment_kind,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))

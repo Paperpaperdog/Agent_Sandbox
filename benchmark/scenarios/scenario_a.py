@@ -1,6 +1,11 @@
-"""Scenario A orchestration (continuous reference and idle modes).
+"""Scenario A orchestration (reference, native-idle, explicit suspend/resume).
 
-Does not talk to a live cluster by itself. Adapters supply acquire/replay/verify I/O.
+Native-idle policy experiments pause client transports during idle gaps but do
+NOT re-establish them before the first post-idle interaction. Follow-up latency
+therefore includes proxy establishment, health, and any wake-up overhead.
+
+Explicit suspend/resume is a separate mechanism experiment gated by
+experiment_kind="explicit_suspend_resume".
 """
 
 from __future__ import annotations
@@ -12,21 +17,29 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from benchmark.adapters.base import JobHandle, LogicalHandle, PlatformAdapter
 from benchmark.metrics.recorder import EventRecorder
+from benchmark.metrics.resources import ResourcePoint, summarize_window
 from benchmark.verifiers import django_11099 as verifier
 
 
 CYCLES: Sequence[tuple[int, int]] = ((1, 4), (5, 8), (9, 12), (13, 15))
+
+EXPERIMENT_NATIVE_IDLE = "native_idle"
+EXPERIMENT_EXPLICIT_SUSPEND_RESUME = "explicit_suspend_resume"
 
 
 @dataclass
 class ScenarioAConfig:
     idle_seconds: float = 243.0
     reference_mode: bool = True  # True => zero extra idle
+    experiment_kind: str = EXPERIMENT_NATIVE_IDLE
     replay_deadline_s: float = 3600.0
     poll_interval_s: float = 0.5
+    lifecycle_poll_interval_s: float = 5.0
+    resource_sample_interval_s: float = 5.0
     disable_internal_sleep: bool = True
     digest_label: str = "not_digest_verified_path_c_regen"
     run_id: str = ""
+    in_sandbox_django_checks: bool = True
 
 
 @dataclass
@@ -90,61 +103,218 @@ class ScenarioADriver:
         )
         return result
 
-    def _idle(self) -> None:
-        # No workload interaction during idle (no status polls).
-        # Drop client transports so port-forward/proxy keepalives do not warm the path.
-        pause = getattr(self.adapter, "pause_transport", None)
-        resume = getattr(self.adapter, "resume_transport", None)
-        measured_start = self.wall_clock()
-        self._event("idle_begin", seconds=self.config.idle_seconds, t_wall=measured_start)
-        if callable(pause):
-            pause()
-            self._event("transport_paused")
-        self.sleeper(self.config.idle_seconds)
-        measured_end = self.wall_clock()
-        if callable(resume):
-            resume()
-            self._event("transport_resumed")
-        self._event(
-            "idle_end",
-            requested_seconds=self.config.idle_seconds,
-            measured_seconds=measured_end - measured_start,
-            t_wall_end=measured_end,
+    def _observe_lifecycle(self, handle: LogicalHandle, where: str) -> None:
+        observe = getattr(self.adapter, "observe_lifecycle", None)
+        if not callable(observe):
+            return
+        try:
+            snap = observe(handle)
+            self._event("lifecycle_observe", where=where, snapshot=snap)
+        except Exception as exc:  # noqa: BLE001
+            self._event(
+                "lifecycle_observe",
+                where=where,
+                failure_class="observation_failure",
+                error=str(exc),
+            )
+
+    def _sample_point(self, handle: LogicalHandle) -> ResourcePoint:
+        sample = getattr(self.adapter, "sample_resources", None)
+        t = self.clock()
+        if not callable(sample):
+            return ResourcePoint(t_mono=t, unavailable_reason="adapter_has_no_sample_resources")
+        try:
+            raw = sample(handle) or {}
+        except Exception as exc:  # noqa: BLE001
+            return ResourcePoint(
+                t_mono=t,
+                unavailable_reason=f"sample_exception:{exc}",
+            )
+        reason = str(raw.get("unavailable_reason") or "")
+        cpu = raw.get("cpu_usage_seconds")
+        mem = raw.get("memory_bytes")
+        return ResourcePoint(
+            t_mono=t,
+            cpu_usage_seconds=float(cpu) if cpu is not None else None,
+            memory_bytes=float(mem) if mem is not None else None,
+            source=str(raw.get("source") or ""),
+            unavailable_reason=reason,
+            raw=dict(raw),
         )
 
     def _sample(self, handle: LogicalHandle, where: str) -> None:
-        sample = getattr(self.adapter, "sample_resources", None)
-        if callable(sample):
+        point = self._sample_point(handle)
+        self._event(
+            "resource_sample",
+            where=where,
+            sample=point.raw
+            or {
+                "unavailable_reason": point.unavailable_reason,
+                "cpu_usage_seconds": point.cpu_usage_seconds,
+                "memory_bytes": point.memory_bytes,
+                "source": point.source,
+            },
+        )
+
+    def _idle(self, handle: LogicalHandle) -> None:
+        """Native-idle: pause transport only. No resume / warm-up before return."""
+        pause = getattr(self.adapter, "pause_transport", None)
+        suspend = getattr(self.adapter, "suspend_sandbox", None)
+
+        t0 = self.clock()
+        self._event(
+            "idle_begin",
+            seconds=self.config.idle_seconds,
+            experiment_kind=self.config.experiment_kind,
+            t_wall=self.wall_clock(),
+        )
+        if callable(pause):
+            pause()
+            self._event("transport_paused")
+
+        if self.config.experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME and callable(suspend):
             try:
-                self._event("resource_sample", where=where, sample=sample(handle))
+                detail = suspend(handle)
+                self._event("sandbox_suspended", detail=detail or {})
             except Exception as exc:  # noqa: BLE001
+                self._event("sandbox_suspend_error", error=str(exc))
+                raise
+
+        points: List[ResourcePoint] = []
+        remaining = float(self.config.idle_seconds)
+        interval = min(
+            float(self.config.lifecycle_poll_interval_s),
+            float(self.config.resource_sample_interval_s),
+        )
+        if interval <= 0:
+            interval = remaining or 1.0
+
+        # Passive observation only: no workload HTTP/status.
+        points.append(self._sample_point(handle))
+        self._observe_lifecycle(handle, "idle_start")
+
+        while remaining > 1e-9:
+            step = min(interval, remaining)
+            self.sleeper(step)
+            remaining -= step
+            points.append(self._sample_point(handle))
+            self._observe_lifecycle(handle, "idle_window")
+
+        measured = self.clock() - t0
+        integrals = summarize_window(points)
+        self._event(
+            "idle_end",
+            requested_seconds=self.config.idle_seconds,
+            measured_seconds=measured,
+            experiment_kind=self.config.experiment_kind,
+            resource_integrals=integrals,
+            t_wall_end=self.wall_clock(),
+        )
+        # Intentionally do NOT resume_transport here.
+
+    def _post_idle_followup(self, handle: LogicalHandle, checkpoint_cycle: int) -> None:
+        """First post-idle interaction: transport wake + prior checkpoint verify."""
+
+        def _do() -> None:
+            t0 = self.clock()
+            transport_timing: Dict[str, Any] = {}
+            ensure = getattr(self.adapter, "ensure_transport", None)
+            if callable(ensure):
+                transport_timing = ensure(handle) or {}
                 self._event(
-                    "resource_sample",
-                    where=where,
-                    failure_class="transport_failure",
-                    error=str(exc),
+                    "post_idle_transport",
+                    timing=transport_timing,
+                    duration_s=self.clock() - t0,
                 )
 
-    def _verify(self, handle: LogicalHandle, cycle: int) -> None:
-        def _do() -> None:
-            fs = self.adapter.read_workspace(handle)
-            health = self.adapter.health(handle)
-            if health.get("failure_class") == "transport_failure":
-                raise RuntimeError(f"transport_failure during verify health: {health}")
-            last = health.get("last_completed_step")
-            results = verifier.evaluate_checkpoint(cycle, fs, last_completed_step=last)
-            self._event(
-                "verify",
-                cycle=cycle,
-                last_completed_step=last,
-                workspace_files=sorted(fs.keys()),
-                results=verifier.results_to_jsonable(results),
-            )
-            if not verifier.all_passed(results):
-                failed = [r for r in results if not r.ok]
-                raise AssertionError(f"checkpoint V after cycle {cycle} failed: {failed}")
+            if self.config.experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME:
+                resume = getattr(self.adapter, "resume_sandbox", None)
+                if callable(resume):
+                    t_resume = self.clock()
+                    detail = resume(handle) or {}
+                    self._event(
+                        "sandbox_resumed",
+                        detail=detail,
+                        duration_s=self.clock() - t_resume,
+                    )
+                    # Transport may need another ensure after sandbox wake.
+                    if callable(ensure):
+                        t_e2 = self.clock()
+                        timing2 = ensure(handle) or {}
+                        self._event(
+                            "post_resume_transport",
+                            timing=timing2,
+                            duration_s=self.clock() - t_e2,
+                        )
 
-        self._phase(f"verify_cycle_{cycle}", _do)
+            # First workload interaction after idle = prior checkpoint check.
+            self._verify_body(handle, checkpoint_cycle)
+            self._event(
+                "post_idle_followup_total",
+                checkpoint_cycle=checkpoint_cycle,
+                duration_s=self.clock() - t0,
+                transport_timing=transport_timing,
+            )
+
+        self._phase(f"post_idle_followup_before_cycle_{checkpoint_cycle + 1}", _do)
+
+    def _workspace_and_health(self, handle: LogicalHandle) -> tuple[Mapping[str, str], Dict[str, Any], Dict[str, Any]]:
+        detailed = getattr(self.adapter, "read_workspace_detailed", None)
+        path_status: Dict[str, Any] = {}
+        if callable(detailed):
+            detail = detailed(handle)
+            fs = detail.get("files") or {}
+            path_status = detail.get("path_status") or {}
+            if detail.get("transport_ok") is False:
+                raise RuntimeError(
+                    f"transport_failure during workspace read: {detail.get('error') or path_status}"
+                )
+        else:
+            fs = self.adapter.read_workspace(handle)
+
+        health = self.adapter.health(handle)
+        if health.get("failure_class") == "transport_failure":
+            raise RuntimeError(f"transport_failure during verify health: {health}")
+        return fs, health, path_status
+
+    def _verify_body(self, handle: LogicalHandle, cycle: int) -> None:
+        fs, health, path_status = self._workspace_and_health(handle)
+        last = health.get("last_completed_step")
+        in_sandbox: Optional[Dict[str, Any]] = None
+        if self.config.in_sandbox_django_checks and cycle >= 2:
+            run_is = getattr(self.adapter, "run_in_sandbox_django_validator", None)
+            if callable(run_is):
+                try:
+                    in_sandbox = run_is(handle)
+                except Exception as exc:  # noqa: BLE001
+                    in_sandbox = {
+                        "ok": False,
+                        "failure_class": "verification_infra_error",
+                        "error": str(exc),
+                    }
+
+        results = verifier.evaluate_checkpoint(
+            cycle,
+            fs,
+            last_completed_step=last,
+            path_status=path_status or None,
+            in_sandbox_django=in_sandbox,
+        )
+        self._event(
+            "verify",
+            cycle=cycle,
+            last_completed_step=last,
+            workspace_files=sorted(fs.keys()),
+            path_status=path_status,
+            in_sandbox_django=in_sandbox,
+            results=verifier.results_to_jsonable(results),
+        )
+        if not verifier.all_passed(results):
+            failed = [r for r in results if not r.ok]
+            raise AssertionError(f"checkpoint V after cycle {cycle} failed: {failed}")
+
+    def _verify(self, handle: LogicalHandle, cycle: int) -> None:
+        self._phase(f"verify_cycle_{cycle}", lambda: self._verify_body(handle, cycle))
 
     def _wait_job(self, handle: LogicalHandle, job: JobHandle) -> Dict[str, Any]:
         deadline = self.clock() + self.config.replay_deadline_s
@@ -165,10 +335,12 @@ class ScenarioADriver:
 
     def run(self, acquire_config: Optional[Mapping[str, Any]] = None) -> List[Event]:
         handle: Optional[LogicalHandle] = None
+        primary_error: Optional[BaseException] = None
         self._event(
             "run_begin",
             reference_mode=self.config.reference_mode,
             idle_seconds=self.config.idle_seconds,
+            experiment_kind=self.config.experiment_kind,
             platform=getattr(self.adapter, "name", "unknown"),
         )
         try:
@@ -188,23 +360,30 @@ class ScenarioADriver:
                         "transport",
                         "readiness_probe_enabled",
                         "platform_versions",
+                        "resource_limits",
+                        "native_idle_policy",
                     )
                     if k in handle.meta
                 },
             )
             self._sample(handle, "post_acquire")
+            self._observe_lifecycle(handle, "post_acquire")
 
             for i, (start, end) in enumerate(CYCLES):
                 cycle = i + 1
-                if i > 0:
-                    if not self.config.reference_mode:
-                        self._idle()
-                        # First request after idle is the prior checkpoint check.
-                        self._verify(handle, cycle - 1)
-                        self._sample(handle, f"post_idle_before_cycle_{cycle}")
-                def _replay(s: int = start, e: int = end) -> Dict[str, Any]:
+                if i > 0 and not self.config.reference_mode:
+                    self._idle(handle)
+                    self._post_idle_followup(handle, cycle - 1)
+                    self._sample(handle, f"post_idle_before_cycle_{cycle}")
+
+                def _replay(s: int = start, e: int = end, c: int = cycle) -> Dict[str, Any]:
+                    # Ensure transport for submit without counting as post-idle warm-up
+                    # when not coming from idle (reference or mid-session).
+                    ensure = getattr(self.adapter, "ensure_transport", None)
+                    if callable(ensure):
+                        ensure(handle)
                     job = self.adapter.execute_range(handle, s, e)
-                    self._event("replay_submit", start=s, end=e, job_id=job.job_id, cycle=cycle)
+                    self._event("replay_submit", start=s, end=e, job_id=job.job_id, cycle=c)
                     return self._wait_job(handle, job)
 
                 self._phase(f"replay_cycle_{cycle}", _replay)
@@ -213,16 +392,32 @@ class ScenarioADriver:
             self._event("run_success")
             return self.events
         except Exception as exc:  # noqa: BLE001
+            primary_error = exc
             self._event("run_failure", error=str(exc))
             raise
         finally:
             if handle is not None:
+                cleanup_error: Optional[BaseException] = None
                 try:
-                    def _release() -> None:
+                    def _release() -> Any:
+                        release = getattr(self.adapter, "release_with_reclaim", None)
+                        if callable(release):
+                            return release(handle)
                         self.adapter.release(handle)
+                        return {"logical_deleted": True, "physically_reclaimed": None}
 
-                    self._phase("cleanup", _release)
-                    self._event("release", identity=handle.identity)
-                except Exception as exc:  # noqa: BLE001 — record cleanup failure
+                    reclaim = self._phase("cleanup", _release)
+                    self._event("release", identity=handle.identity, reclaim=reclaim)
+                except Exception as exc:  # noqa: BLE001
+                    cleanup_error = exc
                     self._event("release_error", error=str(exc))
-                    raise
+                if cleanup_error is not None:
+                    if primary_error is not None:
+                        # Preserve the primary failure; attach cleanup as event only.
+                        self._event(
+                            "cleanup_error_suppressed_after_primary_failure",
+                            primary=str(primary_error),
+                            cleanup=str(cleanup_error),
+                        )
+                    else:
+                        raise cleanup_error

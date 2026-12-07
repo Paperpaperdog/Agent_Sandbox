@@ -21,6 +21,7 @@ from urllib.parse import quote, urljoin
 from urllib.request import urlopen
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.metrics.cgroup_sample import sample_native_pod_resources, ssh_bash
 from benchmark.workloads.sweperf.client import execute_range, health
 
 
@@ -34,6 +35,39 @@ WORKSPACE_PATHS = [
     "reproduce_issue.py",
     "django/contrib/auth/validators.py",
 ]
+
+IN_SANDBOX_DJANGO_VALIDATOR = r"""
+import importlib.util, json, sys
+path = "/testbed/django/contrib/auth/validators.py"
+spec = importlib.util.spec_from_file_location("scenario_a_validators", path)
+if spec is None or spec.loader is None:
+    print(json.dumps({"ok": False, "failure_class": "verification_infra_error", "detail": "spec_load_failed"}))
+    sys.exit(0)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+validator = mod.ASCIIUsernameValidator()
+pos_ok = True
+try:
+    validator("alice")
+except Exception as exc:
+    pos_ok = False
+    pos_err = str(exc)
+else:
+    pos_err = ""
+neg_rejected = False
+neg_err = ""
+try:
+    validator("alice\n")
+except Exception as exc:
+    neg_rejected = True
+    neg_err = str(exc)
+ok = pos_ok and neg_rejected
+print(json.dumps({
+    "ok": ok,
+    "detail": f"pos_ok={pos_ok} neg_rejected={neg_rejected} pos_err={pos_err!r} neg_err={neg_err!r}",
+    "failure_class": "" if ok else "application_state_loss",
+}))
+"""
 
 
 class SubstrateAdapter:
@@ -50,6 +84,8 @@ class SubstrateAdapter:
         kubeconfig: Optional[str] = None,
         digest_label: str = "not_digest_verified_path_c_regen",
         ssh_user: str = "root",
+        allow_auto_resume_sandbox: bool = False,
+        reclaim_timeout_s: float = 180.0,
     ) -> None:
         self.atespace = atespace
         self.template_name = template_name
@@ -60,8 +96,12 @@ class SubstrateAdapter:
         self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
         self.digest_label = digest_label
         self.ssh_user = ssh_user
+        # Native-idle experiments must not silently resume actors during verify.
+        self.allow_auto_resume_sandbox = allow_auto_resume_sandbox
+        self.reclaim_timeout_s = reclaim_timeout_s
         self._proxy: Optional[subprocess.Popen[str]] = None
         self._actor_name = ""
+        self._clock = time.monotonic
 
     def _env(self) -> Dict[str, str]:
         env = os.environ.copy()
@@ -240,7 +280,12 @@ class SubstrateAdapter:
             time.sleep(2)
         raise TimeoutError(f"actor {actor} did not reach {want}; last={last}")
 
-    def _start_proxy(self) -> None:
+    def _transport_up(self) -> bool:
+        return self._proxy is not None and self._proxy.poll() is None
+
+    def _start_proxy(self, *, wait_health: bool = True) -> Dict[str, float]:
+        timing = {"proxy_establish_s": 0.0, "health_s": 0.0}
+        t0 = self._clock()
         self._stop_proxy()
         self._proxy = subprocess.Popen(
             [
@@ -257,13 +302,18 @@ class SubstrateAdapter:
             text=True,
             env=self._env(),
         )
-        deadline = time.time() + 180
+        timing["proxy_establish_s"] = self._clock() - t0
+        if not wait_health:
+            return timing
+        t_h = self._clock()
+        deadline = self._clock() + 180
         last_err = ""
         time.sleep(2)  # proxy process / atunnel path often needs a moment
-        while time.time() < deadline:
+        while self._clock() < deadline:
             try:
                 health(f"http://127.0.0.1:{self.local_port}")
-                return
+                timing["health_s"] = self._clock() - t_h
+                return timing
             except Exception as exc:  # noqa: BLE001
                 last_err = str(exc)
                 time.sleep(2)
@@ -281,8 +331,46 @@ class SubstrateAdapter:
     def pause_transport(self) -> None:
         self._stop_proxy()
 
-    def resume_transport(self) -> None:
-        self._start_proxy()
+    def ensure_transport(self, handle: LogicalHandle) -> Dict[str, Any]:
+        actor = str(handle.meta.get("actor") or self._actor_name)
+        self._actor_name = actor
+        if self._transport_up():
+            t0 = self._clock()
+            try:
+                health(handle.meta["base_url"])
+                return {
+                    "already_up": True,
+                    "proxy_establish_s": 0.0,
+                    "health_s": self._clock() - t0,
+                }
+            except Exception:
+                self._stop_proxy()
+        timing = self._start_proxy(wait_health=True)
+        handle.meta["base_url"] = f"http://127.0.0.1:{self.local_port}"
+        return {"already_up": False, **timing}
+
+    def suspend_sandbox(self, handle: LogicalHandle) -> Dict[str, Any]:
+        """Explicit mechanism-experiment suspend (not used on native-idle path)."""
+        actor = str(handle.meta["actor"])
+        self._stop_proxy()
+        sus = self._ate("suspend", "actor", actor, "-a", self.atespace, check=False)
+        if sus.returncode != 0:
+            raise RuntimeError(f"suspend actor failed: {sus.stderr.strip()}")
+        state = self._wait_actor_state(actor, "SUSPENDED")
+        return {"state": state}
+
+    def resume_sandbox(self, handle: LogicalHandle) -> Dict[str, Any]:
+        """Explicit mechanism-experiment resume."""
+        actor = str(handle.meta["actor"])
+        t0 = self._clock()
+        resumed = self._ate("resume", "actor", actor, "-a", self.atespace, check=False)
+        if resumed.returncode != 0:
+            raise RuntimeError(f"resume actor failed: {resumed.stderr.strip()}")
+        state = self._wait_actor_state(actor, "RUNNING")
+        data = self._actor_json(actor)
+        handle.meta["assigned_node"] = data.get("status", {}).get("assignedNode", "")
+        handle.meta["actor_uid"] = data.get("metadata", {}).get("uid", handle.meta.get("actor_uid"))
+        return {"state": state, "duration_s": self._clock() - t0}
 
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
         self._require_tools()
@@ -311,9 +399,10 @@ class SubstrateAdapter:
         if resumed.returncode != 0:
             raise RuntimeError(f"resume actor failed: {resumed.stderr.strip()}")
         self._wait_actor_state(actor, "RUNNING")
-        self._start_proxy()
+        timing = self._start_proxy()
         base = f"http://127.0.0.1:{self.local_port}"
         data = self._actor_json(actor)
+        assign = data.get("status", {}).get("workerAssignment", {}) or {}
         handle = LogicalHandle(
             platform=self.name,
             identity=f"{self.atespace}/{actor}",
@@ -327,6 +416,19 @@ class SubstrateAdapter:
                 "digest_label": self.digest_label,
                 "platform_versions": self.platform_versions(),
                 "assigned_node": data.get("status", {}).get("assignedNode", ""),
+                "worker_pod": assign.get("workerPod"),
+                "resource_limits": {
+                    "cpuMillicores": 2000,
+                    "memoryBytes": 4294967296,
+                    "worker_requests": {"cpu": "2", "memory": "4Gi"},
+                },
+                "native_idle_policy": {
+                    "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
+                    "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
+                    "client_transport_paused_during_idle": True,
+                    "auto_resume_sandbox_during_verify": self.allow_auto_resume_sandbox,
+                },
+                "acquire_transport_timing": timing,
             },
         )
         try:
@@ -425,14 +527,45 @@ exit 2
             return proc.stdout
         return None
 
-    def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
+    def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
+        actor = str(handle.meta.get("actor") or "")
+        try:
+            data = self._actor_json(actor)
+        except Exception as exc:  # noqa: BLE001
+            return {"exists": False, "actor": actor, "error": str(exc)}
+        status = data.get("status") or {}
+        assign = status.get("workerAssignment") or {}
+        return {
+            "exists": True,
+            "actor": actor,
+            "uid": (data.get("metadata") or {}).get("uid"),
+            "state": status.get("state"),
+            "assigned_node": status.get("assignedNode"),
+            "worker_pod": assign.get("workerPod"),
+            "worker_namespace": assign.get("namespace") or self.atespace,
+            "native_idle_policy": handle.meta.get("native_idle_policy"),
+        }
+
+    def read_workspace_detailed(self, handle: LogicalHandle) -> Dict[str, Any]:
         actor = handle.meta["actor"]
         data = self._actor_json(actor)
         state = data.get("status", {}).get("state", "")
         if "RUNNING" not in state:
+            if not self.allow_auto_resume_sandbox:
+                return {
+                    "files": {},
+                    "path_status": {rel: "transport_failure" for rel in WORKSPACE_PATHS},
+                    "transport_ok": False,
+                    "error": f"actor_not_running state={state}; auto-resume disabled for native-idle",
+                }
             resumed = self._ate("resume", "actor", actor, "-a", self.atespace, check=False)
             if resumed.returncode != 0:
-                raise RuntimeError(f"resume for workspace failed: {resumed.stderr.strip()}")
+                return {
+                    "files": {},
+                    "path_status": {rel: "transport_failure" for rel in WORKSPACE_PATHS},
+                    "transport_ok": False,
+                    "error": f"resume for workspace failed: {resumed.stderr.strip()}",
+                }
             self._wait_actor_state(actor, "RUNNING")
             self._start_proxy()
             data = self._actor_json(actor)
@@ -440,43 +573,201 @@ exit 2
         actor_uid = data.get("metadata", {}).get("uid") or handle.meta.get("actor_uid")
         node = data.get("status", {}).get("assignedNode") or handle.meta.get("assigned_node")
         if not actor_uid or not node:
-            raise RuntimeError(
-                f"workspace inspection missing actor_uid/node (uid={actor_uid} node={node}); "
-                "transport_or_platform_limitation"
-            )
+            return {
+                "files": {},
+                "path_status": {rel: "transport_failure" for rel in WORKSPACE_PATHS},
+                "transport_ok": False,
+                "error": f"workspace inspection missing actor_uid/node (uid={actor_uid} node={node})",
+            }
 
         out: Dict[str, str] = {}
+        path_status: Dict[str, str] = {}
+        transport_ok = True
         errors: list[str] = []
         for rel in WORKSPACE_PATHS:
             content = self._runsc_cat(str(actor_uid), str(node), rel)
             if content is not None:
                 out[rel] = content
+                path_status[rel] = "present"
             else:
+                # runsc miss: could be missing file or infra; treat empty content attempt as missing
+                # when actor is RUNNING (file absent) — distinguish via a probe of /testbed.
+                path_status[rel] = "missing"
                 errors.append(rel)
         if not out and errors:
+            # All paths failed: more likely verification infra than every file missing.
+            return {
+                "files": {},
+                "path_status": {rel: "transport_failure" for rel in WORKSPACE_PATHS},
+                "transport_ok": False,
+                "error": (
+                    "workspace inspection returned no files via runsc "
+                    f"(actor_uid={actor_uid} node={node} missing={errors})"
+                ),
+            }
+        return {
+            "files": out,
+            "path_status": path_status,
+            "transport_ok": transport_ok,
+            "error": "",
+        }
+
+    def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
+        detail = self.read_workspace_detailed(handle)
+        if detail.get("transport_ok") is False:
             raise RuntimeError(
-                "workspace inspection returned no files via runsc "
-                f"(actor_uid={actor_uid} node={node} missing={errors}); "
+                f"workspace inspection transport_failure: {detail.get('error')}; "
                 "classification=verification_infra_error"
             )
-        return out
+        return detail["files"]
+
+    def run_in_sandbox_django_validator(self, handle: LogicalHandle) -> Dict[str, Any]:
+        actor = handle.meta["actor"]
+        data = self._actor_json(actor)
+        actor_uid = data.get("metadata", {}).get("uid") or handle.meta.get("actor_uid")
+        node = data.get("status", {}).get("assignedNode") or handle.meta.get("assigned_node")
+        if not actor_uid or not node:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": "missing actor_uid/node for in-sandbox django check",
+            }
+        # Encode script as base64 to avoid SSH quoting issues.
+        import base64
+
+        b64 = base64.b64encode(IN_SANDBOX_DJANGO_VALIDATOR.encode()).decode()
+        script = f"""set -euo pipefail
+ROOT=/var/lib/ate/actors/{actor_uid}/runsc-state
+RUNSC=/var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc
+echo {b64} | base64 -d > /tmp/sa_django_check.py
+CONTENT=$("$RUNSC" --root="$ROOT" exec django /usr/bin/python3 /tmp/sa_django_check.py 2>/tmp/sa_django_check.err || true)
+if [[ -n "$CONTENT" ]]; then
+  printf '%s\\n' "$CONTENT"
+  exit 0
+fi
+echo "runsc_django_check_failed $(cat /tmp/sa_django_check.err)" >&2
+exit 2
+"""
+        target = self._node_ssh_target(str(node))
+        proc = subprocess.run(
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=15",
+                "-o",
+                "StrictHostKeyChecking=no",
+                "-o",
+                "UserKnownHostsFile=/dev/null",
+                "-o",
+                "LogLevel=ERROR",
+                f"{self.ssh_user}@{target}",
+                "bash",
+                "-s",
+            ],
+            input=script,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": f"rc={proc.returncode} stderr={(proc.stderr or '')[:300]}",
+            }
+        try:
+            return json.loads(proc.stdout.strip().splitlines()[-1])
+        except (json.JSONDecodeError, IndexError):
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": f"bad_json={(proc.stdout or '')[:300]}",
+            }
 
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
         actor = handle.meta.get("actor")
         if not actor:
-            return {}
-        data = self._actor_json(str(actor))
-        assign = data.get("status", {}).get("workerAssignment", {})
-        top = self._ate("top", "actor", str(actor), "-a", self.atespace, "-o", "json", check=False)
-        return {
-            "actor_state": data.get("status", {}).get("state"),
-            "worker_pod": assign.get("workerPod"),
-            "assigned_node": data.get("status", {}).get("assignedNode"),
-            "top_raw": (top.stdout if top.returncode == 0 else top.stderr)[:2000],
+            return {"unavailable_reason": "no_actor"}
+        try:
+            data = self._actor_json(str(actor))
+        except Exception as exc:  # noqa: BLE001
+            return {"unavailable_reason": f"actor_get_failed:{exc}"}
+        status = data.get("status") or {}
+        assign = status.get("workerAssignment") or {}
+        worker_pod = assign.get("workerPod") or ""
+        # workerPod may be "ns/name" or just name.
+        if "/" in str(worker_pod):
+            w_ns, w_name = str(worker_pod).split("/", 1)
+        else:
+            w_ns, w_name = self.atespace, str(worker_pod)
+
+        out: Dict[str, Any] = {
+            "actor_state": status.get("state"),
+            "worker_pod": worker_pod,
+            "assigned_node": status.get("assignedNode"),
+            "source": "",
         }
+        # Record kubectl-ate top worker (often "metrics unavailable" without Metrics API).
+        top = self._ate("top", "worker", "-a", self.atespace, "-o", "json", check=False)
+        out["top_worker_raw"] = (top.stdout if top.returncode == 0 else top.stderr)[:2000]
+        if w_name:
+            cgroup = sample_native_pod_resources(
+                self._kubectl_cmd(), w_ns, w_name, ssh_user=self.ssh_user
+            )
+            out.update({k: v for k, v in cgroup.items() if k not in out or k in (
+                "cpu_usage_seconds", "memory_bytes", "source", "unavailable_reason", "cgroup_path", "uid"
+            )})
+            if "cpu_usage_seconds" in cgroup:
+                out["source"] = "worker_pod_cgroup_v2_ssh"
+        if "cpu_usage_seconds" not in out and not out.get("unavailable_reason"):
+            out["unavailable_reason"] = "worker_cgroup_unavailable"
+        return out
 
     def release(self, handle: LogicalHandle) -> None:
+        self.release_with_reclaim(handle)
+
+    def release_with_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
         self._stop_proxy()
         actor = handle.meta.get("actor")
-        if actor:
-            self._ate("delete", "actor", str(actor), "-a", self.atespace, check=False)
+        uid = str(handle.meta.get("actor_uid") or "")
+        node = str(handle.meta.get("assigned_node") or "")
+        worker_pod = handle.meta.get("worker_pod")
+        result: Dict[str, Any] = {
+            "logical_deleted": False,
+            "physically_reclaimed": None,
+            "actor": actor,
+            "uid": uid,
+        }
+        if not actor:
+            return result
+        deleted = self._ate("delete", "actor", str(actor), "-a", self.atespace, check=False)
+        result["delete_rc"] = deleted.returncode
+        result["delete_stderr"] = (deleted.stderr or "")[:300]
+        deadline = self._clock() + self.reclaim_timeout_s
+        gone = False
+        while self._clock() < deadline:
+            got = self._ate("get", "actor", str(actor), "-a", self.atespace, check=False)
+            if got.returncode != 0:
+                gone = True
+                break
+            time.sleep(2)
+        result["logical_deleted"] = gone
+        # Physical: actor runsc root gone; also worker pod assignment cleared.
+        if gone and uid and node:
+            script = f"""set -euo pipefail
+[[ ! -d /var/lib/ate/actors/{uid} ]]
+"""
+            phys = ssh_bash(node, script, ssh_user=self.ssh_user).returncode == 0
+            result["physically_reclaimed"] = phys
+            result["actor_dir_absent"] = phys
+        elif gone:
+            result["physically_reclaimed"] = None
+            result["unavailable_reason"] = "missing_node_or_uid_for_reclaim_check"
+        else:
+            result["physically_reclaimed"] = False
+            result["error"] = "actor_still_present_after_timeout"
+        if worker_pod and "/" in str(worker_pod):
+            result["last_worker_pod"] = worker_pod
+        return result
