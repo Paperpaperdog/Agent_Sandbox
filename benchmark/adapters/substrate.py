@@ -1,41 +1,482 @@
-"""Agent Substrate adapter stub for Scenario A.
+"""Agent Substrate adapter for Scenario A.
 
-Live Actor create/exec/delete depends on a verified Substrate install and a
-reachable Actor HTTP path. Until T2 validates deployment on a reservation, this
-adapter fails closed with an actionable blocker.
+Validated operations on Grid'5000:
+  kubectl-ate create/resume/suspend/proxy/delete actor
+  SWE-perf HTTP replay via local proxy
+  workspace inspection via runsc exec on the assigned worker node
+
+Default image is the Path C regen digest, labeled not_digest_verified.
 """
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+import json
+import os
+import subprocess
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, Mapping, Optional
+from urllib.parse import quote, urljoin
+from urllib.request import urlopen
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.workloads.sweperf.client import execute_range, health
+
+
+DEFAULT_REGEN_IMAGE = (
+    "10.158.4.1:5000/scenario-a/sweperf-django-11099@"
+    "sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985"
+)
+
+WORKSPACE_PATHS = [
+    "edit_file.py",
+    "reproduce_issue.py",
+    "django/contrib/auth/validators.py",
+]
 
 
 class SubstrateAdapter:
     name = "substrate"
 
-    def __init__(self, **_: Any) -> None:
-        self._blocker = (
-            "Substrate adapter not live yet: need Ready cluster + pinned Substrate "
-            "deploy (T2), Counter acceptance, then django-11099 ActorTemplate with "
-            "digest-pinned or labeled mirror image."
+    def __init__(
+        self,
+        atespace: str = "scenario-a-sweperf",
+        template_name: str = "sweperf-django-11099",
+        worker_pool: str = "sweperf",
+        image: str = DEFAULT_REGEN_IMAGE,
+        local_port: int = 18081,
+        kubectl_ate: str = "kubectl-ate",
+        kubeconfig: Optional[str] = None,
+        digest_label: str = "not_digest_verified_path_c_regen",
+        ssh_user: str = "root",
+    ) -> None:
+        self.atespace = atespace
+        self.template_name = template_name
+        self.worker_pool = worker_pool
+        self.image = image
+        self.local_port = local_port
+        self.kubectl_ate = kubectl_ate
+        self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
+        self.digest_label = digest_label
+        self.ssh_user = ssh_user
+        self._proxy: Optional[subprocess.Popen[str]] = None
+        self._actor_name = ""
+
+    def _env(self) -> Dict[str, str]:
+        env = os.environ.copy()
+        if self.kubeconfig:
+            env["KUBECONFIG"] = self.kubeconfig
+        return env
+
+    def _kubectl_cmd(self, *args: str) -> list[str]:
+        cmd = ["kubectl"]
+        if self.kubeconfig:
+            cmd += ["--kubeconfig", self.kubeconfig]
+        cmd.extend(args)
+        return cmd
+
+    def _ate(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [self.kubectl_ate, *args],
+            check=check,
+            capture_output=True,
+            text=True,
+            env=self._env(),
         )
 
+    def _kubectl(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            self._kubectl_cmd(*args),
+            check=check,
+            capture_output=True,
+            text=True,
+            env=self._env(),
+        )
+
+    def _kubectl_apply(self, obj: Mapping[str, Any]) -> None:
+        proc = subprocess.run(
+            self._kubectl_cmd("apply", "-f", "-"),
+            input=json.dumps(obj),
+            capture_output=True,
+            text=True,
+            check=False,
+            env=self._env(),
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"kubectl apply failed: {proc.stderr.strip()}")
+
+    def _require_tools(self) -> None:
+        for tool in ("kubectl", self.kubectl_ate, "ssh"):
+            if subprocess.run(["bash", "-lc", f"command -v {tool}"], capture_output=True).returncode != 0:
+                raise RuntimeError(f"{tool} not found")
+
+    def platform_versions(self) -> Dict[str, str]:
+        out: Dict[str, str] = {"adapter": self.name, "digest_label": self.digest_label}
+        ver = self._kubectl("version", "-o", "json", check=False)
+        if ver.returncode == 0:
+            try:
+                data = json.loads(ver.stdout)
+                out["kubernetes_server"] = data.get("serverVersion", {}).get("gitVersion", "")
+                out["kubernetes_client"] = data.get("clientVersion", {}).get("gitVersion", "")
+            except json.JSONDecodeError:
+                out["kubernetes_raw"] = ver.stdout[:500]
+        ate = self._ate("version", check=False)
+        out["kubectl_ate"] = (ate.stdout or ate.stderr or "").strip()[:300]
+        return out
+
+    def _ensure_pool_and_template(self, image: str) -> None:
+        self._kubectl("create", "namespace", self.atespace, check=False)
+        self._ate("create", "atespace", self.atespace, check=False)
+
+        worker_img = self._kubectl(
+            "get",
+            "workerpool",
+            "counter",
+            "-n",
+            "ate-demo-counter",
+            "-o",
+            "jsonpath={.spec.workerImage}",
+            check=False,
+        ).stdout.strip()
+        if not worker_img:
+            raise RuntimeError("ateworker image not found on ate-demo-counter/counter WorkerPool")
+
+        self._kubectl_apply(
+            {
+                "apiVersion": "ate.dev/v1",
+                "kind": "WorkerPool",
+                "metadata": {
+                    "name": self.worker_pool,
+                    "namespace": self.atespace,
+                    "labels": {"workload": "benchmark-worker"},
+                },
+                "spec": {
+                    "replicas": 1,
+                    "sandboxClasses": [{"name": "gvisor"}],
+                    "template": {
+                        "resources": {
+                            "limits": {"cpu": "3", "memory": "6Gi"},
+                            "requests": {"cpu": "2", "memory": "4Gi"},
+                        }
+                    },
+                    "workerImage": worker_img,
+                },
+            }
+        )
+
+        deadline = time.time() + 300
+        while time.time() < deadline:
+            ready = self._kubectl(
+                "get",
+                "workerpool",
+                self.worker_pool,
+                "-n",
+                self.atespace,
+                "-o",
+                "jsonpath={.status.readyReplicas}",
+                check=False,
+            ).stdout.strip()
+            if ready == "1":
+                break
+            time.sleep(3)
+        else:
+            raise RuntimeError(f"WorkerPool {self.worker_pool} not ready")
+
+        existing = self._ate(
+            "get", "actor-template", self.template_name, "-a", self.atespace, "-o", "json", check=False
+        )
+        need_create = True
+        if existing.returncode == 0 and existing.stdout.strip():
+            try:
+                cur_img = json.loads(existing.stdout).get("containers", [{}])[0].get("image", "")
+            except json.JSONDecodeError:
+                cur_img = ""
+            if cur_img == image:
+                need_create = False
+            else:
+                self._ate("delete", "actor-template", self.template_name, "-a", self.atespace, check=False)
+
+        if need_create:
+            tmpl = (
+                f"metadata:\n  atespace: {self.atespace}\n  name: {self.template_name}\n"
+                "workerSelector:\n  matchLabels:\n    workload: benchmark-worker\n"
+                "containers:\n"
+                "- name: django\n"
+                f'  image: "{image}"\n'
+                "  command: [\"python3\", \"/replay.py\", \"/trace.json\"]\n"
+                "  env:\n"
+                "  - name: SWEPERF_DISABLE_INTERNAL_SLEEP\n    value: \"1\"\n"
+                "  - name: SWEPERF_TOTAL_STEPS\n    value: \"15\"\n"
+                "  - name: PORT\n    value: \"80\"\n"
+                "  wakeupProbe:\n    httpGet:\n      path: /health\n      port: 80\n"
+                "    timeoutSeconds: 60\n"
+                "resources:\n  limits:\n    cpuMillicores: 2000\n    memoryBytes: 4294967296\n"
+                "snapshotConfig:\n  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY\n"
+            )
+            path = Path(f"/tmp/{self.template_name}-{uuid.uuid4().hex}.yaml")
+            path.write_text(tmpl)
+            created = self._ate("create", "actor-template", "-f", str(path), check=False)
+            path.unlink(missing_ok=True)
+            if created.returncode != 0:
+                raise RuntimeError(f"actor-template create failed: {created.stderr.strip()}")
+
+    def _actor_json(self, actor: str) -> Dict[str, Any]:
+        got = self._ate("get", "actor", actor, "-a", self.atespace, "-o", "json", check=False)
+        if got.returncode != 0 or not got.stdout.strip():
+            raise RuntimeError(f"get actor failed: {got.stderr.strip()}")
+        return json.loads(got.stdout)
+
+    def _wait_actor_state(self, actor: str, want: str, timeout_s: int = 300) -> str:
+        deadline = time.time() + timeout_s
+        last = ""
+        while time.time() < deadline:
+            state = self._actor_json(actor).get("status", {}).get("state", "")
+            last = state
+            if want in state:
+                return state
+            if "FAIL" in state or "ERROR" in state:
+                raise RuntimeError(f"actor failure state: {state}")
+            time.sleep(2)
+        raise TimeoutError(f"actor {actor} did not reach {want}; last={last}")
+
+    def _start_proxy(self) -> None:
+        self._stop_proxy()
+        self._proxy = subprocess.Popen(
+            [
+                self.kubectl_ate,
+                "proxy",
+                "actor",
+                self._actor_name,
+                "-a",
+                self.atespace,
+                f"{self.local_port}:80",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            env=self._env(),
+        )
+        deadline = time.time() + 180
+        last_err = ""
+        time.sleep(2)  # proxy process / atunnel path often needs a moment
+        while time.time() < deadline:
+            try:
+                health(f"http://127.0.0.1:{self.local_port}")
+                return
+            except Exception as exc:  # noqa: BLE001
+                last_err = str(exc)
+                time.sleep(2)
+        raise RuntimeError(f"substrate proxy /health not reachable: {last_err}")
+
+    def _stop_proxy(self) -> None:
+        if self._proxy is not None:
+            self._proxy.terminate()
+            try:
+                self._proxy.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                self._proxy.kill()
+            self._proxy = None
+
+    def pause_transport(self) -> None:
+        self._stop_proxy()
+
+    def resume_transport(self) -> None:
+        self._start_proxy()
+
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
-        raise RuntimeError(self._blocker)
+        self._require_tools()
+        image = str(config.get("image", self.image))
+        actor = str(config.get("actor_name", f"django-{uuid.uuid4().hex[:8]}"))
+        self.local_port = int(config.get("local_port", self.local_port))
+        self._actor_name = actor
+        self._ensure_pool_and_template(image)
+
+        created = self._ate(
+            "create",
+            "actor",
+            actor,
+            "-a",
+            self.atespace,
+            "--template",
+            self.template_name,
+            "-o",
+            "json",
+            check=False,
+        )
+        if created.returncode != 0:
+            raise RuntimeError(f"create actor failed: {created.stderr.strip()}")
+
+        resumed = self._ate("resume", "actor", actor, "-a", self.atespace, check=False)
+        if resumed.returncode != 0:
+            raise RuntimeError(f"resume actor failed: {resumed.stderr.strip()}")
+        self._wait_actor_state(actor, "RUNNING")
+        self._start_proxy()
+        base = f"http://127.0.0.1:{self.local_port}"
+        data = self._actor_json(actor)
+        handle = LogicalHandle(
+            platform=self.name,
+            identity=f"{self.atespace}/{actor}",
+            meta={
+                "atespace": self.atespace,
+                "actor": actor,
+                "actor_uid": data.get("metadata", {}).get("uid", ""),
+                "image": image,
+                "base_url": base,
+                "transport": "kubectl_ate_proxy",
+                "digest_label": self.digest_label,
+                "platform_versions": self.platform_versions(),
+                "assigned_node": data.get("status", {}).get("assignedNode", ""),
+            },
+        )
+        try:
+            handle.meta["health"] = health(base)
+        except Exception as exc:  # noqa: BLE001
+            self.release(handle)
+            raise RuntimeError(f"substrate /health failed after acquire: {exc}") from exc
+        return handle
 
     def execute_range(self, handle: LogicalHandle, start_step: int, end_step: int) -> JobHandle:
-        raise RuntimeError(self._blocker)
+        try:
+            resp = execute_range(handle.meta["base_url"], start_step, end_step)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"transport_or_replay_submit_failure: {exc}") from exc
+        job_id = resp.get("job_id")
+        if not job_id:
+            raise RuntimeError(f"execute did not return job_id: {resp}")
+        return JobHandle(job_id=str(job_id), start_step=start_step, end_step=end_step)
 
-    def status(self, handle: LogicalHandle, job: JobHandle) -> dict[str, Any]:
-        raise RuntimeError(self._blocker)
+    def status(self, handle: LogicalHandle, job: JobHandle) -> Dict[str, Any]:
+        url = urljoin(handle.meta["base_url"].rstrip("/") + "/", f"status?job_id={quote(job.job_id)}")
+        try:
+            with urlopen(url, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            return {"status": "FAILED", "failure_class": "transport_failure", "error": str(exc)}
 
-    def health(self, handle: LogicalHandle) -> dict[str, Any]:
-        raise RuntimeError(self._blocker)
+    def health(self, handle: LogicalHandle) -> Dict[str, Any]:
+        try:
+            return health(handle.meta["base_url"])
+        except Exception as exc:  # noqa: BLE001
+            return {"status": "DOWN", "failure_class": "transport_failure", "error": str(exc)}
+
+    def _node_ssh_target(self, node_name: str) -> str:
+        ip = self._kubectl(
+            "get",
+            "node",
+            node_name,
+            "-o",
+            "jsonpath={.status.addresses[?(@.type==\"InternalIP\")].address}",
+            check=False,
+        ).stdout.strip()
+        return ip or node_name
+
+    def _runsc_cat(self, actor_uid: str, node: str, rel: str) -> Optional[str]:
+        target = self._node_ssh_target(node)
+        script = f"""set -euo pipefail
+ROOT=/var/lib/ate/actors/{actor_uid}/runsc-state
+RUNSC=/var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc
+if [[ ! -x "$RUNSC" ]]; then
+  RUNSC=$(ls /var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc 2>/dev/null || true)
+fi
+if [[ ! -d "$ROOT" || ! -x "$RUNSC" ]]; then
+  echo "missing_runsc_or_root root=$ROOT runsc=$RUNSC" >&2
+  ls -la /var/lib/ate/actors/{actor_uid} >&2 || true
+  exit 3
+fi
+ERR=$(mktemp)
+set +e
+# Capture stdout even when runsc exits 128 ("waiting on pid ... sandbox is not running").
+CONTENT=$("$RUNSC" --root="$ROOT" exec django /bin/cat /testbed/{rel} 2>"$ERR")
+rc=$?
+set -e
+if [[ -n "$CONTENT" ]]; then
+  printf '%s' "$CONTENT"
+  rm -f "$ERR"
+  exit 0
+fi
+echo "runsc_exec_failed rc=$rc err=$(cat "$ERR") target={target} root=$ROOT" >&2
+rm -f "$ERR"
+exit 2
+"""
+        proc = subprocess.run(
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=15",
+                "-o",
+                "StrictHostKeyChecking=no",
+                "-o",
+                "UserKnownHostsFile=/dev/null",
+                "-o",
+                "LogLevel=ERROR",
+                f"{self.ssh_user}@{target}",
+                "bash",
+                "-s",
+            ],
+            input=script,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout != "":
+            return proc.stdout
+        return None
 
     def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
-        raise RuntimeError(self._blocker)
+        actor = handle.meta["actor"]
+        data = self._actor_json(actor)
+        state = data.get("status", {}).get("state", "")
+        if "RUNNING" not in state:
+            resumed = self._ate("resume", "actor", actor, "-a", self.atespace, check=False)
+            if resumed.returncode != 0:
+                raise RuntimeError(f"resume for workspace failed: {resumed.stderr.strip()}")
+            self._wait_actor_state(actor, "RUNNING")
+            self._start_proxy()
+            data = self._actor_json(actor)
+
+        actor_uid = data.get("metadata", {}).get("uid") or handle.meta.get("actor_uid")
+        node = data.get("status", {}).get("assignedNode") or handle.meta.get("assigned_node")
+        if not actor_uid or not node:
+            raise RuntimeError(
+                f"workspace inspection missing actor_uid/node (uid={actor_uid} node={node}); "
+                "transport_or_platform_limitation"
+            )
+
+        out: Dict[str, str] = {}
+        errors: list[str] = []
+        for rel in WORKSPACE_PATHS:
+            content = self._runsc_cat(str(actor_uid), str(node), rel)
+            if content is not None:
+                out[rel] = content
+            else:
+                errors.append(rel)
+        if not out and errors:
+            raise RuntimeError(
+                "workspace inspection returned no files via runsc "
+                f"(actor_uid={actor_uid} node={node} missing={errors}); "
+                "classification=verification_infra_error"
+            )
+        return out
+
+    def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
+        actor = handle.meta.get("actor")
+        if not actor:
+            return {}
+        data = self._actor_json(str(actor))
+        assign = data.get("status", {}).get("workerAssignment", {})
+        top = self._ate("top", "actor", str(actor), "-a", self.atespace, "-o", "json", check=False)
+        return {
+            "actor_state": data.get("status", {}).get("state"),
+            "worker_pod": assign.get("workerPod"),
+            "assigned_node": data.get("status", {}).get("assignedNode"),
+            "top_raw": (top.stdout if top.returncode == 0 else top.stderr)[:2000],
+        }
 
     def release(self, handle: LogicalHandle) -> None:
-        return
+        self._stop_proxy()
+        actor = handle.meta.get("actor")
+        if actor:
+            self._ate("delete", "actor", str(actor), "-a", self.atespace, check=False)

@@ -1,0 +1,19 @@
+{
+  "label": "not_digest_verified_path_c_regen",
+  "image": "10.158.4.1:5000/scenario-a/sweperf-django-11099@sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985",
+  "identity": "scenario-a/sweperf-regen-c1",
+  "job": {
+    "job_id": "a0f4c33d-7468-444c-8ca6-3aa407bf12be",
+    "start": 1,
+    "end": 4
+  },
+  "final_status": {
+    "job_id": "a0f4c33d-7468-444c-8ca6-3aa407bf12be",
+    "status": "COMPLETED",
+    "execution_duration_ms": 1126.5
+  },
+  "workspace_files": [
+    "edit_file.py",
+    "django/contrib/auth/validators.py"
+  ]
+}

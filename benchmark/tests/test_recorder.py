@@ -30,8 +30,10 @@ class RecorderTests(unittest.TestCase):
             lines = run_dir.joinpath("events.jsonl").read_text(encoding="utf-8").strip().splitlines()
             self.assertGreaterEqual(len(lines), 4)
             first = json.loads(lines[0])
-            self.assertEqual(first["name"], "acquire")
+            self.assertEqual(first["name"], "run_begin")
             self.assertEqual(recorder.counts().get("verify"), 4)
+            self.assertEqual(recorder.counts().get("acquire_begin"), 1)
+            self.assertIn("run_id", first["payload"])
 
 
 if __name__ == "__main__":

@@ -28,7 +28,16 @@ def _request(method: str, url: str, payload: Optional[Dict[str, Any]] = None) ->
 
 
 def health(base_url: str) -> Dict[str, Any]:
-    return _request("GET", urllib.parse.urljoin(base_url.rstrip("/") + "/", "status"))
+    """Prefer /health; fall back to /status (both are valid on pinned replay.py)."""
+    base = base_url.rstrip("/") + "/"
+    last_exc: Optional[Exception] = None
+    for path in ("health", "status"):
+        try:
+            return _request("GET", urllib.parse.urljoin(base, path))
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+    assert last_exc is not None
+    raise last_exc
 
 
 def execute_range(base_url: str, start_step: int, end_step: int) -> Dict[str, Any]:

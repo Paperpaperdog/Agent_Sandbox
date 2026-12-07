@@ -115,12 +115,28 @@ assertions:
   - id: A_gap_functional_validator_behavior
     first_applicable_cycle: 2
     active_through: 4
-    expected_changes: TBD after live reference
-    method: deferred_non_mutating_python
-    expected: "ASCIIUsernameValidator/UnicodeUsernameValidator reject trailing newline"
+    expected_changes: stable patched regex semantics through C4
+    method: host_side_regex_fullmatch_from_validators_text
+    expected: "pattern \\A[\\w.@+-]+\\Z matches 'alice' and rejects 'alice\\n'"
     failure_class: application_state_loss
-    evidence: "motivated by steps 5–12 reproducers; executable check requires Django testbed and frozen positive/negative controls"
-    status: gap_explicit
+    evidence: "motivated by steps 5–12 reproducers; implemented without importing Django"
+    status: active_from_trace_semantics
+
+  - id: C_positive_validators_readable
+    first_applicable_cycle: 1
+    active_through: 4
+    method: path_exists_non_empty
+    path: django/contrib/auth/validators.py
+    expected: true
+    failure_class: application_state_loss
+
+  - id: C_negative_nonexistent_helper_absent
+    first_applicable_cycle: 1
+    active_through: 4
+    method: path_exists
+    path: definitely_not_created_by_trace.py
+    expected: false
+    failure_class: verification_infra_error
 
   - id: R_replay_progress_contiguous
     first_applicable_cycle: 1

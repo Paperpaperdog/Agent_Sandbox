@@ -1,0 +1,146 @@
+configuration: 11 set, 52 default
+  atenet.dataplane                  agentgateway                 (from --atenet-dataplane)
+  atenet.egress.credentialProvider  {"enabled":false}            (from --credential-provider)
+  context                           kubernetes-admin@kubernetes  (from --context)
+  kindCluster.enabled               true                         (from --kind)
+  ko.defaultPlatforms               linux/amd64                  (from the --kind profile)
+  ko.dockerRepo                     10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig                        /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout                    10m                          (from --rollout-timeout)
+  sandboxClasses                    gvisor                       (from --sandbox-classes)
+  storage.bucketName                ate-snapshots                (from the --kind profile)
+  storage.snapshotLocation          gs://ate-snapshots/          (from the --kind profile)
+[1;36m[step]: deploy_ate_system[0m
+  (apply of 1 objects took 0.006s)
+[1;36m[step]: deploy_crds[0m
+[1;36m[step]: images: built from source with ko[0m
+  (ko resolve -f - took 0.040s)
+  (apply of 4 objects took 0.066s)
+  (apply of 2 objects took 0.016s)
+  (apply of 1 objects took 0.013s)
+[1;36m[step]: ensure_apiserver_prerequisites[0m
+[1;36m[step]: create_jwt_authority_pool_secret[0m
+  created pool secret ate-system/actor-id-jwt-pool
+[1;36m[step]: create_actor_id_ca_pool_secret[0m
+  created pool secret ate-system/actor-id-ca-pool
+[1;36m[step]: create_actor_id_ca_certs_secret[0m
+[1;36m[step]: create_api_server_env_vars[0m
+[1;36m[step]: create_api_config[0m
+ate-api-config apiconfig.textproto:
+  | logging: {
+  |   level: "info"
+  | }
+[1;36m[step]: create_api_authentication_config[0m
+ate-api-authentication authentication.yaml:
+  | jwtProviders:
+  | - audiences:
+  |   - api.ate-system.svc
+  |   certificateAuthorityFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+  |   discoveryTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+  |   issuer: https://kubernetes.default.svc.cluster.local
+  |   name: kubernetes
+2026/12/07 11:09:31 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:09:31 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/amd64
+2026/12/07 11:09:33 Publishing 10.158.4.1:5000/substrate/podcertcontroller:latest
+  (ko resolve -f - took 3.912s)
+  (apply of 7 objects took 0.018s)
+  (rollout status deployment/podcertificate-controller took 2.003s)
+Waiting for podcertificate ClusterTrustBundles to be ready...
+  (wait for clustertrustbundles took 0.007s)
+[1;36m[step]: setup_csi[0m
+Skipping CSI driver setup.
+  (apply of 1 objects took 0.004s)
+  (apply of 3 objects took 0.025s)
+  (rollout status statefulset/postgres took 484.003s)
+[1;36m[step]: setup_bundled_postgres[0m
+2026/12/07 11:17:41 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:17:41 Building go.ate.dev/substrate/cmd/atecontroller for linux/amd64
+2026/12/07 11:17:42 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:17:42 Building go.ate.dev/substrate/cmd/ateapi for linux/amd64
+2026/12/07 11:17:42 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:17:42 Building go.ate.dev/substrate/cmd/objectstore-plugin for linux/amd64
+2026/12/07 11:17:42 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:17:42 Building go.ate.dev/substrate/cmd/ate-idp-server for linux/amd64
+2026/12/07 11:17:42 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:17:42 Building go.ate.dev/substrate/cmd/atelet for linux/amd64
+2026/12/07 11:18:10 Publishing 10.158.4.1:5000/substrate/ate-idp-server:latest
+2026/12/07 11:18:30 Publishing 10.158.4.1:5000/substrate/objectstore-plugin:latest
+2026/12/07 11:18:31 Publishing 10.158.4.1:5000/substrate/atecontroller:latest
+2026/12/07 11:18:33 Publishing 10.158.4.1:5000/substrate/ateapi:latest
+2026/12/07 11:18:33 Publishing 10.158.4.1:5000/substrate/atelet:latest
+  (ko resolve -f - took 58.086s)
+  (delete of 8 objects took 0.009s)
+Warning: system:serviceaccount:ate-system:ate-client is a bootstrap owner, so anyone who can mint a token for it is a global owner of this install. It is the default so the demos, benchmarks and e2e tests work; for a shared or production install, set --ateapi-authz-bootstrap-owners (ATE_API_AUTHZ_BOOTSTRAP_OWNERS) to your operators' own principals. See docs/authorization.md.
+  (apply of 58 objects took 11.273s)
+[1;36m[step]: create_egress_mitm_ca_pool_secret[0m
+  created pool secret ate-system/egress-mitm-ca-pool
+  (ko resolve -f - took 0.042s)
+  (apply of 6 objects took 1.027s)
+[1;36m[step]: Waiting for ATE system components to be ready...[0m
+  (rollout status deployment/ate-api-server took 2.003s)
+  (rollout status deployment/ate-idp-server took 0.001s)
+  (rollout status deployment/ate-controller took 0.001s)
+  (rollout status daemonset/atelet took 2.004s)
+  (rollout status deployment/atenet-router took 20.003s)
+  (rollout status deployment/atenet-egress took 2.003s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml

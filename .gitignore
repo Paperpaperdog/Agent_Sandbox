@@ -29,6 +29,9 @@ venv/
 benchmark/workloads/sweperf/trace.json
 benchmark/workloads/sweperf/.cache/
 results/
+# Large regenerated OCI tar stays local; provenance/sources under artifacts/ may be committed carefully.
+artifacts/**/image/*.tar
+artifacts/**/image/*.tar.gz
 # Regenerated-from-public-traj traces may be committed with explicit provenance.
 
 # Cloud credentials (never commit)

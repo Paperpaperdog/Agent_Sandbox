@@ -47,10 +47,26 @@ class VerifierTests(unittest.TestCase):
     def test_c2_good_and_old_regex_negative(self):
         results = evaluate_checkpoint(2, fs_c2(), last_completed_step=8)
         self.assertTrue(all_passed(results), results)
+        self.assertTrue(
+            any(r.assertion_id == "A_gap_functional_validator_behavior" and r.ok for r in results),
+            results,
+        )
         bad = fs_c2()
         bad["django/contrib/auth/validators.py"] = f"prefix\n{OLD}\nsuffix\n"
         results_bad = evaluate_checkpoint(2, bad, last_completed_step=8)
         self.assertFalse(all_passed(results_bad))
+
+    def test_negative_control_unexpected_path(self):
+        fs = fs_c2()
+        fs["definitely_not_created_by_trace.py"] = "x"
+        results = evaluate_checkpoint(2, fs, last_completed_step=8)
+        self.assertTrue(
+            any(
+                r.assertion_id == "C_negative_nonexistent_helper_absent" and not r.ok
+                for r in results
+            ),
+            results,
+        )
 
     def test_c4_requires_helpers_removed(self):
         results = evaluate_checkpoint(4, fs_c4(), last_completed_step=15)

@@ -1,0 +1,41 @@
+configuration: 4 set, 59 default
+  context         kubernetes-admin@kubernetes  (from --context)
+  ko.dockerRepo   10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig      /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout  10m                          (from --rollout-timeout)
+[1;36m[step]: create_podcertificate_controller_cas[0m
+  created pool secret podcertificate-controller-system/service-dns-ca-pool
+  created pool secret podcertificate-controller-system/pod-identity-ca-pool
+  created pool secret podcertificate-controller-system/postgres-ca-pool
+[1;36m[step]: images: built from source with ko[0m
+2026/12/07 11:03:16 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:03:16 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/arm64/v8
+2026/12/07 11:03:16 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:03:16 Building go.ate.dev/substrate/cmd/podcertcontroller for linux/amd64
+2026/12/07 11:03:53 Publishing 10.158.4.1:5000/substrate/podcertcontroller:latest
+  (ko resolve -f - took 42.654s)
+  (apply of 7 objects took 0.034s)
+  (rollout status deployment/podcertificate-controller took 2.007s)
+Waiting for podcertificate ClusterTrustBundles to be ready...
+  (wait for clustertrustbundles took 328.014s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml

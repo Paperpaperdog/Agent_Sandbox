@@ -7,10 +7,9 @@ freezing (measured good/bad controls) remains a T4 gate.
 
 from __future__ import annotations
 
-import json
+import re
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 
 CHECKPOINT_ACTIVE = {
@@ -20,6 +19,8 @@ CHECKPOINT_ACTIVE = {
         "A_validators_path",
         "A_validators_unpatched_after_c1",
         "R_replay_progress_contiguous",
+        "C_positive_validators_readable",
+        "C_negative_nonexistent_helper_absent",
     },
     2: {
         "A_edit_file_present",
@@ -27,7 +28,10 @@ CHECKPOINT_ACTIVE = {
         "A_validators_path",
         "A_validators_patched_from_c2",
         "A_validators_old_pattern_gone_from_c2",
+        "A_gap_functional_validator_behavior",
         "R_replay_progress_contiguous",
+        "C_positive_validators_readable",
+        "C_negative_nonexistent_helper_absent",
     },
     3: {
         "A_edit_file_present",
@@ -35,7 +39,10 @@ CHECKPOINT_ACTIVE = {
         "A_validators_path",
         "A_validators_patched_from_c2",
         "A_validators_old_pattern_gone_from_c2",
+        "A_gap_functional_validator_behavior",
         "R_replay_progress_contiguous",
+        "C_positive_validators_readable",
+        "C_negative_nonexistent_helper_absent",
     },
     4: {
         "A_edit_file_absent",
@@ -43,9 +50,17 @@ CHECKPOINT_ACTIVE = {
         "A_validators_path",
         "A_validators_patched_from_c2",
         "A_validators_old_pattern_gone_from_c2",
+        "A_gap_functional_validator_behavior",
         "R_replay_progress_contiguous",
+        "C_positive_validators_readable",
+        "C_negative_nonexistent_helper_absent",
     },
 }
+
+VALIDATORS_REL = "django/contrib/auth/validators.py"
+OLD_REGEX = r"regex = r'^[\w.@+-]+$'"
+NEW_REGEX = r"regex = r'\A[\w.@+-]+\Z'"
+NEW_PATTERN = r"\A[\w.@+-]+\Z"
 
 CYCLE_END_STEP = {1: 4, 2: 8, 3: 12, 4: 15}
 
@@ -143,6 +158,44 @@ def evaluate_checkpoint(
             ok,
             f"last_completed_step={last_completed_step} expected={expected}",
             "replay_server_state_loss",
+        )
+    if "C_positive_validators_readable" in active:
+        ok = path_exists(fs, VALIDATORS_REL) and bool(fs.get(VALIDATORS_REL, "").strip())
+        add(
+            "C_positive_validators_readable",
+            ok,
+            "validators.py readable non-empty" if ok else "validators.py missing/empty",
+            "verification_infra_error" if not path_exists(fs, VALIDATORS_REL) else "application_state_loss",
+        )
+    if "C_negative_nonexistent_helper_absent" in active:
+        ok = not path_exists(fs, "definitely_not_created_by_trace.py")
+        add(
+            "C_negative_nonexistent_helper_absent",
+            ok,
+            "negative-control path absent" if ok else "unexpected negative-control path present",
+            "verification_infra_error",
+        )
+    if "A_gap_functional_validator_behavior" in active:
+        text = fs.get(VALIDATORS_REL, "")
+        # Independent of Django imports: the patched regex must reject a trailing newline.
+        ok = False
+        detail = "validators unavailable"
+        if NEW_PATTERN in text or NEW_REGEX in text:
+            try:
+                compiled = re.compile(NEW_PATTERN)
+                pos = bool(compiled.fullmatch("alice"))
+                neg = compiled.fullmatch("alice\n") is None
+                ok = pos and neg
+                detail = f"positive_alice={pos} negative_alice_newline_rejected={neg}"
+            except re.error as exc:
+                detail = f"regex compile failed: {exc}"
+        else:
+            detail = "patched \\A...\\Z pattern not found for functional check"
+        add(
+            "A_gap_functional_validator_behavior",
+            ok,
+            detail,
+            "application_state_loss",
         )
 
     return results

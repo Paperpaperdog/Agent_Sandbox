@@ -1,0 +1,43 @@
+configuration: 8 set, 55 default
+  context                   kubernetes-admin@kubernetes  (from --context)
+  kindCluster.enabled       true                         (from --kind)
+  ko.defaultPlatforms       linux/amd64                  (from the --kind profile)
+  ko.dockerRepo             10.158.4.1:5000/substrate    (from KO_DOCKER_REPO)
+  kubeconfig                /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout            10m                          (from --rollout-timeout)
+  storage.bucketName        ate-snapshots                (from the --kind profile)
+  storage.snapshotLocation  gs://ate-snapshots/          (from the --kind profile)
+[1;36m[step]: demo-counter_deploy[0m
+[1;36m[step]: ensure_crds[0m
+[1;36m[step]: images: built from source with ko[0m
+2026/12/07 11:19:22 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:19:22 Building go.ate.dev/substrate/cmd/ateworker-gvisor for linux/amd64
+2026/12/07 11:19:26 Publishing 10.158.4.1:5000/substrate/ateworker-gvisor:latest
+  (ko resolve -f - took 7.320s)
+  (apply of 2 objects took 0.209s)
+  (rollout status deployment/counter took 14.005s)
+2026/12/07 11:19:44 git doesn't contain any tags. Tag info will not be available
+git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/07 11:19:44 Building go.ate.dev/substrate/demos/counter for linux/amd64
+2026/12/07 11:19:45 Publishing 10.158.4.1:5000/substrate/counter:latest
+  (ko resolve -f - took 4.803s)
+[1;36m[step]: Waiting for the ate-demo-counter/counter golden snapshot...[0m

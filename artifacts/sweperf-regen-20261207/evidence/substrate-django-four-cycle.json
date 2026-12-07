@@ -1,0 +1,81 @@
+{
+  "label": "not_digest_verified_path_c_regen_substrate_explicit_suspend_resume",
+  "image": "10.158.4.1:5000/scenario-a/sweperf-django-11099@sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985",
+  "atespace": "scenario-a-sweperf",
+  "actor": "django-11099-pilot",
+  "cycles": [
+    {
+      "cycle": 1,
+      "range": [
+        1,
+        4
+      ],
+      "job_id": "a2622aaf-027e-44fb-9434-2f281b778b00",
+      "final": {
+        "job_id": "a2622aaf-027e-44fb-9434-2f281b778b00",
+        "status": "COMPLETED",
+        "execution_duration_ms": 961.14
+      },
+      "health_after": {
+        "status": "UP",
+        "total_steps": 15,
+        "last_completed_step": 4
+      }
+    },
+    {
+      "cycle": 2,
+      "range": [
+        5,
+        8
+      ],
+      "job_id": "58b2ce7d-a5b3-4d2e-bf6f-b6844b2d2c23",
+      "final": {
+        "job_id": "58b2ce7d-a5b3-4d2e-bf6f-b6844b2d2c23",
+        "status": "COMPLETED",
+        "execution_duration_ms": 1604.92
+      },
+      "health_after": {
+        "status": "UP",
+        "total_steps": 15,
+        "last_completed_step": 8
+      }
+    },
+    {
+      "cycle": 3,
+      "range": [
+        9,
+        12
+      ],
+      "job_id": "0ed26d3d-9b34-4ac6-b912-4eafb1ed48da",
+      "final": {
+        "job_id": "0ed26d3d-9b34-4ac6-b912-4eafb1ed48da",
+        "status": "COMPLETED",
+        "execution_duration_ms": 1366.59
+      },
+      "health_after": {
+        "status": "UP",
+        "total_steps": 15,
+        "last_completed_step": 12
+      }
+    },
+    {
+      "cycle": 4,
+      "range": [
+        13,
+        15
+      ],
+      "job_id": "67a5af6d-c4b7-4a9d-a17c-16954e8ec922",
+      "final": {
+        "job_id": "67a5af6d-c4b7-4a9d-a17c-16954e8ec922",
+        "status": "COMPLETED",
+        "execution_duration_ms": 2190.77
+      },
+      "health_after": {
+        "status": "UP",
+        "total_steps": 15,
+        "last_completed_step": 15
+      }
+    }
+  ],
+  "final_actor_state": "ACTOR_STATE_RUNNING"
+}

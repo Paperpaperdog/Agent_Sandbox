@@ -1,0 +1,10 @@
+{
+  "label": "not_digest_verified_path_c_regen_from_public_traj",
+  "canonical_pinned_image": "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
+  "regen_local_image": "10.158.4.1:5000/scenario-a/sweperf-django-11099@sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985",
+  "docker_image_id": "sha256:5fefb43191156f35d887212447fafa61bfe0408a997cd92023f438d52c1db21d",
+  "trace_sha256": "d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68",
+  "base_swebench": "swebench/sweb.eval.x86_64.django_1776_django-11099:latest@sha256:cca302934edd881cc4f1e4647a389a25cdaa3c02bfa33667a4204934a09c4fb1",
+  "oar_job": "4374535",
+  "note": "Do not treat as equivalent to the canonical AR digest."
+}
