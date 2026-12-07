@@ -87,3 +87,6 @@ to unblock local understanding; keep Scenario A evidence on Path A/B.
 No script in this repo can create IAM on Google's `gke-substrate-release`
 project. Someone with access must grant your user/SA, or you must use a
 permitted copy workflow into a project you own.
+
+Concrete ask + troubleshooter URL for the current Grid'5000 account:
+[`research/weeks/week-06-07/ar_access_request.md`](../../../research/weeks/week-06-07/ar_access_request.md).
