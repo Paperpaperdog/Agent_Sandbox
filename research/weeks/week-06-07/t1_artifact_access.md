@@ -57,6 +57,14 @@ inspected), Scenario A evidence must label this as:
 
 Do **not** claim upstream image reproduction solely from this file.
 
+## Registry auth recheck (7 Dec 2026)
+
+Active gcloud account `suzyjin0418@gmail.com` can mint an access token, but
+`GET .../manifests/sha256:7e4baaf6...` still returns **HTTP 403**
+(`Permission 'artifactregistry.repositories.downloadArtifacts' denied` on
+`gke-substrate-release`). Path A/B remain blocked without IAM grant or an
+authorized mirror.
+
 ## Registry auth status
 
 | Check | Result |

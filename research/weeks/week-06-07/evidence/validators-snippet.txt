@@ -1,0 +1,4 @@
+9:class ASCIIUsernameValidator(validators.RegexValidator):
+10:    regex = r'\A[\w.@+-]+\Z'
+15:    flags = re.ASCII
+20:    regex = r'\A[\w.@+-]+\Z'

@@ -1,40 +1,45 @@
 # T2 — Grid'5000 / Substrate environment status
 
-**Updated:** 7 December 2026  
-**Host:** `frennes`
+**Updated:** 7 December 2026 (~11:20 CET)  
+**Host:** `frennes` → CP `virtual-158-4-1` (`10.158.4.1`)  
+**OAR:** `4374535` on `paradoxe-14` (walltime 3h from 10:08 CET)
 
-## Checks run
+## Live cluster
 
 | Check | Result |
 | --- | --- |
-| `oarstat -u bjin` | **No active reservation** (rechecked 7 Dec) |
-| Stale `deploy/cluster-enoslib/cp_node_list` | Historical `10.158.36.1` — treat as invalid until redeploy |
-| Local Substrate checkout | Missing |
-| `kubectl` / `docker` on frontend | Not available |
-| EnOSlib prerequisites | `~/venvs/g5k` and `~/images/debian13-k8s-large.qcow2` present |
-| Offline benchmark code | Driver/verifier/Native Pod adapter skeleton present; Substrate adapter fails closed |
+| Nodes | `virtual-158-4-1` Ready (control-plane), `virtual-158-4-2` Ready |
+| Kubernetes | v1.36.2 / containerd 2.3.1 / Cilium |
+| Local registry | `10.158.4.1:5000` (`ate-registry/registry` Running) |
+| Substrate commit | `90c70ed99d806e449f2061c81c67e1be0adc6e67` (+ Grid'5000 patches) |
+| Go used to build `ate-setup` | `go1.27.4` |
 
-## Blocker (actionable)
+## Deploy sequence (evidence)
 
-T2 upstream SWE-perf four-cycle reproduction still needs an active Ready Kubernetes cluster, then Substrate deploy + image pull path.
+1. `02-deploy-infrastructure` — storage + registry; containerd v2 `config_path` helper applied on both nodes.
+2. `03-apply-source-patches` — kind profile adaptations.
+3. `04-deploy-substrate` — `ate-setup` built; `podcertificate-controller` published to local registry.
+4. **CTB API gap (fixed):** apiserver initially served only `certificates.k8s.io/v1alpha1` CTB. Extended `render-apiserver.py` runtime-config with `v1beta1/clustertrustbundles` + `v1/clustertrustbundles`; after restart, `kubectl api-resources` showed `clustertrustbundles` on `v1beta1`.
+5. **Kubelet projection gap (fixed):** postgres FailedMount `ClusterTrustBundle projection is not supported in static kubelet mode` / PodCertificate `unimplemented`. Enabled kubelet `featureGates` `PodCertificateRequest`, `ClusterTrustBundle`, `ClusterTrustBundleProjection` on both nodes via new `render-kubelet-config.py` (also wired into `01-configure-kubernetes.sh`). After remount, `postgres-0` became `2/2 Ready`.
+6. `ate-system` + `atenet` + Counter demo rolled out; `05-verify` passed.
 
-## How to start (frontend)
+### Counter lifecycle verify (log quote)
 
-```bash
-cd ~/Agent_Sandbox
-git pull --ff-only origin main
-: > deploy/cluster-enoslib/cp_node_list
-: > deploy/cluster-enoslib/all_node_list
-cd deploy/cluster-enoslib
-# review 00-config.toml (default 03:00:00, paradoxe, 1 server / 2 VMs)
-source ~/venvs/g5k/bin/activate
-bash 01-deploy.sh
-bash 02-prepare.sh
+```text
+[grid5000] Agent Substrate deployment completed
+[grid5000] lifecycle verification passed: counter advanced from 1 to 2 (actor=grid5000-counter-check-20261207102009-5457)
+[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261207102009-5457
 ```
 
-Then on the control plane follow [`deploy/substrate/TUTORIAL.md`](../../../deploy/substrate/TUTORIAL.md).
+State files on CP under `deploy/substrate/.state/`: `last-verify-actor.txt`, `substrate-commit.txt`, `worker-pull-verification.txt` (`SKIPPED`).
+
+## Still blocked for Scenario A workload image
+
+Pinned digest pull with active gcloud account `suzyjin0418@gmail.com` still returns Artifact Registry **403** (`artifactregistry.repositories.downloadArtifacts` denied on `gke-substrate-release`). Path A/B remain blocked without IAM or an authorized mirror. Path C (local rebuild) is the only remaining unblocking route and **must** be labeled `not_digest_verified`.
 
 ## Gate status
 
-- **Not started on live cluster:** no reservation.
-- Offline T0/T1/T4/T5 scaffolding is ready to consume a cluster when one exists.
+- **Substrate platform on this reservation:** deploy + Counter acceptance **passed** (with CTB/kubelet fixes recorded above).
+- **Native Pod continuous four-cycle:** completed on Path C regen image (`last_completed_step=15`); evidence [`t2_native_pod_four_cycle.md`](t2_native_pod_four_cycle.md). **Not** digest-verified against the pinned AR artifact.
+- **Substrate Actor django four-cycle with explicit suspend/resume:** completed on the same Path C regen image; progress preserved across three suspend/resume gaps (`4→8→12→15`). Evidence [`t2_substrate_django_four_cycle.md`](t2_substrate_django_four_cycle.md).
+- **Pinned AR digest access:** still **403** without IAM / authorized mirror.

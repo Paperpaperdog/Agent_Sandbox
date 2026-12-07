@@ -29,6 +29,8 @@ class ManifestRenderTests(unittest.TestCase):
         self.assertIn("ClusterTrustBundleProjection=true", result)
         self.assertIn("certificates.k8s.io/v1alpha1=true", result)
         self.assertIn("certificates.k8s.io/v1beta1/podcertificaterequests=true", result)
+        self.assertIn("certificates.k8s.io/v1beta1/clustertrustbundles=true", result)
+        self.assertIn("certificates.k8s.io/v1/clustertrustbundles=true", result)
 
     def test_preserve_existing_flags_and_override_required_false_values(self):
         content = MINIMAL.replace(

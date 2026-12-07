@@ -1,0 +1,8 @@
+image=10.158.4.1:5000/scenario-a/sweperf-django-11099:regen-traj
+docker_id=sha256:5fefb43191156f35d887212447fafa61bfe0408a997cd92023f438d52c1db21d
+repo_digests=["10.158.4.1:5000/scenario-a/sweperf-django-11099@sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985"]
+label=not_digest_verified_path_c_regen_from_public_traj
+base=swebench/sweb.eval.x86_64.django_1776_django-11099:latest
+base_digest=sha256:cca302934edd881cc4f1e4647a389a25cdaa3c02bfa33667a4204934a09c4fb1
+trace_sha256=d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68
+built_at=2026-12-07T10:23:40Z

@@ -34,12 +34,21 @@ configure_containerd() {
   fi
   rm -f "$hosts_file"
 
-  if ! run_on_node "$node" grep -q 'config_path = "/etc/containerd/certs.d"' /etc/containerd/config.toml; then
-    if run_on_node "$node" grep -q '\[plugins\."io.containerd.grpc.v1.cri"\.registry\]' /etc/containerd/config.toml; then
-      run_on_node "$node" sed -i '/\[plugins\."io.containerd.grpc.v1.cri"\.registry\]/a\  config_path = "/etc/containerd/certs.d"' /etc/containerd/config.toml
-    else
+  # containerd v1: plugins."io.containerd.grpc.v1.cri".registry
+  # containerd v2: plugins.'io.containerd.cri.v1.images'.registry
+  local helper="$DEPLOY_DIR/tools/ensure-containerd-registry-path.py"
+  if [[ "$node" == "$CONTROL_PLANE_HOST" ]] || [[ "$node" == "$(hostname -f)" ]] || [[ "$node" == "$(hostname)" ]]; then
+    python3 "$helper" || die "containerd registry section is missing on $node"
+  else
+    scp \
+      -o BatchMode=yes \
+      -o ConnectTimeout=15 \
+      -o StrictHostKeyChecking=no \
+      -o UserKnownHostsFile=/dev/null \
+      -o LogLevel=ERROR \
+      "$helper" "root@$node:/tmp/ensure-containerd-registry-path.py"
+    run_on_node "$node" python3 /tmp/ensure-containerd-registry-path.py ||
       die "containerd registry section is missing on $node"
-    fi
   fi
   run_on_node "$node" systemctl restart containerd
   run_on_node "$node" systemctl is-active --quiet containerd

@@ -1,0 +1,53 @@
+{
+  "label": "not_digest_verified_path_c_regen_continuous_four_cycle",
+  "image": "10.158.4.1:5000/scenario-a/sweperf-django-11099@sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985",
+  "pod": "scenario-a/sweperf-regen-c1",
+  "cycles": [
+    {
+      "range": [
+        5,
+        8
+      ],
+      "job_id": "76aa2b8a-3392-473a-85a5-a295aba6729b",
+      "final": {
+        "job_id": "76aa2b8a-3392-473a-85a5-a295aba6729b",
+        "status": "COMPLETED",
+        "execution_duration_ms": 1035.89
+      }
+    },
+    {
+      "range": [
+        9,
+        12
+      ],
+      "job_id": "dc3ae81a-b48d-435e-b181-d213d10d5b6f",
+      "final": {
+        "job_id": "dc3ae81a-b48d-435e-b181-d213d10d5b6f",
+        "status": "COMPLETED",
+        "execution_duration_ms": 773.93
+      }
+    },
+    {
+      "range": [
+        13,
+        15
+      ],
+      "job_id": "fffba4d9-e791-473d-b7e5-890eda1a4627",
+      "final": {
+        "job_id": "fffba4d9-e791-473d-b7e5-890eda1a4627",
+        "status": "COMPLETED",
+        "execution_duration_ms": 1135.56
+      }
+    }
+  ],
+  "workspace_files": [
+    "django/contrib/auth/validators.py"
+  ],
+  "validators_contains_A": true,
+  "validators_contains_Z": true,
+  "health": {
+    "status": "UP",
+    "total_steps": 15,
+    "last_completed_step": 15
+  }
+}

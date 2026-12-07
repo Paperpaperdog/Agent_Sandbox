@@ -17,8 +17,13 @@ REQUIRED = {
         "ClusterTrustBundleProjection": "true",
     },
     "runtime-config": {
+        # Keep alpha available for older tooling, and enable the beta/stable
+        # ClusterTrustBundle + PodCertificateRequest resources that current
+        # Substrate (podcertcontroller) discovers.
         "certificates.k8s.io/v1alpha1": "true",
         "certificates.k8s.io/v1beta1/podcertificaterequests": "true",
+        "certificates.k8s.io/v1beta1/clustertrustbundles": "true",
+        "certificates.k8s.io/v1/clustertrustbundles": "true",
     },
 }
 

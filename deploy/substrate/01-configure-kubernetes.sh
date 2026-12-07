@@ -8,6 +8,7 @@ set -o pipefail
 source "$(dirname "$0")/lib.sh"
 
 manifest=/etc/kubernetes/manifests/kube-apiserver.yaml
+kubelet_config=/var/lib/kubelet/config.yaml
 
 api_ready() {
   local resources
@@ -17,10 +18,59 @@ api_ready() {
     grep -qx 'podcertificaterequests.certificates.k8s.io' <<<"$resources"
 }
 
-if api_ready; then
-  log "both ClusterTrustBundle and PodCertificateRequest APIs are served"
-  exit 0
-fi
+configure_kubelet_feature_gates() {
+  local node=$1
+  local remote_tmp=/tmp/kubelet.config.rendered.yaml
+  local local_src local_dst stamp
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  require_command python3
+
+  if [[ "$node" == "$CONTROL_PLANE_HOST" ]] || [[ "$node" == "$(hostname -f)" ]] || [[ "$node" == "$(hostname)" ]]; then
+    [[ -f "$kubelet_config" ]] || die "missing kubelet config on $node: $kubelet_config"
+    cp -a "$kubelet_config" "$STATE_DIR/kubelet.config.yaml.$node.$stamp"
+    local_dst=$(mktemp)
+    python3 "$DEPLOY_DIR/tools/render-kubelet-config.py" "$kubelet_config" "$local_dst" ||
+      die "could not merge kubelet feature gates on $node"
+    if cmp -s "$kubelet_config" "$local_dst"; then
+      log "kubelet certificate feature gates already present on $node"
+      rm -f "$local_dst"
+      return 0
+    fi
+    install -m 0644 "$local_dst" "$kubelet_config"
+    rm -f "$local_dst"
+    systemctl restart kubelet
+    systemctl is-active --quiet kubelet || die "kubelet failed to restart on $node"
+    log "kubelet certificate feature gates enabled on $node"
+    return 0
+  fi
+
+  [[ "${CONFIGURE_WORKERS_OVER_SSH:-false}" == true ]] ||
+    die "worker $node needs kubelet certificate feature gates; set CONFIGURE_WORKERS_OVER_SSH=true or pre-configure workers"
+
+  local_src=$(mktemp)
+  local_dst=$(mktemp)
+  run_on_node "$node" cat "$kubelet_config" >"$local_src" ||
+    die "could not read kubelet config from $node"
+  cp -a "$local_src" "$STATE_DIR/kubelet.config.yaml.$node.$stamp"
+  python3 "$DEPLOY_DIR/tools/render-kubelet-config.py" "$local_src" "$local_dst" ||
+    die "could not merge kubelet feature gates for $node"
+  if cmp -s "$local_src" "$local_dst"; then
+    log "kubelet certificate feature gates already present on $node"
+    rm -f "$local_src" "$local_dst"
+    return 0
+  fi
+  scp \
+    -o BatchMode=yes \
+    -o ConnectTimeout=15 \
+    -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null \
+    -o LogLevel=ERROR \
+    "$local_dst" "root@$node:$remote_tmp"
+  run_on_node "$node" bash -c "install -m 0644 '$remote_tmp' '$kubelet_config' && systemctl restart kubelet && systemctl is-active --quiet kubelet" ||
+    die "kubelet failed to restart on $node after feature-gate update"
+  rm -f "$local_src" "$local_dst"
+  log "kubelet certificate feature gates enabled on $node"
+}
 
 # The Grid'5000 kubeadm playbook currently targets Kubernetes v1.36.2.
 # Fail closed for older versions instead of injecting incompatible alpha flags.
@@ -29,8 +79,25 @@ minor=$(kubectl version -o json | jq -r '.serverVersion.minor | sub("[^0-9].*$";
 (( 10#$minor >= 35 )) ||
   die "Kubernetes v1.$minor needs version-specific certificate API settings (this script supports v1.35+)"
 
-[[ -f "$manifest" ]] || die "missing static Pod manifest: $manifest"
 require_command python3
+
+# Projected ClusterTrustBundle / PodCertificate volumes need matching kubelet
+# feature gates on every node that may schedule Substrate workloads.
+configure_kubelet_feature_gates "$CONTROL_PLANE_HOST"
+if [[ "${CONFIGURE_WORKERS_OVER_SSH:-false}" == true ]]; then
+  for node in $WORKER_HOSTS; do
+    configure_kubelet_feature_gates "$node"
+  done
+else
+  log "worker kubelet feature gates assumed pre-provisioned (CONFIGURE_WORKERS_OVER_SSH=false)"
+fi
+
+if api_ready; then
+  log "both ClusterTrustBundle and PodCertificateRequest APIs are served"
+  exit 0
+fi
+
+[[ -f "$manifest" ]] || die "missing static Pod manifest: $manifest"
 backup="$STATE_DIR/kube-apiserver.yaml.$(date -u +%Y%m%dT%H%M%SZ)"
 cp -a "$manifest" "$backup"
 
