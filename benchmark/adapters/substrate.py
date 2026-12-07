@@ -633,20 +633,25 @@ exit 2
                 "failure_class": "verification_infra_error",
                 "detail": "missing actor_uid/node for in-sandbox django check",
             }
-        # Encode script as base64 to avoid SSH quoting issues.
+        # Decode+exec inside the sandbox (host /tmp is not visible to runsc).
         import base64
 
         b64 = base64.b64encode(IN_SANDBOX_DJANGO_VALIDATOR.encode()).decode()
         script = f"""set -euo pipefail
 ROOT=/var/lib/ate/actors/{actor_uid}/runsc-state
 RUNSC=/var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc
-echo {b64} | base64 -d > /tmp/sa_django_check.py
-CONTENT=$("$RUNSC" --root="$ROOT" exec django /usr/bin/python3 /tmp/sa_django_check.py 2>/tmp/sa_django_check.err || true)
+ERR=$(mktemp)
+set +e
+CONTENT=$("$RUNSC" --root="$ROOT" exec django /bin/sh -c 'echo {b64} | base64 -d | /usr/bin/python3 -' 2>"$ERR")
+rc=$?
+set -e
 if [[ -n "$CONTENT" ]]; then
   printf '%s\\n' "$CONTENT"
+  rm -f "$ERR"
   exit 0
 fi
-echo "runsc_django_check_failed $(cat /tmp/sa_django_check.err)" >&2
+echo "runsc_django_check_failed rc=$rc err=$(cat "$ERR")" >&2
+rm -f "$ERR"
 exit 2
 """
         target = self._node_ssh_target(str(node))
