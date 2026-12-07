@@ -48,25 +48,27 @@ if spec is None or spec.loader is None:
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 validator = mod.ASCIIUsernameValidator()
+# Avoid str(ValidationError): Django lazy messages can make __str__ fail in this image.
+def _exc_name(exc):
+    return type(exc).__name__
 pos_ok = True
+pos_err = ""
 try:
     validator("alice")
-except Exception as exc:  # noqa: BLE001
+except Exception as exc:
     pos_ok = False
-    pos_err = str(exc)
-else:
-    pos_err = ""
+    pos_err = _exc_name(exc)
 neg_rejected = False
-neg_err = ""
+neg_err = "no_exception"
 try:
     validator("alice\n")
-except Exception as exc:  # noqa: BLE001
+except Exception as exc:
     neg_rejected = True
-    neg_err = str(exc)
-ok = pos_ok and neg_rejected
+    neg_err = _exc_name(exc)
+ok = bool(pos_ok and neg_rejected)
 print(json.dumps({
     "ok": ok,
-    "detail": f"pos_ok={pos_ok} neg_rejected={neg_rejected} pos_err={pos_err!r} neg_err={neg_err!r}",
+    "detail": "pos_ok=%s neg_rejected=%s pos_err=%s neg_err=%s" % (pos_ok, neg_rejected, pos_err, neg_err),
     "failure_class": "" if ok else "application_state_loss",
 }))
 """
