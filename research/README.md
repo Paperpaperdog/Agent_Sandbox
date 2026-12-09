@@ -7,9 +7,13 @@
 
 This directory places the **full research plan next to its Grid'5000 deployment implementation**. It is a dated, reviewable copy, **not** a replacement for the canonical proposal repository and **not** automatically synchronized. The current deployment scripts live under [`deploy/`](../deploy) (cluster bootstrap + four platforms).
 
-## Current implementation plan — Weeks 6–7 (6 December 2026)
+## Active implementation status — updated 9 December 2026
 
-[**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) — the current two-week execution plan based on the Week 5 presentation and [canonical selected protocol at `9834f87`](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/9834f87968d91d59be24b0ad87e5f813f32255c5/weeks/week-05/scenario_a_unified_protocol.md). Use one SWE-perf django-11099 trace (four cycles, 15 steps, three 243 s idle gaps), cumulative and post-idle verification, and native idle policy. First reproduce the upstream benchmark, derive reference checks, and pilot Native Pod and Agent Substrate. Updated after the deployment reorganization at [`c22c17f`](https://github.com/Paperpaperdog/Agent_Sandbox/commit/c22c17ff1ef679bf6137fb3cab6b92d414896a14), the plan also records the [historical OpenSandbox/Fast Sandbox PoC](weeks/week-03/poc-run-2026-11-23-opensandbox-fast.md), migration audit T0, current EnOSlib/bare-metal testbed choice, prioritized tasks, metrics, Cursor brief, deliverables and feasibility gates. Start artifact acquisition and deployment validation in parallel; the Scenario A implementation and measurements remain pending. The sections below preserve the **historical Week 4 snapshot**: its earlier Scenario A two-turn design and initial adapter ordering are superseded for this implementation phase; Scenario B and optional C are unchanged.
+[**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) is the detailed, dated plan based on the Week 5 protocol. Its original 6 December task brief and checklist are historical; use the 9 December status addendum at the top and the active next steps at the end for current work.
+
+The shared driver, cumulative verifier, event/resource recorder, and Native Pod, Substrate, and SIGs Agent Sandbox adapters are implemented in `benchmark/`. Native Pod and Substrate reference/idle pilots exist for the old `261fcc3…` regenerated image. The published status-API derivative of Natyn's cleaned-trace image (`6103c724…`) passed a local one-step smoke test; its digest and trace SHA are pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../benchmark/configs/scenario_a_ghcr_status_api.yaml). **Still pending:** full four-cycle cluster runs using this shared image/config, including the first common-driver Agent Sandbox run. The canonical Artifact Registry image remains blocked by IAM. OpenSandbox Batch/Fast adapters and Scenarios B/C are later work.
+
+The sections below preserve the **historical Week 4 snapshot**: its earlier Scenario A two-turn design and initial adapter ordering are superseded for this implementation phase; Scenario B and optional C are unchanged.
 
 ## 1. Start here
 
@@ -75,7 +79,9 @@ Common operations are `acquire -> execute/verify -> optional idle/follow-up -> r
 
 Record actual cache/warm-pool preparation, CNI/runtime, image and resource settings, cluster size, client location, **native idle thresholds**, default-versus-tuned mode and all failures. Compare Tier 0 verified commands first, Tier 1 persisted files/SQLite only where supported, and Tier 2 process/memory restoration as a distinct optional mechanism.
 
-## 6. Implementation status versus proposed experiments
+## 6. Historical implementation status versus proposed experiments (23 November 2026 snapshot)
+
+> This section and the proposed gates in Section 7 are preserved from the Week 4 research snapshot. They predate the Scenario A `benchmark/` implementation and are not the current engineering checklist. See the [active implementation status above](#active-implementation-status--updated-9-december-2026) and [Week 6–7 roadmap](weeks/week-06-07/scenario_a_implementation_plan.md).
 
 **Repository source status (23 November 2026):** EnOSlib/VM Kubernetes bootstrap exists; the Agent Sandbox and OpenSandbox install helpers exist; Agent Substrate has automated multi-phase installation and Counter Actor suspend/resume smoke-test **code**, with source/version capture and CI for Bash, ShellCheck and Python unit tests. See [deployment guide](../deploy/substrate/README.md) and [GitHub Actions workflow](../.github/workflows/substrate-deployment-checks.yml).
 
@@ -83,7 +89,9 @@ Record actual cache/warm-pool preparation, CNI/runtime, image and resource setti
 
 The default `deploy/cluster-enoslib/00-config.toml` is a **small VM PoC** (one physical server, one 8-vCPU/16-GiB control-plane VM and one 8-vCPU/16-GiB worker VM), not the preferred final one-control-plane/two-worker research topology. See [parameter and capacity gates](parameter-rationale.md) before declaring N=10/50/200 feasible.
 
-## 7. Next experimental gates
+## 7. Historical next experimental gates (23 November 2026 snapshot)
+
+These were proposed gates in the Week 4 snapshot, not the current implementation to-do list. For active Scenario A work, use the [updated Week 6–7 roadmap](weeks/week-06-07/scenario_a_implementation_plan.md).
 
 1. Pin the Grid'5000 reservation, Kubernetes/platform commits, task images and actual allocatable CPU/RAM; verify network, storage, registry and telemetry.
 2. Implement the same deterministic command/verification contract on **Native Pod** and **SIGs Agent Sandbox**; capture a baseline under low load.

@@ -1,10 +1,24 @@
 # Scenario A — Implementation and Validation Plan (Weeks 6–7)
 
 **Prepared:** 6 December 2026  
-**Updated:** 9 December 2026, with the Agent Sandbox Scenario A adapter integration
+**Updated:** 9 December 2026, with the Agent Sandbox adapter and GHCR status-API image integration
 **Proposed working period:** 7–20 December 2026 (working days: 7–11 and 14–18 December)  
 **Project:** Agent Sandbox Lifecycle Churn, Télécom Paris  
-**Status:** implementation roadmap, not an experiment report. All new tasks below are pending until supported by recorded evidence. Dates, priorities, Python, directory layout and team assignments are proposed engineering choices.
+**Status:** implementation roadmap, not an experiment report. Completion is indicated in the checklist; the original dates, priorities, directory layout and team assignments are planning context, not commitments.
+
+> **Current-status addendum (9 December 2026):** The common driver, cumulative
+> verifier, event/resource recorder, and adapters for Native Pod, Substrate,
+> and SIGs Agent Sandbox are implemented. The status-API derivative
+> `ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b`
+> has trace SHA-256
+> `67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a` and
+> passed a local one-step smoke test. The complete cluster campaign with this
+> image is **not yet run**; Agent Sandbox's shared-driver pilot is also pending.
+> Native Pod/Substrate historical pilots used the different `261fcc3…` image.
+> The canonical Artifact Registry image remains inaccessible. See the current
+> [benchmark README](../../../benchmark/README.md) and
+> [pinned config](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml)
+> before following the older dated checklist below.
 
 ## 1. Context and objective
 
@@ -19,11 +33,11 @@ The [canonical Week 5 protocol at commit 9834f87](https://github.com/Paperpaperd
 | EvoCode-Bench | Cumulative verification semantics: new and still-active prior requirements. Reuse the pattern, not its workload or original task scripts. |
 | Our project | Trace-specific verifier, non-interacting idle windows, post-idle re-verification, shared driver, platform adapters, native lifecycle observation, common metrics and comparison protocol. |
 
-### Current implementation status (repository inspection, 6 December 2026)
+### Baseline implementation status (repository inspection, 6 December 2026; superseded where noted below)
 
 - Main implementation repository: the initial roadmap was written against [196e474](https://github.com/Paperpaperdog/Agent_Sandbox/commit/196e4749d31ccbbfd5507ec16a2500ed36a872d4), dated 23 November, and then the deployment directory was reorganized in [c22c17f](https://github.com/Paperpaperdog/Agent_Sandbox/commit/c22c17ff1ef679bf6137fb3cab6b92d414896a14) on 6 December 2026 at 15:56 UTC (16:56 CET). This update records the latter repository state. The Week 4 research snapshot is preserved as historical context.
 - Existing [EnOSlib Kubernetes bootstrap](../../../deploy/cluster-enoslib) and [Agent Substrate deployment](../../../deploy/substrate) scripts, Counter Actor acceptance code, provenance capture and offline CI are reusable. The new [bare-metal bootstrap](../../../deploy/cluster-baremetal) and independent [Agent Sandbox](../../../deploy/agent-sandbox) / [OpenSandbox](../../../deploy/opensandbox) paths also exist. The revised deployment still needs current Grid'5000 runtime validation. Counter Actor continuity alone does not establish SWE-perf continuity or arbitrary memory fidelity.
-- The separate proposal repository has the selected protocol as of 1 December ([9834f87](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/commit/9834f87968d91d59be24b0ad87e5f813f32255c5)). No verified Scenario A driver, cumulative verifier, cross-platform pilot or comparative performance results were found in the implementation repository.
+- At the 6 December baseline, no verified Scenario A driver, cumulative verifier, cross-platform pilot or comparative performance results were found. The driver/verifier/adapters and later pilot evidence have since been added; see the current-status addendum and checklist.
 - Immediate blockers to resolve: pinned image access/contents/provenance, actual trace and checkpoint semantics, live Grid'5000 reservation, installed platform APIs and native policy, resource accounting and adapter feasibility.
 
 ### Post-reorganization update: what actually changed
@@ -63,7 +77,7 @@ This is useful Tier-0 create/exec/destroy and prerequisite evidence, not a measu
 
 Distinguish three evidence levels: **deployment** (installer / control plane), **functional validation** (create, execute, check and destroy), and **research benchmark** (same workload, verified state, native idle policy, metrics and repeatable cross-platform trials). Deployment and some functional PoCs now have a foundation, but the research benchmark remains to be implemented. The priority is to move from deployment preparation into benchmark execution, not continue general infrastructure refactoring.
 
-### Critical path
+### Initial critical path (historical; remaining live gates are listed in the checklist)
 
 ```mermaid
 flowchart TD
@@ -84,12 +98,12 @@ flowchart TD
 
 First deliver a working reference and two-platform pilot or reproducible blockers. Do not equate an installer, an accepted replay job, or Pod readiness with a verified application result.
 
-## 2. Frozen experiment design (subject to artifact and feasibility validation)
+## 2. Frozen experiment design (current image pin recorded in the status addendum)
 
 | Parameter | Selected configuration / rationale |
 | --- | --- |
 | Workload | SWE-perf `django-11099` (15 recorded steps in upstream catalog; Django is a documented example, not the upstream default task). |
-| Image | Digest-pinned pre-baked image listed below, same artifact on every platform; availability, architecture and provenance still to be verified. |
+| Image | Original protocol target was the canonical digest-pinned pre-baked image; it remains IAM-blocked. The current executable GHCR status-API derivative is pinned in the benchmark config and is the shared image for the new campaign. It is regenerated, not canonical-equivalent. |
 | Replay API | `POST /execute` with one-based inclusive `start_step`, `end_step`; poll `GET /status?job_id=...` until terminal status. Verify actual schema against pinned replay source and image. |
 | Cycles | Four, matching Substrate default `generateDynamicChunks(15,4)`: 1–4, 5–8, 9–12, 13–15. These are command chunks, not reconstructed semantic user turns. |
 | Resources | 2 vCPU and 4 GiB memory **limits** from upstream Django ActorTemplate; record actual requests, limits, storage and runtime controls on each platform. |
@@ -299,7 +313,7 @@ Unit tests: exact inclusive ranges; idle occurs exactly three times in main mode
 
 **Deliverables:** shared driver, replay client, cumulative verifier, config and recorder, mock/unit tests, usage instructions. **Gate:** deterministic orchestration tests pass; no hidden state restoration or forced lifecycle operations in main mode.
 
-### T6. Implement first two adapters (P0)
+### T6. Initial adapter implementation (P0; code now present)
 
 | Operation | Native Kubernetes Pod | Agent Substrate |
 | --- | --- | --- |
@@ -309,11 +323,11 @@ Unit tests: exact inclusive ranges; idle occurs exactly three times in main mode
 | Observe | Pod UID/state, native lifecycle configuration, node/container usage and relevant controller events | Actor/worker binding and lifecycle events, actual native policy, runtime and control-plane usage where available |
 | Release | Delete logical workload, record eventual resource cleanup | Delete Actor, record logical deletion and physical reclamation separately |
 
-Native Pod gives a simple baseline. Agent Substrate provides a contrasting persistent identity and lifecycle mechanism and benefits from existing deployment work. Neither adapter is assumed implemented or functionally supported until tested. Record actual endpoint, operation semantics, installed versions, authentication, reachability, readiness/wake cost, resource controls and observability. A port-forward, probe, long-lived stream, or sidecar must not hide or interfere with native lifecycle; test and disclose if it does. Unsupported operations/semantics are reported as such, not emulated invisibly.
+Native Pod gives a simple baseline. Agent Substrate provides a contrasting persistent identity and lifecycle mechanism and benefits from existing deployment work. At the time this initial plan was drafted, neither adapter was assumed implemented or functionally supported until tested; both now have historical regen-image runs, and the shared code also includes SIGs Agent Sandbox. The GHCR status-API image still needs live validation across all three. Record actual endpoint, operation semantics, installed versions, authentication, reachability, readiness/wake cost, resource controls and observability. A port-forward, probe, long-lived stream, or sidecar must not hide or interfere with native lifecycle; test and disclose if it does. Unsupported operations/semantics are reported as such, not emulated invisibly.
 
-SIGs Agent Sandbox is now implemented against the common contract; its live cross-framework pilot remains pending. OpenSandbox BatchSandbox and OpenSandbox + Fast Sandbox remain later adapters. Do not require all platforms to support the same implementation mechanism; require the same workload and verification contract. Fast Sandbox needs virtualization feasibility, and BatchSandbox requires a distinct control-path check.
+SIGs Agent Sandbox is implemented against the common contract; its live cross-framework pilot remains pending. The GHCR status-API derivative supports strict exit-code/progress checks for all three implemented adapters. OpenSandbox BatchSandbox and OpenSandbox + Fast Sandbox remain later adapters. Do not require all platforms to support the same implementation mechanism; require the same workload and verification contract. Fast Sandbox needs virtualization feasibility, and BatchSandbox requires a distinct control-path check.
 
-**Deliverables:** two adapters, platform-specific configuration and runbooks, single-session zero-gap correctness evidence, native policy and resource attribution notes. **Gate:** both can acquire, execute all four ranges, verify correct state and release with one logical identity, or explicit platform-specific blockers.
+**Initial code deliverable:** Native Pod and Substrate adapters were implemented and exercised on the historical regen image. SIGs Agent Sandbox was later added to the shared contract. The current live-validation gates for all three adapters are listed in the checklist; no claim is made that the GHCR derivative has completed those cluster runs.
 
 ### T7. Execute matched feasibility pilots (P0)
 
@@ -354,9 +368,9 @@ Timing example (not measurements): `C1 verification ends → idle 243 s → post
 
 Suggested structured records: `run_id`, platform, mode, workload/image/trace/verifier/config version, logical handle, physical UID/binding if observable, cycle, step range, event, monotonic timestamp, UTC timestamp, duration, actual idle, job ID, outcome, failure stage/class, assertion results, policy, resource sample/accounting scope, cleanup result. Use JSONL or equivalent plus a metadata manifest, raw logs and derived summaries. Do not log secrets or raw sensitive payloads. Version the data schema and retain original observations. Separate failed/timeout trials from successful latency summaries; report success rates and counts with denominators. Missing resource or lifecycle evidence is `unavailable`, not zero.
 
-## 6. Proposed repository layout (not existing implementation)
+## 6. Initial proposed repository layout (historical; implementation now exists)
 
-Keep the reorganized `deploy/` layout and deployment scripts intact except for narrowly scoped T0 fixes. Add a dedicated benchmark module with reusable orchestration, adapters, verifier and metrics. The tree below is a target structure, not a claim that new benchmark code/files exist. Start only with the SWE-perf artifact acquisition and inspection subdirectory, then grow the remaining module once the trace and check contract are verified.
+The tree below was the initial target structure, not a description of the current checkout. The `benchmark/` package, shared driver, verifier, recorder, configs and three adapters have since been implemented; see the status addendum and [`benchmark/README.md`](../../../benchmark/README.md). Historical proposal retained for context:
 
 ```text
 Agent_Sandbox/
@@ -396,9 +410,9 @@ Agent_Sandbox/
 
 Keep parameters in a versioned config (image digest, exact ranges, idle seconds, sleep flag, effective limits, timeouts, verifier version). Keep deployment configuration and credentials outside benchmark source. Prefer immutable run directories, machine-readable metadata, and small sanitized summaries/checksums in Git; record location/access instructions for external raw artifacts. Avoid committing secrets, licensed images, excessive raw logs or changing historical research snapshots.
 
-## 7. Two-week schedule and dependencies
+## 7. Initial two-week schedule and dependencies (historical proposal)
 
-Dates are a proposed planning aid, not promised completion dates. Advance only when the preceding evidence gate passes; report blockers at the next meeting.
+The dates below were a planning aid, not promised completion dates, and are now past. Use the current-status addendum and checklist below for remaining work.
 
 | Working dates | Task | Dependency | Output |
 | --- | --- | --- | --- |
@@ -412,7 +426,7 @@ Dates are a proposed planning aid, not promised completion dates. Advance only w
 | Dec 15–17 | T6 Substrate adapter | Substrate readiness and replay/exec path | Zero-gap baseline or blocker |
 | Dec 17–18 | T7 matched pilot and preliminary analysis | Both adapters and reference checks | Native-policy runs, logs, correctness/limitations report |
 
-### Proposed task ownership (confirm with both researchers)
+### Initial proposed task ownership (historical; assignments were not confirmed here)
 
 | Phase | Bingrui — infrastructure | Natalia — workload/correctness |
 | --- | --- | --- |
@@ -422,7 +436,7 @@ Dates are a proposed planning aid, not promised completion dates. Advance only w
 
 Parallelize independent work but do not split the main experiment into two separate workloads. Swap assignments as needed based on availability; these are recommendations, not agreed responsibilities.
 
-### Priorities after the deployment reorganization
+### Initial priorities after the deployment reorganization (historical)
 
 | Priority | Tasks |
 | --- | --- |
@@ -438,17 +452,22 @@ Parallelize independent work but do not split the main experiment into two separ
 - [x] T2 — Grid'5000 Substrate deploy + Counter verify on OAR `4374535` (CTB/kubelet fixes). Status: [`t2_environment_status.md`](t2_environment_status.md).
 - [~] T2 — Upstream django four-cycle on **regen** image (Native Pod + Substrate suspend/resume) recorded; **pinned AR digest still IAM-blocked**. See [`t2_native_pod_four_cycle.md`](t2_native_pod_four_cycle.md), [`t2_substrate_django_four_cycle.md`](t2_substrate_django_four_cycle.md), [`ar_access_request.md`](ar_access_request.md).
 - [ ] T3 — Reproduce one EvoCode Oracle task or record a source-level walkthrough/blocker.
-- [~] T4 — Assertion contract + functional/pos-neg controls in verifier; live reference on regen passed via Common Driver. Digest freeze still open. Evidence: [`t4_assertion_contract.md`](t4_assertion_contract.md), [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md).
+- [~] T4 — Assertion contract + functional/pos-neg controls in verifier; live reference on the historical regen image passed via Common Driver. The new GHCR derivative digest and trace hash are frozen in the campaign config; equivalence to the canonical Artifact Registry digest remains unverified. Evidence: [`t4_assertion_contract.md`](t4_assertion_contract.md), [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md).
 - [~] T4 — Negative-control *logic* covered in unit tests; live workspace positive/negative exercised on regen reference runs.
 - [~] T5 — Common driver with phase timestamps, transport pause, resource samples; Native Pod + Substrate adapters live. Evidence: [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md).
 - [x] T6 — Native Pod zero-gap reference on regen (`native_pod_reference_regen2` PASSED).
 - [x] T6 — Substrate zero-gap reference on regen (`substrate_reference_regen3` PASSED).
 - [x] T7 — Matched 243 s idle pilots on OAR `4374845` (Path C regen, `not_digest_verified`): Native Pod and Substrate both **PASSED** (3×~243 s measured idle + post-idle rechecks). Evidence: [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md), `artifacts/sweperf-regen-20261207/results/`.
 - [x] T7 — Idle results copied off CP into `artifacts/sweperf-regen-20261207/results/` before walltime.
-- [x] Agent Sandbox adapter added to the shared logical adapter contract; focused offline tests pass. It uses the GHCR image patched to avoid noisy pre/post-fix trace diagnostics. The image is a separate regenerated artifact, not digest-equivalent to the canonical pin or the historical Path C image.
-- [ ] Agent Sandbox common-driver pilot with the GHCR patched image; preserve an independent run directory and verify all four cycles, cumulative state, and cleanup.
+- [x] Agent Sandbox adapter added to the shared Scenario A driver; focused offline tests pass.
+- [x] GHCR status-API derivative published at `sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b`; local one-step smoke passed (`COMPLETED`, exit 0, step 1); trace SHA recorded in the pinned config.
+- [ ] Restore/validate the Grid'5000 cluster, then run one `reference` validation session per platform with the same pinned image/config. Verify four ranges, cumulative checkpoints, exit code/progress, observations and cleanup.
+- [ ] Run one `idle` validation session per platform with three 243 s gaps; review metrics and lifecycle evidence before starting repeated trials.
+- [ ] After validation gates pass, run five independent sessions per platform/mode; preserve every success and failure with unique result directories.
+- [ ] Update the canonical research protocol if the campaign formally adopts the regenerated GHCR derivative in place of the inaccessible Artifact Registry image; do not present it as digest-equivalent.
+- [ ] Keep OpenSandbox Batch/Fast adapters and Scenarios B/C deferred until Scenario A is validated across the three current adapters.
 
-### Immediate Cursor task (copy-ready implementation brief)
+### Initial Cursor task (historical; superseded by completed implementation)
 
 ```text
 Review the latest Agent_Sandbox repository and prepare the first implementation milestone for Scenario A.
@@ -477,7 +496,7 @@ Follow research/weeks/week-06-07/scenario_a_implementation_plan.md and the canon
 | Continuous reference run logs at all four boundaries | Establishes baseline segmented execution without added idle. |
 | Concrete cumulative assertion contract, validation and evidence | Establishes an independent common correctness oracle for the cross-platform experiment. |
 
-The immediate implementation target is these four evidence items, not more standalone design documents. Begin T1 and T0/T2 in parallel; do not build a complete driver or all adapters against hypothetical trace behavior.
+This was the initial critical path. The current remaining work is live validation of the GHCR image through all three implemented adapters; see the 9 December addendum and active checklist below.
 
 | Presentation item | Evidence to bring |
 | --- | --- |
@@ -500,4 +519,4 @@ If a blocker remains, identify failing layer, attempted command/config, evidence
 - [EvoCode-Bench pinned README](https://github.com/UniPat-AI/EvoCodeBench/blob/f8fcfaa1c9ad1c5b0bbc433323b587e4ddea2f32/README.md); [dataset](https://huggingface.co/datasets/UnipatAI/EvoCodeBench); [Harbor multi-step format](https://harborframework.com/docs/tasks/multi-step).
 - [Liu et al., arXiv:2608.00101v1, Sec. 9.1/Table 8](https://arxiv.org/html/2608.00101v1#S9.T8).
 
-The Week 4 snapshot (canonical commit 0669cd4) remains historical and is not automatically synchronized. This document supplements it with the newer selected Scenario A design and implementation plan; it does not replace the academic master or modify Scenario B/C. Keep protocol changes canonical in Agent_Sandbox_Proposal, pin the source revision, and mirror deliberately. No image download, Grid'5000 execution, verifier implementation, or measured experiment is asserted by adding this plan.
+The Week 4 snapshot (canonical commit 0669cd4) remains historical and is not automatically synchronized. This document supplements it with the newer selected Scenario A design and implementation plan; it does not replace the academic master or modify Scenario B/C. Keep protocol changes canonical in Agent_Sandbox_Proposal, pin the source revision, and mirror deliberately. The original 6 December plan did not itself assert image download, Grid'5000 execution, verifier implementation, or measured experiments; subsequent evidence is recorded in the dated status addendum and linked run reports above.

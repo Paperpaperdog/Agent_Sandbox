@@ -6,6 +6,12 @@ Pinned source:
 These notes describe the **engine contract**. They are not a substitute for
 inspecting the actual `django-11099` `trace.json`.
 
+The upstream `/status` response omits per-job `exit_code` and `completed_step`.
+The separately published Scenario A derivative
+(`ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b`)
+adds those existing in-memory result fields to terminal responses. The shared
+benchmark config requires them and rejects nonzero exits or incomplete ranges.
+
 ## Endpoints
 
 | Method | Path | Behavior |

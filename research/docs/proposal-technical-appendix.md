@@ -4,6 +4,8 @@
 **Companion master proposal:** [natalia.tex](../natalia.tex).
 **Source preserved:** [complete pre-consolidation proposal at commit 924501e](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/924501eca5448bc4dca263364cbdb7f9e6718d04/natalia.tex).
 
+> This appendix preserves an earlier proposal snapshot and its candidate two-turn/120-second workload. It is not the active Scenario A specification. The active 15-step/four-cycle implementation status and image provenance are in the [benchmark README](../../benchmark/README.md) and [Week 6–7 roadmap](../weeks/week-06-07/scenario_a_implementation_plan.md).
+
 The concise proposal presents the motivation, architecture taxonomy, common methodology, primary scenarios, testbed gates and intended analysis. This technical document retains the detailed operational decisions and examples from its former Sections 4–14 and 16. Specific ports, APIs, resource sizes, and version-sensitive capabilities below are **candidate settings to verify**, not confirmed Grid'5000 observations.
 
 ## A. Scenario A: pinned coding continuation

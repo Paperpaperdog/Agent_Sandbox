@@ -31,10 +31,10 @@ PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
 ```
 
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
-`metrics/recorder.py`, and `adapters/native_pod.py`,
-`adapters/substrate.py`, `adapters/agent_sandbox.py`. Native Pod and Substrate
-have recorded regenerated-image pilots. Agent Sandbox needs validation against
-this driver's protocol using the GHCR image.
+`metrics/recorder.py`, and adapters for Native Pod, Substrate, and Agent
+Sandbox. Native Pod and Substrate have recorded pilots with the historical
+`261fcc3…` regenerated image. The Agent Sandbox adapter has offline tests but
+still needs a live run through this shared driver.
 
 ```bash
 # Live attempt only on a Ready cluster with image access:
@@ -50,6 +50,11 @@ PYTHONPATH=. python3 benchmark/run.py --platform agent_sandbox --mode idle \
   --config benchmark/configs/scenario_a_ghcr_patched.yaml \
   --workload-variant regen
 ```
+
+That command uses the original cleaned-trace image (`bafee0…`) and does not
+enable strict per-job exit-status checking. For the new shared campaign, use
+the status-API derivative config below; it pins one image and requires
+`exit_code=0` plus expected step progress for all adapters.
 
 ### GHCR artifact and strict replay results
 
