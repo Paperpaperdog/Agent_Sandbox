@@ -1,7 +1,7 @@
 # Scenario A — Implementation and Validation Plan (Weeks 6–7)
 
 **Prepared:** 6 December 2026  
-**Updated:** 6 December 2026, following the [deployment reorganization at `c22c17f`](https://github.com/Paperpaperdog/Agent_Sandbox/commit/c22c17ff1ef679bf6137fb3cab6b92d414896a14)  
+**Updated:** 9 December 2026, with the Agent Sandbox Scenario A adapter integration
 **Proposed working period:** 7–20 December 2026 (working days: 7–11 and 14–18 December)  
 **Project:** Agent Sandbox Lifecycle Churn, Télécom Paris  
 **Status:** implementation roadmap, not an experiment report. All new tasks below are pending until supported by recorded evidence. Dates, priorities, Python, directory layout and team assignments are proposed engineering choices.
@@ -34,7 +34,7 @@ The implementation repository now uses `deploy/` as a single installation entry 
 | --- | --- | --- |
 | `deploy/cluster-enoslib/` | Existing VM cluster scripts moved from `deploy-k8s-g5k/`; configuration retained. | Reuse for the first two functional pilots; no new cluster installer needed. |
 | `deploy/cluster-baremetal/` | Added OAR/kadeploy reservation, node bootstrap and kubeadm cluster initialization. | Provides a path for KVM/Firecracker and future matched bare-metal experiments. |
-| `deploy/agent-sandbox/` | Independent SIGs Agent Sandbox installer, example CR and tutorial. | Later adapter integration; do not make this a prerequisite for the first two pilots. |
+| `deploy/agent-sandbox/` | Independent SIGs Agent Sandbox installer, example CR and tutorial. | Used for a live one-step replay smoke; common-driver adapter has now been added, with full integration pilot pending. |
 | `deploy/opensandbox/` | Batch installer plus Fast Sandbox installation, artifact store, SandboxPool, smoke tests and tutorial. | Existing functional evidence lowers feasibility risk for later integration; same Django workload still needs validation. |
 | `deploy/substrate/` | Existing six deployment phases, configuration, helper scripts, manifests and tests moved from `deploy-grid5000/`. | Reuse and revalidate the existing workflow; pin the actual upstream source revision. |
 | Shared deployment tooling | `deploy/config.env.example`, `deploy/lib.sh`, `deploy/README.md` and `deploy/TUTORIAL.md`. | Use the new layout for commands, documentation and results provenance. |
@@ -55,9 +55,9 @@ This is useful Tier-0 create/exec/destroy and prerequisite evidence, not a measu
 
 | Architecture | Deployment / functional evidence | Scenario A status |
 | --- | --- | --- |
-| Native Kubernetes Pod | Cluster bootstrap available; baseline requires no separate installer. | Django replay and verifier integration pending. |
-| SIGs Agent Sandbox | Installer and hello example available; current run evidence not established by this review. | Later adapter integration pending. |
-| Agent Substrate | Source deployment, Counter lifecycle acceptance and offline CI code available; current reservation rerun pending. | Upstream SWE-perf reproduction and adapter pending. |
+| Native Kubernetes Pod | Cluster bootstrap available; baseline requires no separate installer. | Four-cycle regen-image reference and idle pilots recorded; see [`scenario_a_preliminary_analysis.md`](scenario_a_preliminary_analysis.md). |
+| SIGs Agent Sandbox | Controller installed on Grid'5000; GHCR image pull and one-step replay smoke passed in the user's separate driver. | Common-driver adapter integrated 9 Dec; live validation under this driver's contract pending. |
+| Agent Substrate | Source deployment, Counter lifecycle acceptance and offline CI code available; Grid'5000 deployment and workload runs recorded. | Four-cycle regen-image reference and idle pilots recorded; see [`scenario_a_preliminary_analysis.md`](scenario_a_preliminary_analysis.md). |
 | OpenSandbox Batch | Historical create/exec/destroy PoC success reported. | Later Django adapter/verification pending. |
 | OpenSandbox + Fast Sandbox | Historical KVM, artifact store, pool, template, microVM create/exec/destroy success reported. | Later Django adapter, effective resource controls and native policy validation pending. |
 
@@ -265,7 +265,7 @@ flowchart TD
   D --> A
   A --> P[Native Pod first pilot]
   A --> S[Agent Substrate first pilot]
-  A -. later .-> X[SIGs Agent Sandbox]
+  A --> X[SIGs Agent Sandbox]
   A -. later .-> B[OpenSandbox Batch]
   A -. later .-> F[OpenSandbox plus Fast Sandbox]
 ```
@@ -311,7 +311,7 @@ Unit tests: exact inclusive ranges; idle occurs exactly three times in main mode
 
 Native Pod gives a simple baseline. Agent Substrate provides a contrasting persistent identity and lifecycle mechanism and benefits from existing deployment work. Neither adapter is assumed implemented or functionally supported until tested. Record actual endpoint, operation semantics, installed versions, authentication, reachability, readiness/wake cost, resource controls and observability. A port-forward, probe, long-lived stream, or sidecar must not hide or interfere with native lifecycle; test and disclose if it does. Unsupported operations/semantics are reported as such, not emulated invisibly.
 
-Later: SIGs Agent Sandbox, OpenSandbox BatchSandbox, OpenSandbox + Fast Sandbox, after the common contract works on the initial two. Do not require all platforms to support the same implementation mechanism; require same workload and verification contract. Fast Sandbox needs virtualization feasibility, and BatchSandbox requires a distinct control-path check.
+SIGs Agent Sandbox is now implemented against the common contract; its live cross-framework pilot remains pending. OpenSandbox BatchSandbox and OpenSandbox + Fast Sandbox remain later adapters. Do not require all platforms to support the same implementation mechanism; require the same workload and verification contract. Fast Sandbox needs virtualization feasibility, and BatchSandbox requires a distinct control-path check.
 
 **Deliverables:** two adapters, platform-specific configuration and runbooks, single-session zero-gap correctness evidence, native policy and resource attribution notes. **Gate:** both can acquire, execute all four ranges, verify correct state and release with one logical identity, or explicit platform-specific blockers.
 
@@ -428,7 +428,7 @@ Parallelize independent work but do not split the main experiment into two separ
 | --- | --- |
 | P0 — critical path | T0 fix remaining migration path/config issues; T1 pull/inspect Django and analyze 15 steps/API; T2 validate Grid'5000/Substrate and reproduce original SWE-perf; T4 continuous reference and cumulative assertions; T5/T6 shared driver, verifier and first two adapters; T7 matched 243 s pilot. |
 | P1 — parallel / secondary | T3 one EvoCode Oracle example; refine resource/lifecycle observation and expand offline CI to newly moved/added scripts. Minimal measurement/event logging remains part of P0. |
-| P2 — defer until initial feasibility | SIGs Agent Sandbox adapter; OpenSandbox Batch adapter; OpenSandbox + Fast Sandbox adapter; larger concurrency and optional idle sensitivity; Scenario B and optional Scenario C implementation. |
+| P2 — defer until initial feasibility | OpenSandbox Batch adapter; OpenSandbox + Fast Sandbox adapter; larger concurrency and optional idle sensitivity; Scenario B and optional Scenario C implementation. |
 
 ### Execution checklist
 
@@ -445,6 +445,8 @@ Parallelize independent work but do not split the main experiment into two separ
 - [x] T6 — Substrate zero-gap reference on regen (`substrate_reference_regen3` PASSED).
 - [x] T7 — Matched 243 s idle pilots on OAR `4374845` (Path C regen, `not_digest_verified`): Native Pod and Substrate both **PASSED** (3×~243 s measured idle + post-idle rechecks). Evidence: [`t5_t6_t7_driver_runs.md`](t5_t6_t7_driver_runs.md), `artifacts/sweperf-regen-20261207/results/`.
 - [x] T7 — Idle results copied off CP into `artifacts/sweperf-regen-20261207/results/` before walltime.
+- [x] Agent Sandbox adapter added to the shared logical adapter contract; focused offline tests pass. It uses the GHCR image patched to avoid noisy pre/post-fix trace diagnostics. The image is a separate regenerated artifact, not digest-equivalent to the canonical pin or the historical Path C image.
+- [ ] Agent Sandbox common-driver pilot with the GHCR patched image; preserve an independent run directory and verify all four cycles, cumulative state, and cleanup.
 
 ### Immediate Cursor task (copy-ready implementation brief)
 

@@ -1,0 +1,34 @@
+# Separately rebuilt public GHCR artifact with cleaned diagnostic output.
+# This is not equivalent to the canonical Artifact Registry digest or the
+# older local-registry regenerated image used by historical Native/Substrate runs.
+
+scenario: A
+workload_variant: regenerated_from_public_traj_with_clean_diagnostics
+digest_verification: not_digest_verified
+provenance_label: ghcr_public_rebuilt_trace_patch_2026-12-09
+
+workload:
+  name: django-11099
+  image: ghcr.io/natynaro/sweperf-django-11099@sha256:bafee0a0e0373932956891150eb7fee4ec5cf576a27fb6a55553e7e464f96ed0
+  expected_steps: 15
+  ranges:
+    - {cycle: 1, start_step: 1, end_step: 4}
+    - {cycle: 2, start_step: 5, end_step: 8}
+    - {cycle: 3, start_step: 9, end_step: 12}
+    - {cycle: 4, start_step: 13, end_step: 15}
+  disable_internal_sleep: true
+  idle_gap_seconds: 243
+  observe_native_idle_policy: true
+
+resources:
+  cpu: "2"
+  memory: "4Gi"
+
+platform:
+  agent_sandbox:
+    namespace: benchmark
+    cpu: "2"
+    memory: "4Gi"
+    replay_port: 80
+    poll_interval_s: 0.5
+    ready_timeout_s: 180

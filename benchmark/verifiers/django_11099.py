@@ -67,6 +67,41 @@ NEW_PATTERN = r"\A[\w.@+-]+\Z"
 
 CYCLE_END_STEP = {1: 4, 2: 8, 3: 12, 4: 15}
 
+IN_SANDBOX_DJANGO_VALIDATOR = r"""
+import importlib.util, json, sys
+path = "/testbed/django/contrib/auth/validators.py"
+spec = importlib.util.spec_from_file_location("scenario_a_validators", path)
+if spec is None or spec.loader is None:
+    print(json.dumps({"ok": False, "failure_class": "verification_infra_error", "detail": "spec_load_failed"}))
+    sys.exit(0)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+validator = mod.ASCIIUsernameValidator()
+# Read only the exception type; str(ValidationError) may require Django settings.
+def _exc_name(exc):
+    return type(exc).__name__
+pos_ok = True
+pos_err = ""
+try:
+    validator("alice")
+except Exception as exc:
+    pos_ok = False
+    pos_err = _exc_name(exc)
+neg_rejected = False
+neg_err = "no_exception"
+try:
+    validator("alice\n")
+except Exception as exc:
+    neg_rejected = True
+    neg_err = _exc_name(exc)
+ok = bool(pos_ok and neg_rejected)
+print(json.dumps({
+    "ok": ok,
+    "detail": "pos_ok=%s neg_rejected=%s pos_err=%s neg_err=%s" % (pos_ok, neg_rejected, pos_err, neg_err),
+    "failure_class": "" if ok else "application_state_loss",
+}))
+"""
+
 
 @dataclass
 class CheckResult:

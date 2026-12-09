@@ -40,6 +40,7 @@ class ScenarioAConfig:
     digest_label: str = "not_digest_verified_path_c_regen"
     run_id: str = ""
     in_sandbox_django_checks: bool = True
+    require_replay_exit_status: bool = False
 
 
 @dataclass
@@ -156,7 +157,7 @@ class ScenarioADriver:
             },
         )
 
-    def _idle(self, handle: LogicalHandle) -> None:
+    def _idle(self, handle: LogicalHandle) -> float:
         """Native-idle: pause transport only. No resume / warm-up before return."""
         pause = getattr(self.adapter, "pause_transport", None)
         suspend = getattr(self.adapter, "suspend_sandbox", None)
@@ -214,8 +215,14 @@ class ScenarioADriver:
             t_wall_end=self.wall_clock(),
         )
         # Intentionally do NOT resume_transport here.
+        return self.clock()
 
-    def _post_idle_followup(self, handle: LogicalHandle, checkpoint_cycle: int) -> None:
+    def _post_idle_followup(
+        self,
+        handle: LogicalHandle,
+        checkpoint_cycle: int,
+        idle_end_at: Optional[float] = None,
+    ) -> None:
         """First post-idle interaction: transport wake + prior checkpoint verify."""
 
         def _do() -> None:
@@ -252,12 +259,20 @@ class ScenarioADriver:
 
             # First workload interaction after idle = prior checkpoint check.
             self._verify_body(handle, checkpoint_cycle)
+            verified_at = self.clock()
             self._event(
                 "post_idle_followup_total",
                 checkpoint_cycle=checkpoint_cycle,
-                duration_s=self.clock() - t0,
+                duration_s=verified_at - t0,
                 transport_timing=transport_timing,
             )
+            if idle_end_at is not None:
+                self._event(
+                    "post_idle_checkpoint_verification_latency",
+                    checkpoint_cycle=checkpoint_cycle,
+                    duration_s=verified_at - idle_end_at,
+                    definition="idle end to completion of prior-checkpoint verification",
+                )
 
         self._phase(f"post_idle_followup_before_cycle_{checkpoint_cycle + 1}", _do)
 
@@ -331,6 +346,25 @@ class ScenarioADriver:
                 self._event("replay_terminal", job_id=job.job_id, status=status, raw=st)
                 if status != "COMPLETED":
                     raise RuntimeError(f"replay job failed: {st}")
+                if self.config.require_replay_exit_status:
+                    if "exit_code" not in st or "completed_step" not in st:
+                        raise RuntimeError(
+                            "replay_exit_status_unavailable: expected exit_code and "
+                            f"completed_step in terminal status: {st}"
+                        )
+                    try:
+                        exit_code = int(st["exit_code"])
+                        completed_step = int(st["completed_step"])
+                    except (TypeError, ValueError) as exc:
+                        raise RuntimeError(
+                            f"replay_exit_status_invalid: terminal status: {st}"
+                        ) from exc
+                    if exit_code != 0 or completed_step != job.end_step:
+                        raise RuntimeError(
+                            "replay_command_failure: "
+                            f"job={job.job_id} exit_code={exit_code} "
+                            f"completed_step={completed_step} expected={job.end_step}"
+                        )
                 return st
             if self.clock() >= deadline:
                 raise TimeoutError(f"replay deadline exceeded for {job.job_id}")
@@ -351,6 +385,7 @@ class ScenarioADriver:
                 return self.adapter.acquire(dict(acquire_config or {}))
 
             handle = self._phase("acquire", _acquire)
+            acquired_at = self.clock()
             self._event(
                 "acquire",
                 identity=handle.identity,
@@ -374,9 +409,10 @@ class ScenarioADriver:
 
             for i, (start, end) in enumerate(CYCLES):
                 cycle = i + 1
+                idle_end_at: Optional[float] = None
                 if i > 0 and not self.config.reference_mode:
-                    self._idle(handle)
-                    self._post_idle_followup(handle, cycle - 1)
+                    idle_end_at = self._idle(handle)
+                    self._post_idle_followup(handle, cycle - 1, idle_end_at)
                     self._sample(handle, f"post_idle_before_cycle_{cycle}")
 
                 def _replay(s: int = start, e: int = end, c: int = cycle) -> Dict[str, Any]:
@@ -390,6 +426,20 @@ class ScenarioADriver:
                     return self._wait_job(handle, job)
 
                 self._phase(f"replay_cycle_{cycle}", _replay)
+                if cycle == 1:
+                    self._event(
+                        "common_first_exec_latency",
+                        duration_s=self.clock() - acquired_at,
+                        definition="acquire completion to first replay terminal",
+                    )
+                if idle_end_at is not None:
+                    self._event(
+                        "post_idle_to_next_replay_completion",
+                        checkpoint_cycle=cycle - 1,
+                        next_cycle=cycle,
+                        duration_s=self.clock() - idle_end_at,
+                        definition="idle end to next replay terminal; includes checkpoint verification",
+                    )
                 self._verify(handle, cycle)
                 self._sample(handle, f"post_cycle_{cycle}")
             self._event("run_success")

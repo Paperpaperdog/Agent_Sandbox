@@ -1,0 +1,6 @@
+FROM ghcr.io/natynaro/sweperf-django-11099@sha256:bafee0a0e0373932956891150eb7fee4ec5cf576a27fb6a55553e7e464f96ed0
+
+COPY benchmark/workloads/sweperf/status_api_shim.py /status_api_shim.py
+
+ENTRYPOINT ["python3", "/status_api_shim.py"]
+CMD ["/trace.json"]

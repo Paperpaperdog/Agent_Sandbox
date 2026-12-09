@@ -1,0 +1,33 @@
+# Published status-API derivative of Natyn's cleaned-trace image.
+scenario: A
+workload_variant: regenerated_from_public_traj_with_clean_diagnostics_and_status_api
+digest_verification: not_digest_verified
+provenance_label: ghcr_public_rebuilt_status_api_v1
+
+workload:
+  name: django-11099
+  image: ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+  require_replay_exit_status: true
+  trace_sha256: 67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a
+  expected_steps: 15
+  ranges:
+    - {cycle: 1, start_step: 1, end_step: 4}
+    - {cycle: 2, start_step: 5, end_step: 8}
+    - {cycle: 3, start_step: 9, end_step: 12}
+    - {cycle: 4, start_step: 13, end_step: 15}
+  disable_internal_sleep: true
+  idle_gap_seconds: 243
+  observe_native_idle_policy: true
+
+resources:
+  cpu: "2"
+  memory: "4Gi"
+
+platform:
+  agent_sandbox:
+    namespace: benchmark
+    cpu: "2"
+    memory: "4Gi"
+    replay_port: 80
+    poll_interval_s: 0.5
+    ready_timeout_s: 180

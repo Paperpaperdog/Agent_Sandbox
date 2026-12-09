@@ -20,6 +20,7 @@ from benchmark.metrics.cgroup_sample import (
     cgroup_path_exists,
     sample_native_pod_resources,
 )
+from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
 from benchmark.workloads.sweperf.client import execute_range, health
 
 
@@ -37,42 +38,6 @@ WORKSPACE_PATHS = [
     "reproduce_issue.py",
     "django/contrib/auth/validators.py",
 ]
-
-IN_SANDBOX_DJANGO_VALIDATOR = r"""
-import importlib.util, json, sys
-path = "/testbed/django/contrib/auth/validators.py"
-spec = importlib.util.spec_from_file_location("scenario_a_validators", path)
-if spec is None or spec.loader is None:
-    print(json.dumps({"ok": False, "failure_class": "verification_infra_error", "detail": "spec_load_failed"}))
-    sys.exit(0)
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-validator = mod.ASCIIUsernameValidator()
-# Avoid str(ValidationError): Django lazy messages can make __str__ fail in this image.
-def _exc_name(exc):
-    return type(exc).__name__
-pos_ok = True
-pos_err = ""
-try:
-    validator("alice")
-except Exception as exc:
-    pos_ok = False
-    pos_err = _exc_name(exc)
-neg_rejected = False
-neg_err = "no_exception"
-try:
-    validator("alice\n")
-except Exception as exc:
-    neg_rejected = True
-    neg_err = _exc_name(exc)
-ok = bool(pos_ok and neg_rejected)
-print(json.dumps({
-    "ok": ok,
-    "detail": "pos_ok=%s neg_rejected=%s pos_err=%s neg_err=%s" % (pos_ok, neg_rejected, pos_err, neg_err),
-    "failure_class": "" if ok else "application_state_loss",
-}))
-"""
-
 
 class NativePodAdapter:
     name = "native_pod"

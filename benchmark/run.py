@@ -14,6 +14,7 @@ import yaml
 
 from benchmark.adapters.native_pod import NativePodAdapter
 from benchmark.adapters.substrate import SubstrateAdapter
+from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
 from benchmark.metrics.recorder import EventRecorder
 from benchmark.scenarios.scenario_a import (
     EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
@@ -26,6 +27,10 @@ from benchmark.scenarios.scenario_a import (
 REGEN_IMAGE = (
     "10.158.4.1:5000/scenario-a/sweperf-django-11099@"
     "sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985"
+)
+GHCR_CLEAN_IMAGE = (
+    "ghcr.io/natynaro/sweperf-django-11099@"
+    "sha256:bafee0a0e0373932956891150eb7fee4ec5cf576a27fb6a55553e7e464f96ed0"
 )
 PINNED_IMAGE = (
     "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@"
@@ -54,7 +59,11 @@ def _unique_run_dir(base: Path) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--platform", choices=("native_pod", "substrate"), required=True)
+    parser.add_argument(
+        "--platform",
+        choices=("native_pod", "substrate", "agent_sandbox"),
+        required=True,
+    )
     parser.add_argument(
         "--mode",
         choices=("reference", "idle", "explicit_suspend_resume"),
@@ -65,6 +74,11 @@ def main() -> int:
     parser.add_argument("--run-dir", type=Path, default=None)
     parser.add_argument("--config", type=Path, default=None, help="YAML config (pinned or regen)")
     parser.add_argument("--image", default=None, help="Override workload image reference")
+    parser.add_argument(
+        "--require-replay-exit-status",
+        action="store_true",
+        help="Require terminal replay status to include exit_code=0 and the expected completed_step",
+    )
     parser.add_argument("--kubeconfig", default=None)
     parser.add_argument("--idle-seconds", type=float, default=None)
     parser.add_argument(
@@ -106,6 +120,29 @@ def main() -> int:
     else:
         default_image = str(workload.get("image") or REGEN_IMAGE)
     image = args.image or default_image
+    require_replay_exit_status = (
+        args.require_replay_exit_status
+        or bool(workload.get("require_replay_exit_status", False))
+    )
+    if require_replay_exit_status and "@sha256:" not in image:
+        print(
+            "REFUSING: strict replay-status checking requires a digest-pinned image",
+            file=sys.stderr,
+        )
+        return 2
+    if require_replay_exit_status and not workload.get("trace_sha256"):
+        print(
+            "REFUSING: strict replay-status checking requires workload.trace_sha256",
+            file=sys.stderr,
+        )
+        return 2
+    if require_replay_exit_status and image == GHCR_CLEAN_IMAGE:
+        print(
+            "REFUSING: the cleaned-trace base image omits per-job exit_code and "
+            "completed_step; use the status-API derivative digest",
+            file=sys.stderr,
+        )
+        return 2
 
     if args.workload_variant == "regen" and image == PINNED_IMAGE:
         print(
@@ -141,13 +178,16 @@ def main() -> int:
             digest_label=digest_label,
             enable_readiness_probe=False,
         )
-    else:
+    elif args.platform == "substrate":
         adapter = SubstrateAdapter(
             kubeconfig=args.kubeconfig,
             image=image,
             digest_label=digest_label,
             allow_auto_resume_sandbox=(experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME),
         )
+    else:
+        platform_cfg = (cfg.get("platform") or {}).get("agent_sandbox") or {}
+        adapter = AgentSandboxAdapter(**platform_cfg)
 
     idle_seconds = args.idle_seconds
     if idle_seconds is None:
@@ -162,6 +202,7 @@ def main() -> int:
         lifecycle_poll_interval_s=args.lifecycle_poll_interval,
         resource_sample_interval_s=args.lifecycle_poll_interval,
         in_sandbox_django_checks=not args.no_in_sandbox_django,
+        require_replay_exit_status=require_replay_exit_status,
     )
     recorder = EventRecorder(run_dir)
     recorder.write_meta(
@@ -174,12 +215,15 @@ def main() -> int:
         run_id=run_id,
         canonical_pinned_image=PINNED_IMAGE,
         observe_native_idle_policy=bool(workload.get("observe_native_idle_policy", True)),
+        require_replay_exit_status=config.require_replay_exit_status,
+        trace_sha256=workload.get("trace_sha256"),
         note="Regenerated-image success is not digest equivalence with the AR pin",
     )
     driver = ScenarioADriver(adapter, config, recorder=recorder)
     acquire_cfg: dict[str, Any] = {
         "image": image,
         "enable_readiness_probe": False,
+        "resources": cfg.get("resources") or {},
     }
     try:
         events = driver.run(acquire_cfg)

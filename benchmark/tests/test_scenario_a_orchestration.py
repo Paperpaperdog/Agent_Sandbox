@@ -253,6 +253,93 @@ class OrchestrationTests(unittest.TestCase):
             driver.run()
         self.assertTrue(adapter.released)
 
+    def test_strict_replay_status_requires_exit_code_and_progress(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(require_replay_exit_status=True),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        job = JobHandle(job_id="job-1-4", start_step=1, end_step=4)
+        with self.assertRaisesRegex(RuntimeError, "replay_exit_status_unavailable"):
+            driver._wait_job(
+                LogicalHandle(platform="fake", identity="fake-1", meta={}),
+                job,
+            )
+
+        adapter.status = lambda handle, job: {  # type: ignore[method-assign]
+            "status": "COMPLETED",
+            "exit_code": 1,
+            "completed_step": 4,
+        }
+        with self.assertRaisesRegex(RuntimeError, "replay_command_failure"):
+            driver._wait_job(
+                LogicalHandle(platform="fake", identity="fake-1", meta={}),
+                job,
+            )
+
+        adapter.status = lambda handle, job: {  # type: ignore[method-assign]
+            "status": "COMPLETED",
+            "exit_code": 0,
+            "completed_step": 3,
+        }
+        with self.assertRaisesRegex(RuntimeError, "replay_command_failure"):
+            driver._wait_job(
+                LogicalHandle(platform="fake", identity="fake-1", meta={}),
+                job,
+            )
+
+    def test_strict_replay_status_accepts_successful_complete_range(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        adapter.status = lambda handle, job: {  # type: ignore[method-assign]
+            "status": "COMPLETED",
+            "exit_code": 0,
+            "completed_step": job.end_step,
+        }
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(require_replay_exit_status=True),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        job = JobHandle(job_id="job-1-4", start_step=1, end_step=4)
+        status = driver._wait_job(
+            LogicalHandle(platform="fake", identity="fake-1", meta={}),
+            job,
+        )
+        self.assertEqual(status["exit_code"], 0)
+        self.assertEqual(status["completed_step"], 4)
+
+    def test_idle_records_composite_post_idle_replay_latency(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(reference_mode=False, idle_seconds=10),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        events = driver.run()
+        composite = [
+            event for event in events
+            if event.name == "post_idle_to_next_replay_completion"
+        ]
+        followups = [
+            event for event in events if event.name == "post_idle_followup_total"
+        ]
+        checkpoint_latencies = [
+            event for event in events
+            if event.name == "post_idle_checkpoint_verification_latency"
+        ]
+        self.assertEqual(len(composite), 3)
+        self.assertEqual(len(followups), 3)
+        self.assertEqual(len(checkpoint_latencies), 3)
+        self.assertTrue(all(event.payload["duration_s"] >= 0 for event in composite))
+        self.assertTrue(all(event.payload["duration_s"] >= 0 for event in checkpoint_latencies))
+
 
 class ResourceIntegralTests(unittest.TestCase):
     def test_integrals(self):

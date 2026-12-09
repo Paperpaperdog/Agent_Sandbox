@@ -1,0 +1,527 @@
+"""SIGs Agent Sandbox adapter for the Scenario A driver."""
+
+from __future__ import annotations
+
+import json
+import re
+import shlex
+import subprocess
+import time
+import uuid
+from typing import Any, Dict, Mapping, Optional
+from urllib.parse import quote
+
+from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.metrics.cgroup_sample import sample_native_pod_resources
+from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
+
+
+_REPLAY_SUMMARY = re.compile(
+    r"\[Job (?P<job_id>[^\]]+)\] Finished with status: "
+    r"(?P<status>[A-Z]+) \(Last Completed Step: (?P<completed_step>\d+), "
+    r"Exit Code: (?P<exit_code>-?\d+), Execution Duration: [^)]+\)"
+)
+_WORKSPACE_PATHS = (
+    "edit_file.py",
+    "reproduce_issue.py",
+    "django/contrib/auth/validators.py",
+)
+_WORKSPACE_READER = """\
+import json
+from pathlib import Path
+
+paths = %r
+files = {}
+status = {}
+for rel in paths:
+    path = Path("/testbed") / rel
+    try:
+        files[rel] = path.read_text()
+        status[rel] = "present"
+    except FileNotFoundError:
+        status[rel] = "missing"
+print(json.dumps({"files": files, "path_status": status}))
+""" % (list(_WORKSPACE_PATHS),)
+
+
+class AgentSandboxAdapter:
+    """Manage a Sandbox CR and replay jobs through its in-container HTTP API."""
+
+    name = "agent_sandbox"
+
+    def __init__(
+        self,
+        namespace: str = "benchmark",
+        cpu: str = "2",
+        memory: str = "4Gi",
+        replay_port: int = 80,
+        poll_interval_s: float = 0.5,
+        ready_timeout_s: float = 180.0,
+        delete_timeout_s: float = 60.0,
+    ) -> None:
+        if not namespace.strip():
+            raise ValueError("namespace must not be empty")
+        if not 1 <= replay_port <= 65535:
+            raise ValueError("replay_port must be between 1 and 65535")
+        if poll_interval_s <= 0 or ready_timeout_s <= 0 or delete_timeout_s <= 0:
+            raise ValueError("poll and timeout values must be positive")
+        self.namespace = namespace
+        self.cpu = cpu
+        self.memory = memory
+        self.replay_port = replay_port
+        self.poll_interval_s = poll_interval_s
+        self.ready_timeout_s = ready_timeout_s
+        self.delete_timeout_s = delete_timeout_s
+
+    def _kubectl(
+        self,
+        *args: str,
+        check: bool = True,
+        input_text: Optional[str] = None,
+        timeout_s: float = 30.0,
+    ) -> subprocess.CompletedProcess[str]:
+        cmd = ["kubectl", *args]
+        result = subprocess.run(
+            cmd,
+            input=input_text,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+        if check and result.returncode != 0:
+            raise RuntimeError(
+                f"kubectl {' '.join(args)} failed "
+                f"(rc={result.returncode}): {result.stderr.strip()}"
+            )
+        return result
+
+    def _kubectl_json(self, *args: str, check: bool = True) -> Dict[str, Any]:
+        result = self._kubectl(*args, "-o", "json", check=check)
+        if result.returncode != 0:
+            return {}
+        try:
+            data = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"kubectl {' '.join(args)} returned invalid JSON") from exc
+        if not isinstance(data, dict):
+            raise RuntimeError(f"kubectl {' '.join(args)} returned non-object JSON")
+        return data
+
+    def _pod_name(self, handle: LogicalHandle) -> str:
+        data = self._kubectl_json(
+            "get",
+            "sandbox",
+            handle.meta["sandbox"],
+            "-n",
+            handle.meta["namespace"],
+        )
+        selector = (data.get("status") or {}).get("selector")
+        if not isinstance(selector, str) or not selector.strip():
+            raise RuntimeError(
+                f"Sandbox {handle.identity} has no pod selector in status"
+            )
+        result = self._kubectl(
+            "get",
+            "pods",
+            "-n",
+            handle.meta["namespace"],
+            "-l",
+            selector.strip(),
+            "-o",
+            "jsonpath={.items[0].metadata.name}",
+        )
+        name = result.stdout.strip()
+        if not name:
+            raise RuntimeError(
+                f"No backing Pod found for {handle.identity} "
+                f"(selector {selector.strip()})"
+            )
+        handle.meta["pod"] = name
+        return name
+
+    def _wait_ready(self, sandbox_name: str) -> Dict[str, Any]:
+        deadline = time.monotonic() + self.ready_timeout_s
+        last_error = ""
+        while time.monotonic() < deadline:
+            result = self._kubectl(
+                "get",
+                "sandbox",
+                sandbox_name,
+                "-n",
+                self.namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+            if result.returncode == 0:
+                try:
+                    sandbox = json.loads(result.stdout)
+                except json.JSONDecodeError as exc:
+                    raise RuntimeError("Sandbox status returned invalid JSON") from exc
+                conditions = (sandbox.get("status") or {}).get("conditions") or []
+                if any(
+                    item.get("type") == "Ready" and item.get("status") == "True"
+                    for item in conditions
+                ):
+                    return sandbox
+                failures = [
+                    item
+                    for item in conditions
+                    if item.get("type") == "Ready" and item.get("status") == "False"
+                ]
+                if failures:
+                    last_error = str(failures[0].get("message") or failures[0])
+            else:
+                last_error = result.stderr.strip()
+            time.sleep(min(self.poll_interval_s, max(0.0, deadline - time.monotonic())))
+        raise TimeoutError(
+            f"Sandbox {sandbox_name} did not become Ready within "
+            f"{self.ready_timeout_s:g}s: {last_error}"
+        )
+
+    def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
+        image = str(config.get("image", "")).strip()
+        if not image:
+            raise ValueError("an image reference is required")
+        resources = config.get("resources") or {}
+        if not isinstance(resources, Mapping):
+            raise TypeError("resources must be a mapping")
+        cpu = str(config.get("cpu", resources.get("cpu", self.cpu)))
+        memory = str(config.get("memory", resources.get("memory", self.memory)))
+        namespace = str(config.get("namespace", self.namespace))
+        sandbox_name = str(config.get("sandbox_name") or f"sweperf-{uuid.uuid4().hex[:10]}")
+        env = {
+            "SWEPERF_DISABLE_INTERNAL_SLEEP": "1",
+            **dict(config.get("container_env") or {}),
+        }
+        manifest = {
+            "apiVersion": "agents.x-k8s.io/v1beta1",
+            "kind": "Sandbox",
+            "metadata": {"name": sandbox_name, "namespace": namespace},
+            "spec": {
+                "operatingMode": "Running",
+                "podTemplate": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [
+                            {
+                                "name": "agent",
+                                "image": image,
+                                "env": [
+                                    {"name": key, "value": str(value)}
+                                    for key, value in env.items()
+                                ],
+                                "ports": [
+                                    {
+                                        "name": "replay",
+                                        "containerPort": self.replay_port,
+                                    }
+                                ],
+                                "resources": {
+                                    "requests": {"cpu": cpu, "memory": memory},
+                                    "limits": {"cpu": cpu, "memory": memory},
+                                },
+                            }
+                        ],
+                    }
+                },
+            },
+        }
+        self._kubectl(
+            "apply",
+            "-f",
+            "-",
+            "-n",
+            namespace,
+            input_text=json.dumps(manifest),
+        )
+        self.namespace = namespace
+        handle = LogicalHandle(
+            platform=self.name,
+            identity=f"{namespace}/{sandbox_name}",
+            meta={
+                "namespace": namespace,
+                "sandbox": sandbox_name,
+                "image": image,
+                "resource_limits": {"cpu": cpu, "memory": memory},
+                "transport": "kubectl_exec",
+            },
+        )
+        try:
+            sandbox = self._wait_ready(sandbox_name)
+            handle.meta["pod_selector"] = (sandbox.get("status") or {}).get("selector")
+            return handle
+        except Exception:
+            self.release(handle)
+            raise
+
+    def _exec(self, handle: LogicalHandle, *command: str) -> subprocess.CompletedProcess[str]:
+        pod = self._pod_name(handle)
+        return self._kubectl(
+            "exec",
+            "-n",
+            handle.meta["namespace"],
+            pod,
+            "--",
+            *command,
+            timeout_s=60.0,
+        )
+
+    def execute_range(
+        self, handle: LogicalHandle, start_step: int, end_step: int
+    ) -> JobHandle:
+        if start_step < 1 or end_step < start_step:
+            raise ValueError("step range must satisfy 1 <= start_step <= end_step")
+        payload = json.dumps({"start_step": start_step, "end_step": end_step})
+        command = (
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "-X",
+            "POST",
+            f"http://localhost:{self.replay_port}/execute",
+            "-H",
+            "Content-Type: application/json",
+            "-d",
+            payload,
+        )
+        result = self._exec(handle, "sh", "-c", " ".join(
+            shlex.quote(part) for part in command
+        ))
+        try:
+            response = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"replay submit returned invalid JSON: {result.stdout}") from exc
+        job_id = response.get("job_id")
+        if not isinstance(job_id, str) or not job_id:
+            raise RuntimeError(f"replay submit did not return a job_id: {response}")
+        return JobHandle(job_id=job_id, start_step=start_step, end_step=end_step)
+
+    def _job_summary(self, handle: LogicalHandle, job: JobHandle) -> Optional[Dict[str, Any]]:
+        pod = self._pod_name(handle)
+        deadline = time.monotonic() + max(2.0, self.poll_interval_s * 4)
+        while True:
+            logs = self._kubectl(
+                "logs", "-n", handle.meta["namespace"], pod, check=False
+            )
+            if logs.returncode != 0:
+                raise RuntimeError(f"could not read replay logs: {logs.stderr.strip()}")
+            for line in reversed(logs.stdout.splitlines()):
+                match = _REPLAY_SUMMARY.search(line)
+                if match and match.group("job_id") == job.job_id:
+                    return match.groupdict()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(self.poll_interval_s, remaining))
+        return None
+
+    def status(self, handle: LogicalHandle, job: JobHandle) -> Dict[str, Any]:
+        result = self._exec(
+            handle,
+            "sh",
+            "-c",
+            "curl --fail --silent --show-error "
+            f"'http://localhost:{self.replay_port}/status?job_id={quote(job.job_id)}'",
+        )
+        try:
+            data = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"replay status returned invalid JSON: {result.stdout}") from exc
+        status = str(data.get("status", "")).upper()
+        if status not in {"COMPLETED", "FAILED"}:
+            return data
+        if "exit_code" in data and "completed_step" in data:
+            summary_status = status
+            result_data = data
+        else:
+            summary = self._job_summary(handle, job)
+            if summary is None:
+                return {
+                    "status": "FAILED",
+                    "failure_class": "replay_exit_status_unavailable",
+                    "error": f"terminal job {job.job_id} has no exit-code summary in Pod logs",
+                }
+            summary_status = str(summary.get("status", "")).upper()
+            result_data = summary
+        try:
+            exit_code = int(result_data["exit_code"])
+            completed_step = int(result_data["completed_step"])
+        except (KeyError, TypeError, ValueError):
+            return {
+                "status": "FAILED",
+                "failure_class": "replay_exit_status_invalid",
+                "error": f"terminal job {job.job_id} has invalid result fields: {result_data}",
+            }
+        if (
+            status != "COMPLETED"
+            or summary_status != "COMPLETED"
+            or completed_step != job.end_step
+            or exit_code != 0
+        ):
+            return {
+                "status": "FAILED",
+                "failure_class": "replay_command_failure",
+                "exit_code": exit_code,
+                "completed_step": completed_step,
+                "expected_end_step": job.end_step,
+                "error": (
+                    f"job={job.job_id} replay_status={status} "
+                    f"exit_code={exit_code} completed_step={completed_step}"
+                ),
+            }
+        return {**data, "exit_code": exit_code, "completed_step": completed_step}
+
+    def health(self, handle: LogicalHandle) -> Dict[str, Any]:
+        result = self._exec(
+            handle,
+            "sh",
+            "-c",
+            f"curl --fail --silent --show-error "
+            f"http://localhost:{self.replay_port}/health",
+        )
+        try:
+            return json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"replay health returned invalid JSON: {result.stdout}") from exc
+
+    def read_workspace_detailed(self, handle: LogicalHandle) -> Dict[str, Any]:
+        result = self._exec(handle, "python3", "-c", _WORKSPACE_READER)
+        try:
+            data = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"workspace reader returned invalid JSON: {result.stdout}") from exc
+        return {
+            "files": data.get("files") or {},
+            "path_status": data.get("path_status") or {},
+            "transport_ok": True,
+            "error": "",
+        }
+
+    def read_workspace(self, handle: LogicalHandle) -> Mapping[str, str]:
+        return self.read_workspace_detailed(handle)["files"]
+
+    def run_in_sandbox_django_validator(self, handle: LogicalHandle) -> Dict[str, Any]:
+        result = self._exec(handle, "python3", "-c", IN_SANDBOX_DJANGO_VALIDATOR)
+        if result.returncode != 0:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": f"exec_rc={result.returncode} stderr={(result.stderr or '')[:300]}",
+            }
+        try:
+            return json.loads(result.stdout.strip().splitlines()[-1])
+        except (json.JSONDecodeError, IndexError):
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "detail": f"bad_json stdout={(result.stdout or '')[:300]}",
+            }
+
+    def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
+        sandbox = self._kubectl_json(
+            "get", "sandbox", handle.meta["sandbox"], "-n", handle.meta["namespace"]
+        )
+        pod_name = handle.meta.get("pod")
+        if not pod_name:
+            pod_name = self._pod_name(handle)
+        pod_result = self._kubectl(
+            "get",
+            "pod",
+            str(pod_name),
+            "-n",
+            handle.meta["namespace"],
+            "-o",
+            "json",
+            check=False,
+        )
+        if pod_result.returncode != 0:
+            return {
+                "sandbox": handle.identity,
+                "exists": False,
+                "error": pod_result.stderr.strip(),
+            }
+        pod = json.loads(pod_result.stdout)
+        return {
+            "sandbox": handle.identity,
+            "exists": True,
+            "pod": pod_name,
+            "sandbox_conditions": (sandbox.get("status") or {}).get("conditions") or [],
+            "phase": (pod.get("status") or {}).get("phase"),
+            "uid": (pod.get("metadata") or {}).get("uid"),
+            "node_name": (pod.get("spec") or {}).get("nodeName"),
+            "container_statuses": (pod.get("status") or {}).get("containerStatuses") or [],
+        }
+
+    def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
+        pod_name = self._pod_name(handle)
+        sample = sample_native_pod_resources(
+            ["kubectl"],
+            str(handle.meta["namespace"]),
+            pod_name,
+        )
+        if (
+            "cpu_usage_seconds" not in sample
+            and "memory_bytes" not in sample
+            and "unavailable_reason" not in sample
+        ):
+            sample["unavailable_reason"] = "counters_missing"
+        return sample
+
+    def release(self, handle: LogicalHandle) -> None:
+        self.release_with_reclaim(handle)
+
+    def release_with_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
+        pod_name = handle.meta.get("pod")
+        if not pod_name:
+            try:
+                pod_name = self._pod_name(handle)
+            except RuntimeError:
+                pod_name = None
+        deleted = self._kubectl(
+            "delete",
+            "sandbox",
+            handle.meta["sandbox"],
+            "-n",
+            handle.meta["namespace"],
+            "--wait=true",
+            f"--timeout={int(self.delete_timeout_s)}s",
+            check=False,
+            timeout_s=self.delete_timeout_s + 10,
+        )
+        if deleted.returncode != 0 and "not found" not in deleted.stderr.casefold():
+            raise RuntimeError(f"Sandbox deletion failed: {deleted.stderr.strip()}")
+        if pod_name:
+            deadline = time.monotonic() + self.delete_timeout_s
+            while time.monotonic() < deadline:
+                pod = self._kubectl(
+                    "get",
+                    "pod",
+                    str(pod_name),
+                    "-n",
+                    handle.meta["namespace"],
+                    check=False,
+                )
+                if pod.returncode != 0:
+                    return {
+                        "logical_deleted": True,
+                        "pod_reclaimed": True,
+                        "physically_reclaimed": None,
+                    }
+                time.sleep(
+                    min(self.poll_interval_s, max(0.0, deadline - time.monotonic()))
+                )
+            return {
+                "logical_deleted": True,
+                "pod_reclaimed": False,
+                "physically_reclaimed": False,
+                "error": f"Pod {pod_name} still exists after deletion timeout",
+            }
+        return {
+            "logical_deleted": True,
+            "pod_reclaimed": None,
+            "physically_reclaimed": None,
+            "unavailable_reason": "pod_identity_unavailable",
+        }
