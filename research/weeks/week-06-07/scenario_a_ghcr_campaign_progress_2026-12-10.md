@@ -57,35 +57,28 @@ Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_followup2.l
 
 ## Live validation
 
-**BLOCKED** — no authorized Grid'5000 Kubernetes context on this host:
+**BLOCKED (2026-12-10)** — tip `11dc296`; no authorized OAR job for `bjin`.
 
-- `kubectl` missing; `/etc/kubernetes/admin.conf` absent
-- no active OAR job for this user on the control host used for offline work
+Preflight on `frennes`:
 
-Do **not** start a new reservation without authorization.
+| Check | Result |
+| --- | --- |
+| Branch tip | `11dc296072cd89943d9dc5d90f4dabd1df78f779` |
+| Offline tests | **69 OK** (re-run before live attempt) |
+| `oarstat -u bjin` | empty |
+| Leftover CP `10.158.4.1` | unreachable (prior EnOSlib cluster expired) |
+| QCOW2 image | present at `~/images/debian13-k8s-large.qcow2` |
+| Live NP/Substrate cells | **not started** (no fabricated results) |
 
-### Immediate priority after merge review
+Exact reservation → deploy → preflight → four-cell commands:
+[`artifacts/scenario_a_ghcr_campaign_2026-12-10/live_validation_blocked_2026-12-10.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_validation_blocked_2026-12-10.md)
 
-Authorized live validation of **Native Pod** and **Substrate** in **reference** then
-**idle**, using the frozen GHCR config. Coordinate Agent Sandbox with Natalia.
+No new OAR reservation was created from this session. After you authorize
+EnOSlib `01-deploy.sh` (or hand an existing Ready CP), run the four cells
+sequentially with `STOP_ON_FAIL=1`, preserve artifacts off the VM, then update
+this report with actual PASS/FAIL/BLOCKED paths.
 
-```bash
-cd ~/Agent_Sandbox
-git checkout feat/scenario-a-ghcr-campaign-2026-12-10
-export PYTHONPATH=.
-export KUBECONFIG=/etc/kubernetes/admin.conf   # reservation-specific path
-CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml
-OUT_ROOT="results/scenario_a_ghcr_validation_$(date -u +%Y%m%dT%H%M%SZ)"
-PRESERVE_DIR="$HOME/preserve/scenario_a_ghcr_validation"
-
-PLATFORMS="native_pod substrate" MODES="reference idle" \
-  STOP_ON_FAIL=1 PRESERVE_DIR="$PRESERVE_DIR" OUT_ROOT="$OUT_ROOT" \
-  ./benchmark/scripts/run_controlled_matrix.sh validation
-```
-
-Inspect each `*.acceptance.json` and `validation_gate.json`. Do **not** set
-`APPROVE_REPEATS=1` / `VALIDATION_GATE_REPORT=...` until the gate is PASS for the
-same git SHA, image digest, config hash, and environment.
+Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
 ## Status matrix
 
