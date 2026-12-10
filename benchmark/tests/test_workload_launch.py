@@ -1,0 +1,271 @@
+"""Regression tests for status-API launch command resolution and reclaim NotFound."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import unittest
+from pathlib import Path
+from typing import Any, Dict, List
+from unittest.mock import patch
+
+from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
+from benchmark.adapters.native_pod import NativePodAdapter
+from benchmark.adapters.substrate import SubstrateAdapter
+from benchmark.adapters.workload_launch import (
+    GHCR_STATUS_API_DIGEST,
+    GHCR_STATUS_API_IMAGE,
+    HISTORICAL_REPLAY_COMMAND,
+    STATUS_API_SHIM_COMMAND,
+    kubectl_not_found,
+    resolve_container_command,
+    resolve_cpu_memory,
+)
+
+
+class ResolveLaunchTests(unittest.TestCase):
+    def test_historical_default(self) -> None:
+        cmd = resolve_container_command(
+            {"image": "registry.example/sweperf@sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985"}
+        )
+        self.assertEqual(cmd, HISTORICAL_REPLAY_COMMAND)
+
+    def test_status_api_digest_selects_shim(self) -> None:
+        cmd = resolve_container_command({"image": GHCR_STATUS_API_IMAGE})
+        self.assertEqual(cmd, STATUS_API_SHIM_COMMAND)
+
+    def test_explicit_command_wins(self) -> None:
+        cmd = resolve_container_command(
+            {
+                "image": GHCR_STATUS_API_IMAGE,
+                "container_command": ["python3", "/custom.py"],
+            }
+        )
+        self.assertEqual(cmd, ["python3", "/custom.py"])
+
+    def test_nested_resources_cpu_memory(self) -> None:
+        cpu, memory = resolve_cpu_memory({"resources": {"cpu": "2", "memory": "4Gi"}})
+        self.assertEqual((cpu, memory), ("2", "4Gi"))
+
+    def test_kubectl_not_found_distinguishes_transport_errors(self) -> None:
+        not_found = subprocess.CompletedProcess(
+            args=["kubectl"], returncode=1, stdout="", stderr='Error from server (NotFound): pods "x" not found'
+        )
+        transport = subprocess.CompletedProcess(
+            args=["kubectl"], returncode=1, stdout="", stderr="Unable to connect to the server"
+        )
+        self.assertTrue(kubectl_not_found(not_found))
+        self.assertFalse(kubectl_not_found(transport))
+
+
+class NativePodLaunchTests(unittest.TestCase):
+    def test_acquire_uses_shim_for_status_api_image(self) -> None:
+        adapter = NativePodAdapter(kubeconfig="/tmp/fake.kube")
+        applied: Dict[str, Any] = {}
+
+        def fake_run(cmd: List[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if cmd[:1] == ["bash"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if "apply" in cmd:
+                applied["pod"] = json.loads(kwargs.get("input") or "{}")
+                return subprocess.CompletedProcess(cmd, 0, "created", "")
+            joined = " ".join(cmd)
+            if "jsonpath={.status.phase}" in joined:
+                return subprocess.CompletedProcess(cmd, 0, "Running", "")
+            if "jsonpath={.metadata.uid}" in joined:
+                return subprocess.CompletedProcess(cmd, 0, "uid-1", "")
+            if "jsonpath={.spec.nodeName}" in joined:
+                return subprocess.CompletedProcess(cmd, 0, "node-1", "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with (
+            patch("benchmark.adapters.native_pod.subprocess.run", side_effect=fake_run),
+            patch.object(adapter, "_start_port_forward", return_value={"proxy_establish_s": 0.1}),
+            patch("benchmark.adapters.native_pod.health", return_value={"status": "UP"}),
+        ):
+            handle = adapter.acquire(
+                {
+                    "image": GHCR_STATUS_API_IMAGE,
+                    "pod_name": "sweperf-test",
+                    "resources": {"cpu": "2", "memory": "4Gi"},
+                    "digest_label": "ghcr_public_rebuilt_status_api_v1",
+                }
+            )
+        command = applied["pod"]["spec"]["containers"][0]["command"]
+        self.assertEqual(command, STATUS_API_SHIM_COMMAND)
+        self.assertEqual(handle.meta["effective_container_command"], STATUS_API_SHIM_COMMAND)
+        self.assertEqual(handle.meta["resource_limits"]["cpu"], "2")
+        self.assertIn(GHCR_STATUS_API_DIGEST, handle.meta["image"])
+
+    def test_acquire_preserves_historical_replay_command(self) -> None:
+        adapter = NativePodAdapter(kubeconfig="/tmp/fake.kube")
+        applied: Dict[str, Any] = {}
+
+        def fake_run(cmd: List[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if cmd[:1] == ["bash"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if "apply" in cmd:
+                applied["pod"] = json.loads(kwargs.get("input") or "{}")
+                return subprocess.CompletedProcess(cmd, 0, "created", "")
+            joined = " ".join(cmd)
+            if "jsonpath={.status.phase}" in joined:
+                return subprocess.CompletedProcess(cmd, 0, "Running", "")
+            if "jsonpath={.metadata.uid}" in joined:
+                return subprocess.CompletedProcess(cmd, 0, "uid-1", "")
+            if "jsonpath={.spec.nodeName}" in joined:
+                return subprocess.CompletedProcess(cmd, 0, "node-1", "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with (
+            patch("benchmark.adapters.native_pod.subprocess.run", side_effect=fake_run),
+            patch.object(adapter, "_start_port_forward", return_value={}),
+            patch("benchmark.adapters.native_pod.health", return_value={"status": "UP"}),
+        ):
+            adapter.acquire(
+                {
+                    "image": (
+                        "10.158.4.1:5000/scenario-a/sweperf-django-11099@"
+                        "sha256:261fcc3c65aa5a6c62669adce836a58352a0a45919567041294b8a6d1acb0985"
+                    ),
+                    "pod_name": "sweperf-hist",
+                }
+            )
+        self.assertEqual(
+            applied["pod"]["spec"]["containers"][0]["command"],
+            HISTORICAL_REPLAY_COMMAND,
+        )
+
+    def test_reclaim_does_not_treat_transport_error_as_deleted(self) -> None:
+        adapter = NativePodAdapter(reclaim_timeout_s=0.01)
+        adapter._clock = lambda: 0.0  # type: ignore[method-assign]
+        # Force deadline immediately after first loop by advancing clock.
+        ticks = {"n": 0}
+
+        def clock() -> float:
+            ticks["n"] += 1
+            return 0.0 if ticks["n"] < 3 else 10.0
+
+        adapter._clock = clock  # type: ignore[method-assign]
+        handle_meta = {
+            "namespace": "scenario-a",
+            "pod": "p1",
+            "pod_uid": "uid-1",
+            "node_name": "node-1",
+        }
+        from benchmark.adapters.base import LogicalHandle
+
+        handle = LogicalHandle(platform="native_pod", identity="scenario-a/p1", meta=handle_meta)
+
+        def fake_kubectl(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            if args and args[0] == "delete":
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(
+                args, 1, "", "Unable to connect to the server: dial tcp timeout"
+            )
+
+        with (
+            patch.object(adapter, "_stop_port_forward"),
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+        ):
+            result = adapter.release_with_reclaim(handle)
+        self.assertFalse(result["logical_deleted"])
+        self.assertEqual(result.get("unavailable_reason"), "get_api_or_transport_failure")
+
+
+class SubstrateTemplateTests(unittest.TestCase):
+    def test_template_uses_shim_and_refreshes_on_command_change(self) -> None:
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+        created: Dict[str, Any] = {}
+        deleted: List[str] = []
+
+        def fake_ate(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            if args[:2] == ("get", "actor-template"):
+                payload = {
+                    "containers": [
+                        {
+                            "image": GHCR_STATUS_API_IMAGE,
+                            "command": HISTORICAL_REPLAY_COMMAND,
+                        }
+                    ]
+                }
+                return subprocess.CompletedProcess(args, 0, json.dumps(payload), "")
+            if args[:2] == ("delete", "actor-template"):
+                deleted.append(args[2])
+                return subprocess.CompletedProcess(args, 0, "", "")
+            if args[:2] == ("create", "actor-template"):
+                path = args[args.index("-f") + 1]
+                created["yaml"] = Path(path).read_text(encoding="utf-8")
+                return subprocess.CompletedProcess(args, 0, "", "")
+            if args[:2] == ("create", "atespace"):
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            if "workerImage" in " ".join(args):
+                return subprocess.CompletedProcess(args, 0, "ateworker:test", "")
+            if "readyReplicas" in " ".join(args):
+                return subprocess.CompletedProcess(args, 0, "1", "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with (
+            patch.object(adapter, "_ate", side_effect=fake_ate),
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch.object(adapter, "_kubectl_apply"),
+        ):
+            adapter._ensure_pool_and_template(
+                GHCR_STATUS_API_IMAGE, STATUS_API_SHIM_COMMAND, cpu="2", memory="4Gi"
+            )
+        self.assertEqual(deleted, ["sweperf-django-11099"])
+        self.assertIn("/status_api_shim.py", created["yaml"])
+        self.assertNotIn("/replay.py", created["yaml"])
+
+
+class AgentSandboxLaunchTests(unittest.TestCase):
+    def test_default_uses_image_entrypoint_without_command_override(self) -> None:
+        adapter = AgentSandboxAdapter(namespace="benchmark")
+        image = GHCR_STATUS_API_IMAGE
+        with (
+            patch.object(adapter, "_kubectl") as kubectl,
+            patch.object(
+                adapter,
+                "_wait_ready",
+                return_value={"status": {"selector": "agents.x-k8s.io/sandbox-name-hash=123"}},
+            ),
+        ):
+            handle = adapter.acquire(
+                {
+                    "image": image,
+                    "sandbox_name": "sweperf-test",
+                    "resources": {"cpu": "2", "memory": "4Gi"},
+                }
+            )
+        manifest = json.loads(kubectl.call_args.kwargs["input_text"])
+        container = manifest["spec"]["podTemplate"]["spec"]["containers"][0]
+        self.assertNotIn("command", container)
+        self.assertTrue(handle.meta["uses_image_entrypoint"])
+        self.assertEqual(container["env"], [{"name": "SWEPERF_DISABLE_INTERNAL_SLEEP", "value": "1"}])
+
+    def test_explicit_container_command_applied(self) -> None:
+        adapter = AgentSandboxAdapter(namespace="benchmark")
+        with (
+            patch.object(adapter, "_kubectl") as kubectl,
+            patch.object(
+                adapter,
+                "_wait_ready",
+                return_value={"status": {"selector": "x=1"}},
+            ),
+        ):
+            adapter.acquire(
+                {
+                    "image": GHCR_STATUS_API_IMAGE,
+                    "sandbox_name": "sweperf-cmd",
+                    "container_command": STATUS_API_SHIM_COMMAND,
+                }
+            )
+        manifest = json.loads(kubectl.call_args.kwargs["input_text"])
+        container = manifest["spec"]["podTemplate"]["spec"]["containers"][0]
+        self.assertEqual(container["command"], STATUS_API_SHIM_COMMAND)
+
+
+if __name__ == "__main__":
+    unittest.main()

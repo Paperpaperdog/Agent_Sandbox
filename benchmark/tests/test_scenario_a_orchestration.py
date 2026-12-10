@@ -70,7 +70,20 @@ class FakeAdapter:
     def status(self, handle: LogicalHandle, job: JobHandle) -> Dict[str, Any]:
         if self._in_idle:
             self.status_polls_during_idle += 1
-        return {"status": "COMPLETED", "job_id": job.job_id}
+        return {
+            "status": "COMPLETED",
+            "job_id": job.job_id,
+            "exit_code": 0,
+            "completed_step": job.end_step,
+        }
+
+    def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
+        return {
+            "ok": True,
+            "actual": expected,
+            "expected": expected,
+            "failure_class": "",
+        }
 
     def health(self, handle: LogicalHandle) -> Dict[str, Any]:
         if not self.transport_up:
@@ -263,6 +276,10 @@ class OrchestrationTests(unittest.TestCase):
             sleeper=clock.sleep,
         )
         job = JobHandle(job_id="job-1-4", start_step=1, end_step=4)
+        adapter.status = lambda handle, job: {  # type: ignore[method-assign]
+            "status": "COMPLETED",
+            "job_id": job.job_id,
+        }
         with self.assertRaisesRegex(RuntimeError, "replay_exit_status_unavailable"):
             driver._wait_job(
                 LogicalHandle(platform="fake", identity="fake-1", meta={}),
@@ -352,6 +369,100 @@ class ResourceIntegralTests(unittest.TestCase):
         s = summarize_window(pts)
         self.assertAlmostEqual(s["cpu_seconds"], 2.0, places=6)
         self.assertAlmostEqual(s["memory_gib_seconds"], 10.0, places=6)
+        self.assertEqual(s["cpu_counter_resets"], 0)
+
+    def test_counter_reset_and_missing_samples_not_zero_filled(self):
+        from benchmark.metrics.resources import ResourcePoint, summarize_window
+
+        pts = [
+            ResourcePoint(t_mono=0.0, cpu_usage_seconds=5.0, memory_bytes=None, source="a"),
+            ResourcePoint(t_mono=5.0, cpu_usage_seconds=1.0, memory_bytes=2 * 1024**3, source="a"),
+            ResourcePoint(t_mono=10.0, cpu_usage_seconds=None, memory_bytes=2 * 1024**3, unavailable_reason="gap"),
+            ResourcePoint(t_mono=15.0, cpu_usage_seconds=3.0, memory_bytes=2 * 1024**3, source="a"),
+        ]
+        s = summarize_window(pts)
+        self.assertEqual(s["cpu_counter_resets"], 1)
+        # Only the post-reset positive delta 1→3 contributes (2.0); reset is skipped.
+        self.assertAlmostEqual(s["cpu_seconds"], 2.0, places=6)
+        self.assertIsNotNone(s["memory_gib_seconds"])
+        self.assertEqual(s["missing_cpu_samples"], 1)
+        self.assertEqual(s["missing_memory_samples"], 1)
+        self.assertIn("gap", s["unavailable_reasons"])
+
+    def test_run_success_emitted_only_after_successful_cleanup(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(reference_mode=True),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        events = driver.run()
+        names = [e.name for e in events]
+        self.assertIn("workload_success", names)
+        self.assertIn("run_success", names)
+        self.assertLess(names.index("workload_success"), names.index("release"))
+        self.assertLess(names.index("release"), names.index("run_success"))
+
+    def test_cleanup_logical_failure_raises_after_workload_success(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        adapter.release_with_reclaim = lambda handle: {  # type: ignore[method-assign]
+            "logical_deleted": False,
+            "physically_reclaimed": None,
+            "error": "still_present",
+        }
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(reference_mode=True),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        with self.assertRaisesRegex(RuntimeError, "cleanup_logical_delete_failed"):
+            driver.run()
+
+    def test_primary_failure_preserved_when_cleanup_also_fails(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+
+        def boom_status(handle: LogicalHandle, job: JobHandle) -> Dict[str, Any]:
+            raise RuntimeError("primary_boom")
+
+        adapter.status = boom_status  # type: ignore[method-assign]
+
+        def boom_release(handle: LogicalHandle) -> Dict[str, Any]:
+            raise RuntimeError("cleanup_boom")
+
+        adapter.release_with_reclaim = boom_release  # type: ignore[method-assign]
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(reference_mode=True),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        with self.assertRaisesRegex(RuntimeError, "primary_boom"):
+            driver.run()
+        names = [e.name for e in driver.events]
+        self.assertIn("cleanup_error_suppressed_after_primary_failure", names)
+
+    def test_trace_sha256_failure_blocks_run(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        adapter.verify_trace_sha256 = lambda handle, expected: {  # type: ignore[method-assign]
+            "ok": False,
+            "actual": "deadbeef",
+            "expected": expected,
+            "failure_class": "trace_sha256_mismatch",
+        }
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(reference_mode=True),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        with self.assertRaisesRegex(RuntimeError, "trace_sha256"):
+            driver.run({"trace_sha256": "abc"})
 
 
 class VerifierTransportClassTests(unittest.TestCase):

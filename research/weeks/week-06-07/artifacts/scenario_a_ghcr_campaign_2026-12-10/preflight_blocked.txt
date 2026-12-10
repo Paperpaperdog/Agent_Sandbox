@@ -1,0 +1,7 @@
+=== preflight 2026-12-10T12:52:34Z ===
+hostname: frennes
+whoami: bjin
+KUBECONFIG=
+ls: cannot access '/etc/kubernetes/admin.conf': No such file or directory
+kubectl: missing
+kubectl-ate: missing

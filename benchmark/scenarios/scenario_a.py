@@ -400,10 +400,26 @@ class ScenarioADriver:
                         "platform_versions",
                         "resource_limits",
                         "native_idle_policy",
+                        "effective_container_command",
+                        "uses_image_entrypoint",
+                        "resource_accounting_boundary",
                     )
                     if k in handle.meta
                 },
             )
+            expected_trace = str((acquire_config or {}).get("trace_sha256") or "").strip()
+            if expected_trace:
+                verify_trace = getattr(self.adapter, "verify_trace_sha256", None)
+                if not callable(verify_trace):
+                    raise RuntimeError(
+                        "trace_sha256 configured but adapter lacks verify_trace_sha256"
+                    )
+                evidence = verify_trace(handle, expected_trace)
+                self._event("trace_sha256_verify", **dict(evidence))
+                if not evidence.get("ok"):
+                    raise RuntimeError(
+                        f"trace_sha256 verification failed: {evidence}"
+                    )
             self._sample(handle, "post_acquire")
             self._observe_lifecycle(handle, "post_acquire")
 
@@ -442,7 +458,9 @@ class ScenarioADriver:
                     )
                 self._verify(handle, cycle)
                 self._sample(handle, f"post_cycle_{cycle}")
-            self._event("run_success")
+            # Workload correctness is established before cleanup; process exit
+            # success still requires logical deletion evidence afterwards.
+            self._event("workload_success")
             return self.events
         except Exception as exc:  # noqa: BLE001
             primary_error = exc
@@ -451,13 +469,18 @@ class ScenarioADriver:
         finally:
             if handle is not None:
                 cleanup_error: Optional[BaseException] = None
+                reclaim: Any = None
                 try:
                     def _release() -> Any:
                         release = getattr(self.adapter, "release_with_reclaim", None)
                         if callable(release):
                             return release(handle)
                         self.adapter.release(handle)
-                        return {"logical_deleted": True, "physically_reclaimed": None}
+                        return {
+                            "logical_deleted": True,
+                            "physically_reclaimed": None,
+                            "unavailable_reason": "adapter_has_no_release_with_reclaim",
+                        }
 
                     reclaim = self._phase("cleanup", _release)
                     self._event("release", identity=handle.identity, reclaim=reclaim)
@@ -474,3 +497,19 @@ class ScenarioADriver:
                         )
                     else:
                         raise cleanup_error
+                elif primary_error is None and isinstance(reclaim, Mapping):
+                    logical = reclaim.get("logical_deleted")
+                    physical = reclaim.get("physically_reclaimed")
+                    if logical is not True:
+                        raise RuntimeError(
+                            "cleanup_logical_delete_failed: "
+                            f"logical_deleted={logical!r} reclaim={reclaim}"
+                        )
+                    self._event(
+                        "run_success",
+                        reclaim={
+                            "logical_deleted": logical,
+                            "physically_reclaimed": physical,
+                            "unavailable_reason": reclaim.get("unavailable_reason"),
+                        },
+                    )

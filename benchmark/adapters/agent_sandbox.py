@@ -13,6 +13,12 @@ from typing import Any, Dict, Mapping, Optional
 from urllib.parse import quote
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.workload_launch import (
+    kubectl_not_found,
+    merge_launch_meta,
+    resolve_container_command,
+    resolve_cpu_memory,
+)
 from benchmark.metrics.cgroup_sample import sample_native_pod_resources
 from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
 
@@ -194,17 +200,48 @@ class AgentSandboxAdapter:
         image = str(config.get("image", "")).strip()
         if not image:
             raise ValueError("an image reference is required")
-        resources = config.get("resources") or {}
-        if not isinstance(resources, Mapping):
-            raise TypeError("resources must be a mapping")
-        cpu = str(config.get("cpu", resources.get("cpu", self.cpu)))
-        memory = str(config.get("memory", resources.get("memory", self.memory)))
+        cpu, memory = resolve_cpu_memory(config, default_cpu=self.cpu, default_memory=self.memory)
         namespace = str(config.get("namespace", self.namespace))
         sandbox_name = str(config.get("sandbox_name") or f"sweperf-{uuid.uuid4().hex[:10]}")
         env = {
             "SWEPERF_DISABLE_INTERNAL_SLEEP": "1",
             **dict(config.get("container_env") or {}),
         }
+        # Prefer the image ENTRYPOINT/CMD (status-API shim) unless an explicit
+        # container_command or historical override is provided.
+        override_command = None
+        if (
+            "container_command" in config
+            or "use_status_api_shim" in config
+            or config.get("force_container_command")
+        ):
+            override_command = resolve_container_command(
+                {
+                    **dict(config),
+                    "image": image,
+                    "digest_label": config.get("digest_label"),
+                }
+            )
+        container: Dict[str, Any] = {
+            "name": "agent",
+            "image": image,
+            "env": [
+                {"name": key, "value": str(value)}
+                for key, value in env.items()
+            ],
+            "ports": [
+                {
+                    "name": "replay",
+                    "containerPort": self.replay_port,
+                }
+            ],
+            "resources": {
+                "requests": {"cpu": cpu, "memory": memory},
+                "limits": {"cpu": cpu, "memory": memory},
+            },
+        }
+        if override_command is not None:
+            container["command"] = list(override_command)
         manifest = {
             "apiVersion": "agents.x-k8s.io/v1beta1",
             "kind": "Sandbox",
@@ -214,26 +251,7 @@ class AgentSandboxAdapter:
                 "podTemplate": {
                     "spec": {
                         "restartPolicy": "Never",
-                        "containers": [
-                            {
-                                "name": "agent",
-                                "image": image,
-                                "env": [
-                                    {"name": key, "value": str(value)}
-                                    for key, value in env.items()
-                                ],
-                                "ports": [
-                                    {
-                                        "name": "replay",
-                                        "containerPort": self.replay_port,
-                                    }
-                                ],
-                                "resources": {
-                                    "requests": {"cpu": cpu, "memory": memory},
-                                    "limits": {"cpu": cpu, "memory": memory},
-                                },
-                            }
-                        ],
+                        "containers": [container],
                     }
                 },
             },
@@ -253,10 +271,15 @@ class AgentSandboxAdapter:
             meta={
                 "namespace": namespace,
                 "sandbox": sandbox_name,
-                "image": image,
-                "resource_limits": {"cpu": cpu, "memory": memory},
                 "transport": "kubectl_exec",
             },
+        )
+        merge_launch_meta(
+            handle.meta,
+            image=image,
+            command=override_command,
+            cpu=cpu,
+            memory=memory,
         )
         try:
             sandbox = self._wait_ready(sandbox_name)
@@ -265,6 +288,23 @@ class AgentSandboxAdapter:
         except Exception:
             self.release(handle)
             raise
+
+    def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
+        got = self._exec(handle, "sha256sum", "/trace.json")
+        if got.returncode != 0:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "error": (got.stderr or got.stdout or "").strip()[:500],
+                "expected": expected,
+            }
+        actual = (got.stdout or "").strip().split()[0] if got.stdout.strip() else ""
+        return {
+            "ok": actual == expected,
+            "actual": actual,
+            "expected": expected,
+            "failure_class": "" if actual == expected else "trace_sha256_mismatch",
+        }
 
     def _exec(self, handle: LogicalHandle, *command: str) -> subprocess.CompletedProcess[str]:
         pod = self._pod_name(handle)
@@ -503,8 +543,21 @@ class AgentSandboxAdapter:
         )
         if deleted.returncode != 0 and "not found" not in deleted.stderr.casefold():
             raise RuntimeError(f"Sandbox deletion failed: {deleted.stderr.strip()}")
+        # Logical deletion of the Sandbox CR is separate from Pod absence and
+        # from physical cgroup reclaim (which this adapter cannot prove here).
+        logical_deleted = deleted.returncode == 0 or kubectl_not_found(deleted)
+        if not logical_deleted:
+            return {
+                "logical_deleted": False,
+                "pod_reclaimed": None,
+                "physically_reclaimed": None,
+                "error": "sandbox_delete_api_failure",
+                "unavailable_reason": "delete_api_or_transport_failure",
+                "delete_stderr": (deleted.stderr or "")[:300],
+            }
         if pod_name:
             deadline = time.monotonic() + self.delete_timeout_s
+            last_get_error = ""
             while time.monotonic() < deadline:
                 pod = self._kubectl(
                     "get",
@@ -514,12 +567,17 @@ class AgentSandboxAdapter:
                     handle.meta["namespace"],
                     check=False,
                 )
-                if pod.returncode != 0:
+                if kubectl_not_found(pod):
                     return {
                         "logical_deleted": True,
                         "pod_reclaimed": True,
+                        # Pod NotFound ≠ proven cgroup reclaim.
                         "physically_reclaimed": None,
+                        "unavailable_reason": "cgroup_reclaim_not_observed",
                     }
+                if pod.returncode != 0:
+                    last_get_error = (pod.stderr or pod.stdout or "").strip()[:300]
+                    # Do not treat API/SSH failures as proof the pod is gone.
                 time.sleep(
                     min(self.poll_interval_s, max(0.0, deadline - time.monotonic()))
                 )
@@ -527,7 +585,7 @@ class AgentSandboxAdapter:
                 "logical_deleted": True,
                 "pod_reclaimed": False,
                 "physically_reclaimed": False,
-                "error": f"Pod {pod_name} still exists after deletion timeout",
+                "error": last_get_error or f"Pod {pod_name} still exists after deletion timeout",
             }
         return {
             "logical_deleted": True,

@@ -16,6 +16,12 @@ from urllib.parse import quote, urljoin
 from urllib.request import urlopen
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.workload_launch import (
+    kubectl_not_found,
+    merge_launch_meta,
+    resolve_container_command,
+    resolve_cpu_memory,
+)
 from benchmark.metrics.cgroup_sample import (
     cgroup_path_exists,
     sample_native_pod_resources,
@@ -169,16 +175,22 @@ class NativePodAdapter:
         self.namespace = namespace
         self._pod_name = name
         self.local_port = int(config.get("local_port", self.local_port))
-        cpu = str(config.get("cpu", self.cpu))
-        memory = str(config.get("memory", self.memory))
+        cpu, memory = resolve_cpu_memory(config, default_cpu=self.cpu, default_memory=self.memory)
+        self.cpu, self.memory = cpu, memory
         enable_probe = bool(config.get("enable_readiness_probe", self.enable_readiness_probe))
+        launch_cfg = {
+            **dict(config),
+            "image": image,
+            "digest_label": config.get("digest_label", self.digest_label),
+        }
+        command = resolve_container_command(launch_cfg)
 
         self._kubectl("create", "namespace", namespace, check=False)
         container: Dict[str, Any] = {
             "name": "sweperf",
             "image": image,
             "imagePullPolicy": "IfNotPresent",
-            "command": ["python3", "/replay.py", "/trace.json"],
+            "command": list(command),
             "env": [
                 {"name": "SWEPERF_DISABLE_INTERNAL_SLEEP", "value": "1"},
                 {"name": "PORT", "value": "80"},
@@ -247,12 +259,10 @@ class NativePodAdapter:
                 "pod": name,
                 "pod_uid": uid,
                 "node_name": node,
-                "image": image,
                 "base_url": base,
                 "transport": "kubectl_port_forward",
                 "digest_label": self.digest_label,
                 "readiness_probe_enabled": enable_probe,
-                "resource_limits": {"cpu": cpu, "memory": memory},
                 "native_idle_policy": {
                     "readiness_probe": enable_probe,
                     "restart_policy": "Never",
@@ -263,12 +273,47 @@ class NativePodAdapter:
                 "acquire_transport_timing": timing,
             },
         )
+        merge_launch_meta(
+            handle.meta,
+            image=image,
+            command=command,
+            cpu=cpu,
+            memory=memory,
+        )
         try:
             handle.meta["health"] = health(base)
         except Exception as exc:  # noqa: BLE001
             self.release(handle)
             raise RuntimeError(f"replay /health not reachable via port-forward: {exc}") from exc
         return handle
+
+    def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
+        namespace = str(handle.meta.get("namespace", self.namespace))
+        pod = str(handle.meta.get("pod") or self._pod_name)
+        got = self._kubectl(
+            "exec",
+            "-n",
+            namespace,
+            pod,
+            "--",
+            "sha256sum",
+            "/trace.json",
+            check=False,
+        )
+        if got.returncode != 0:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "error": (got.stderr or got.stdout or "").strip()[:500],
+                "expected": expected,
+            }
+        actual = (got.stdout or "").strip().split()[0] if got.stdout.strip() else ""
+        return {
+            "ok": actual == expected,
+            "actual": actual,
+            "expected": expected,
+            "failure_class": "" if actual == expected else "trace_sha256_mismatch",
+        }
 
     def execute_range(self, handle: LogicalHandle, start_step: int, end_step: int) -> JobHandle:
         try:
@@ -437,14 +482,25 @@ class NativePodAdapter:
         )
         result["delete_rc"] = delete.returncode
         result["delete_stderr"] = (delete.stderr or "")[:300]
-        # Wait until API object is gone.
+        if delete.returncode != 0 and not kubectl_not_found(delete):
+            result["error"] = "pod_delete_api_failure"
+            result["physically_reclaimed"] = None
+            result["unavailable_reason"] = "delete_api_or_transport_failure"
+            return result
+        # Wait until API object is NotFound — never treat other errors as gone.
         deadline = self._clock() + self.reclaim_timeout_s
         gone = False
+        last_get_error = ""
         while self._clock() < deadline:
             got = self._kubectl("get", "pod", str(pod), "-n", namespace, check=False)
-            if got.returncode != 0:
+            if kubectl_not_found(got):
                 gone = True
                 break
+            if got.returncode != 0:
+                last_get_error = (got.stderr or got.stdout or "").strip()[:300]
+                result["unavailable_reason"] = "get_api_or_transport_failure"
+                result["get_stderr"] = last_get_error
+                # Do not claim deletion; keep polling until timeout.
             time.sleep(1)
         result["logical_deleted"] = gone
         if gone and uid and node:
@@ -457,5 +513,5 @@ class NativePodAdapter:
             result["unavailable_reason"] = "missing_node_or_uid_for_cgroup_check"
         else:
             result["physically_reclaimed"] = False
-            result["error"] = "pod_still_present_after_timeout"
+            result["error"] = last_get_error or "pod_still_present_after_timeout"
         return result

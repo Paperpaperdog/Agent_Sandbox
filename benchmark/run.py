@@ -12,9 +12,18 @@ from typing import Any
 
 import yaml
 
+from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
 from benchmark.adapters.native_pod import NativePodAdapter
 from benchmark.adapters.substrate import SubstrateAdapter
-from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
+from benchmark.adapters.workload_launch import (
+    GHCR_STATUS_API_IMAGE,
+    GHCR_STATUS_API_PROVENANCE,
+    GHCR_STATUS_API_TRACE_SHA256,
+    HISTORICAL_REPLAY_COMMAND,
+    STATUS_API_SHIM_COMMAND,
+    is_historical_campaign_image,
+    resolve_container_command,
+)
 from benchmark.metrics.recorder import EventRecorder
 from benchmark.scenarios.scenario_a import (
     EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
@@ -36,6 +45,10 @@ PINNED_IMAGE = (
     "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@"
     "sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea"
 )
+
+KNOWN_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
+# Reserved for Natalia's future adapters; accepted by the matrix runner once registered.
+FUTURE_PLATFORMS = ("opensandbox_batch", "opensandbox_fast")
 
 
 def _load_config(path: Path | None) -> dict[str, Any]:
@@ -61,7 +74,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--platform",
-        choices=("native_pod", "substrate", "agent_sandbox"),
+        choices=KNOWN_PLATFORMS,
         required=True,
     )
     parser.add_argument(
@@ -83,9 +96,9 @@ def main() -> int:
     parser.add_argument("--idle-seconds", type=float, default=None)
     parser.add_argument(
         "--workload-variant",
-        choices=("regen", "pinned"),
-        default="regen",
-        help="regen uses Path C local digest (default); pinned keeps canonical AR ref",
+        choices=("regen", "pinned", "ghcr_status_api"),
+        default=None,
+        help="regen=Path C local; pinned=canonical AR; ghcr_status_api=strict GHCR campaign",
     )
     parser.add_argument(
         "--lifecycle-poll-interval",
@@ -106,23 +119,41 @@ def main() -> int:
 
     cfg = _load_config(args.config)
     workload = cfg.get("workload", {}) if isinstance(cfg, dict) else {}
+    resources_cfg = cfg.get("resources", {}) if isinstance(cfg, dict) else {}
+
+    # Infer campaign variant from config when not explicitly set.
+    workload_variant = args.workload_variant
+    if workload_variant is None:
+        provenance = str(cfg.get("provenance_label") or "")
+        if provenance == GHCR_STATUS_API_PROVENANCE or "status_api" in provenance:
+            workload_variant = "ghcr_status_api"
+        else:
+            workload_variant = "regen"
+
     digest_label = str(
         cfg.get("provenance_label")
         or (
-            "not_digest_verified_path_c_regen"
-            if args.workload_variant == "regen"
-            else "canonical_pinned_ar_digest"
+            GHCR_STATUS_API_PROVENANCE
+            if workload_variant == "ghcr_status_api"
+            else (
+                "not_digest_verified_path_c_regen"
+                if workload_variant == "regen"
+                else "canonical_pinned_ar_digest"
+            )
         )
     )
 
-    if args.workload_variant == "pinned":
+    if workload_variant == "pinned":
         default_image = str(workload.get("image") or PINNED_IMAGE)
+    elif workload_variant == "ghcr_status_api":
+        default_image = str(workload.get("image") or GHCR_STATUS_API_IMAGE)
     else:
         default_image = str(workload.get("image") or REGEN_IMAGE)
     image = args.image or default_image
     require_replay_exit_status = (
         args.require_replay_exit_status
         or bool(workload.get("require_replay_exit_status", False))
+        or workload_variant == "ghcr_status_api"
     )
     if require_replay_exit_status and "@sha256:" not in image:
         print(
@@ -144,18 +175,44 @@ def main() -> int:
         )
         return 2
 
-    if args.workload_variant == "regen" and image == PINNED_IMAGE:
+    if workload_variant == "regen" and image == PINNED_IMAGE:
         print(
             "REFUSING: regen variant cannot silently use the canonical pinned image ref",
             file=sys.stderr,
         )
         return 2
-    if args.workload_variant == "pinned" and "261fcc3c65aa5a6c" in image:
+    if workload_variant == "pinned" and "261fcc3c65aa5a6c" in image:
         print(
             "REFUSING: pinned variant cannot silently use the regenerated local digest",
             file=sys.stderr,
         )
         return 2
+    if workload_variant == "ghcr_status_api":
+        if is_historical_campaign_image(image):
+            print(
+                "REFUSING: ghcr_status_api campaign must not use historical "
+                "261fcc3… / bafee0… images",
+                file=sys.stderr,
+            )
+            return 2
+        if digest_label in {
+            "canonical_pinned_ar_digest",
+            "not_digest_verified_path_c_regen",
+            "not_digest_verified_path_c_regen_from_public_traj",
+        }:
+            print(
+                "REFUSING: misleading provenance label for GHCR status-API campaign",
+                file=sys.stderr,
+            )
+            return 2
+        expected_trace = str(workload.get("trace_sha256") or "")
+        if expected_trace and expected_trace != GHCR_STATUS_API_TRACE_SHA256:
+            print(
+                "REFUSING: ghcr_status_api campaign requires pinned trace "
+                f"{GHCR_STATUS_API_TRACE_SHA256}",
+                file=sys.stderr,
+            )
+            return 2
 
     run_id = uuid.uuid4().hex[:12]
     requested = args.run_dir or Path("results") / f"scenario_a_{args.platform}_{args.mode}_{run_id}"
@@ -189,7 +246,6 @@ def main() -> int:
         platform_cfg = dict((cfg.get("platform") or {}).get("agent_sandbox") or {})
         if args.kubeconfig:
             platform_cfg["kubeconfig"] = args.kubeconfig
-        # Prefer CLI image/digest_label over platform block when present.
         platform_cfg.pop("image", None)
         adapter = AgentSandboxAdapter(**platform_cfg)
 
@@ -208,27 +264,60 @@ def main() -> int:
         in_sandbox_django_checks=not args.no_in_sandbox_django,
         require_replay_exit_status=require_replay_exit_status,
     )
+    launch_cfg = {
+        "image": image,
+        "digest_label": digest_label,
+        "provenance_label": digest_label,
+        "container_command": workload.get("container_command"),
+        "use_status_api_shim": workload.get("use_status_api_shim"),
+    }
+    # Drop None so resolve falls through to digest/provenance inference.
+    launch_cfg = {k: v for k, v in launch_cfg.items() if v is not None}
+    effective_command = resolve_container_command(launch_cfg)
+
     recorder = EventRecorder(run_dir)
     recorder.write_meta(
         platform=args.platform,
         mode=args.mode,
         experiment_kind=experiment_kind,
         image=image,
-        workload_variant=args.workload_variant,
+        workload_variant=workload_variant,
         digest_label=digest_label,
         run_id=run_id,
         canonical_pinned_image=PINNED_IMAGE,
         observe_native_idle_policy=bool(workload.get("observe_native_idle_policy", True)),
         require_replay_exit_status=config.require_replay_exit_status,
-        trace_sha256=workload.get("trace_sha256"),
-        note="Regenerated-image success is not digest equivalence with the AR pin",
+        configured_trace_sha256=workload.get("trace_sha256"),
+        expected_trace_sha256_runtime_verified=True,
+        effective_container_command=effective_command,
+        historical_default_command=HISTORICAL_REPLAY_COMMAND,
+        status_api_shim_command=STATUS_API_SHIM_COMMAND,
+        resources_requested=resources_cfg,
+        kubeconfig=args.kubeconfig,
+        note=(
+            "Regenerated/GHCR status-API success is not digest equivalence with the AR pin"
+        ),
     )
     driver = ScenarioADriver(adapter, config, recorder=recorder)
     acquire_cfg: dict[str, Any] = {
         "image": image,
+        "digest_label": digest_label,
         "enable_readiness_probe": False,
-        "resources": cfg.get("resources") or {},
+        "resources": resources_cfg or {},
+        "trace_sha256": workload.get("trace_sha256"),
     }
+    if "container_command" in workload:
+        acquire_cfg["container_command"] = workload.get("container_command")
+    if "use_status_api_shim" in workload:
+        acquire_cfg["use_status_api_shim"] = workload.get("use_status_api_shim")
+    # Propagate nested resources to top-level for adapters that historically
+    # only read cpu/memory keys.
+    if isinstance(resources_cfg, dict):
+        if "cpu" in resources_cfg:
+            acquire_cfg["cpu"] = resources_cfg["cpu"]
+        if "memory" in resources_cfg:
+            acquire_cfg["memory"] = resources_cfg["memory"]
+
     try:
         events = driver.run(acquire_cfg)
     except Exception as exc:  # noqa: BLE001
@@ -246,6 +335,9 @@ def main() -> int:
         "image": image,
         "mode": args.mode,
         "experiment_kind": experiment_kind,
+        "effective_container_command": effective_command,
+        "resources_requested": resources_cfg,
+        "workload_variant": workload_variant,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))

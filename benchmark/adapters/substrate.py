@@ -21,6 +21,12 @@ from urllib.parse import quote, urljoin
 from urllib.request import urlopen
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.workload_launch import (
+    kubectl_not_found,
+    merge_launch_meta,
+    resolve_container_command,
+    resolve_cpu_memory,
+)
 from benchmark.metrics.cgroup_sample import sample_native_pod_resources, ssh_bash
 from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
 from benchmark.workloads.sweperf.client import execute_range, health
@@ -132,7 +138,14 @@ class SubstrateAdapter:
         out["kubectl_ate"] = (ate.stdout or ate.stderr or "").strip()[:300]
         return out
 
-    def _ensure_pool_and_template(self, image: str) -> None:
+    def _ensure_pool_and_template(
+        self,
+        image: str,
+        command: list[str],
+        *,
+        cpu: str = "2",
+        memory: str = "4Gi",
+    ) -> None:
         self._kubectl("create", "namespace", self.atespace, check=False)
         self._ate("create", "atespace", self.atespace, check=False)
 
@@ -164,7 +177,7 @@ class SubstrateAdapter:
                     "template": {
                         "resources": {
                             "limits": {"cpu": "3", "memory": "6Gi"},
-                            "requests": {"cpu": "2", "memory": "4Gi"},
+                            "requests": {"cpu": cpu, "memory": memory},
                         }
                     },
                     "workerImage": worker_img,
@@ -190,16 +203,21 @@ class SubstrateAdapter:
         else:
             raise RuntimeError(f"WorkerPool {self.worker_pool} not ready")
 
+        command_json = json.dumps(list(command))
         existing = self._ate(
             "get", "actor-template", self.template_name, "-a", self.atespace, "-o", "json", check=False
         )
         need_create = True
         if existing.returncode == 0 and existing.stdout.strip():
             try:
-                cur_img = json.loads(existing.stdout).get("containers", [{}])[0].get("image", "")
+                cur = json.loads(existing.stdout)
+                cur_container = (cur.get("containers") or [{}])[0]
+                cur_img = cur_container.get("image", "")
+                cur_cmd = cur_container.get("command") or []
             except json.JSONDecodeError:
                 cur_img = ""
-            if cur_img == image:
+                cur_cmd = []
+            if cur_img == image and list(cur_cmd) == list(command):
                 need_create = False
             else:
                 self._ate("delete", "actor-template", self.template_name, "-a", self.atespace, check=False)
@@ -211,7 +229,7 @@ class SubstrateAdapter:
                 "containers:\n"
                 "- name: django\n"
                 f'  image: "{image}"\n'
-                "  command: [\"python3\", \"/replay.py\", \"/trace.json\"]\n"
+                f"  command: {command_json}\n"
                 "  env:\n"
                 "  - name: SWEPERF_DISABLE_INTERNAL_SLEEP\n    value: \"1\"\n"
                 "  - name: SWEPERF_TOTAL_STEPS\n    value: \"15\"\n"
@@ -345,7 +363,14 @@ class SubstrateAdapter:
         actor = str(config.get("actor_name", f"django-{uuid.uuid4().hex[:8]}"))
         self.local_port = int(config.get("local_port", self.local_port))
         self._actor_name = actor
-        self._ensure_pool_and_template(image)
+        cpu, memory = resolve_cpu_memory(config, default_cpu="2", default_memory="4Gi")
+        launch_cfg = {
+            **dict(config),
+            "image": image,
+            "digest_label": config.get("digest_label", self.digest_label),
+        }
+        command = resolve_container_command(launch_cfg)
+        self._ensure_pool_and_template(image, command, cpu=cpu, memory=memory)
 
         created = self._ate(
             "create",
@@ -377,18 +402,13 @@ class SubstrateAdapter:
                 "atespace": self.atespace,
                 "actor": actor,
                 "actor_uid": data.get("metadata", {}).get("uid", ""),
-                "image": image,
                 "base_url": base,
                 "transport": "kubectl_ate_proxy",
                 "digest_label": self.digest_label,
                 "platform_versions": self.platform_versions(),
                 "assigned_node": data.get("status", {}).get("assignedNode", ""),
                 "worker_pod": assign.get("workerPod"),
-                "resource_limits": {
-                    "cpuMillicores": 2000,
-                    "memoryBytes": 4294967296,
-                    "worker_requests": {"cpu": "2", "memory": "4Gi"},
-                },
+                "resource_accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
                 "native_idle_policy": {
                     "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
                     "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
@@ -398,12 +418,65 @@ class SubstrateAdapter:
                 "acquire_transport_timing": timing,
             },
         )
+        merge_launch_meta(
+            handle.meta,
+            image=image,
+            command=command,
+            cpu=cpu,
+            memory=memory,
+            extra={
+                "resource_limits": {
+                    "cpu": cpu,
+                    "memory": memory,
+                    "cpuMillicores": 2000,
+                    "memoryBytes": 4294967296,
+                    "worker_requests": {"cpu": cpu, "memory": memory},
+                    "accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
+                },
+            },
+        )
         try:
             handle.meta["health"] = health(base)
         except Exception as exc:  # noqa: BLE001
             self.release(handle)
             raise RuntimeError(f"substrate /health failed after acquire: {exc}") from exc
         return handle
+
+    def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
+        actor = str(handle.meta.get("actor") or self._actor_name)
+        node = str(handle.meta.get("assigned_node") or "")
+        uid = str(handle.meta.get("actor_uid") or "")
+        if not node or not uid:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "error": "missing_node_or_actor_uid_for_trace_check",
+                "expected": expected,
+            }
+        script = f"""set -euo pipefail
+root=/var/lib/ate/actors/{uid}
+if [[ -x /usr/bin/runsc ]]; then
+  runsc --root "$root" exec django sha256sum /trace.json
+else
+  echo "runsc missing" >&2
+  exit 2
+fi
+"""
+        got = ssh_bash(node, script, ssh_user=self.ssh_user)
+        if got.returncode != 0:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "error": (got.stderr or got.stdout or "").strip()[:500],
+                "expected": expected,
+            }
+        actual = (got.stdout or "").strip().split()[0] if got.stdout.strip() else ""
+        return {
+            "ok": actual == expected,
+            "actual": actual,
+            "expected": expected,
+            "failure_class": "" if actual == expected else "trace_sha256_mismatch",
+        }
 
     def execute_range(self, handle: LogicalHandle, start_step: int, end_step: int) -> JobHandle:
         try:
@@ -717,29 +790,51 @@ exit 2
         deleted = self._ate("delete", "actor", str(actor), "-a", self.atespace, check=False)
         result["delete_rc"] = deleted.returncode
         result["delete_stderr"] = (deleted.stderr or "")[:300]
+        if deleted.returncode != 0 and not kubectl_not_found(deleted):
+            result["error"] = "actor_delete_api_failure"
+            result["physically_reclaimed"] = None
+            result["unavailable_reason"] = "delete_api_or_transport_failure"
+            return result
         deadline = self._clock() + self.reclaim_timeout_s
         gone = False
+        last_get_error = ""
         while self._clock() < deadline:
             got = self._ate("get", "actor", str(actor), "-a", self.atespace, check=False)
-            if got.returncode != 0:
+            if kubectl_not_found(got):
                 gone = True
                 break
+            if got.returncode != 0:
+                last_get_error = (got.stderr or got.stdout or "").strip()[:300]
+                result["unavailable_reason"] = "get_api_or_transport_failure"
+                result["get_stderr"] = last_get_error
             time.sleep(2)
         result["logical_deleted"] = gone
-        # Physical: actor runsc root gone; also worker pod assignment cleared.
+        # Physical: actor runsc root gone. Worker-pod cgroup samples are a
+        # different accounting boundary and must not be treated as actor reclaim.
         if gone and uid and node:
             script = f"""set -euo pipefail
 [[ ! -d /var/lib/ate/actors/{uid} ]]
 """
-            phys = ssh_bash(node, script, ssh_user=self.ssh_user).returncode == 0
-            result["physically_reclaimed"] = phys
-            result["actor_dir_absent"] = phys
+            phys_probe = ssh_bash(node, script, ssh_user=self.ssh_user)
+            if phys_probe.returncode == 0:
+                result["physically_reclaimed"] = True
+                result["actor_dir_absent"] = True
+            else:
+                # SSH/transport failure is not proof the directory still exists.
+                err = (phys_probe.stderr or phys_probe.stdout or "").strip()[:300]
+                if "No such file" in err or phys_probe.returncode == 1:
+                    result["physically_reclaimed"] = False
+                    result["actor_dir_absent"] = False
+                else:
+                    result["physically_reclaimed"] = None
+                    result["unavailable_reason"] = "ssh_or_probe_failure"
+                    result["probe_stderr"] = err
         elif gone:
             result["physically_reclaimed"] = None
             result["unavailable_reason"] = "missing_node_or_uid_for_reclaim_check"
         else:
             result["physically_reclaimed"] = False
-            result["error"] = "actor_still_present_after_timeout"
+            result["error"] = last_get_error or "actor_still_present_after_timeout"
         if worker_pod and "/" in str(worker_pod):
             result["last_worker_pod"] = worker_pod
         return result
