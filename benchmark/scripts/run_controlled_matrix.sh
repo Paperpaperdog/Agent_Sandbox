@@ -3,20 +3,22 @@
 #
 # Usage:
 #   ./benchmark/scripts/run_controlled_matrix.sh validation
-#   APPROVE_REPEATS=1 ./benchmark/scripts/run_controlled_matrix.sh pilot 5
+#   APPROVE_REPEATS=1 VALIDATION_GATE_REPORT=.../validation_gate.json \
+#     ./benchmark/scripts/run_controlled_matrix.sh pilot 5
 #   DRY_RUN=1 ./benchmark/scripts/run_controlled_matrix.sh validation
 #
 # Environment:
-#   CONFIG          YAML config (default: scenario_a_ghcr_status_api.yaml)
-#   OUT_ROOT        Campaign output directory
-#   PRESERVE_DIR    Optional early rsync destination
-#   PLATFORMS       Space-separated platforms (default: native_pod substrate agent_sandbox)
-#   MODES           Space-separated modes (default: reference idle)
-#   KUBECONFIG      Passed through to kubectl / adapters
-#   STOP_ON_FAIL    1 for validation (default); 0 to continue after failures
-#   APPROVE_REPEATS Must be 1 to run phase=pilot / repeats>1 after validation gate
-#   DRY_RUN         1 = print planned cells without executing
-#   REQUIRE_TRACE   1 = acceptance requires trace_sha256_verify (default 1)
+#   CONFIG                   YAML config (default: scenario_a_ghcr_status_api.yaml)
+#   OUT_ROOT                 Campaign output directory
+#   PRESERVE_DIR             Optional early rsync destination
+#   PLATFORMS                Space-separated platforms
+#   MODES                    Space-separated modes
+#   KUBECONFIG               Passed through to kubectl / adapters
+#   STOP_ON_FAIL             1 for validation (default); 0 to continue after failures
+#   APPROVE_REPEATS          Must be 1 for pilot / repeats>1 AND a matching PASS gate
+#   VALIDATION_GATE_REPORT   Path to validation_gate.json from a prior PASS campaign
+#   DRY_RUN                  1 = print planned cells without executing
+#   REQUIRE_TRACE            1 = acceptance requires trace_sha256_verify (default 1)
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -38,6 +40,7 @@ MODES=${MODES:-"reference idle"}
 STOP_ON_FAIL=${STOP_ON_FAIL:-}
 DRY_RUN=${DRY_RUN:-0}
 APPROVE_REPEATS=${APPROVE_REPEATS:-0}
+VALIDATION_GATE_REPORT=${VALIDATION_GATE_REPORT:-}
 REQUIRE_TRACE=${REQUIRE_TRACE:-1}
 WORKLOAD_VARIANT=${WORKLOAD_VARIANT:-ghcr_status_api}
 
@@ -49,13 +52,56 @@ if [[ -z "$STOP_ON_FAIL" ]]; then
   fi
 fi
 
-if [[ "$PHASE" != "validation" && "$REPEATS" -gt 1 && "$APPROVE_REPEATS" != "1" ]]; then
-  echo "REFUSING: repeated experiments require APPROVE_REPEATS=1 after a passed validation gate" >&2
+# Prevent bypass: validation mode is always a single session per cell.
+if [[ "$PHASE" == "validation" && "$REPEATS" -gt 1 ]]; then
+  echo "REFUSING: validation phase forbids REPEATS>1 (got $REPEATS); use pilot after a PASS gate" >&2
   exit 2
 fi
-if [[ "$PHASE" == "pilot" && "$APPROVE_REPEATS" != "1" ]]; then
-  echo "REFUSING: pilot phase requires APPROVE_REPEATS=1" >&2
-  exit 2
+
+needs_gate=0
+if [[ "$PHASE" == "pilot" || "$REPEATS" -gt 1 ]]; then
+  needs_gate=1
+fi
+
+if [[ "$needs_gate" -eq 1 ]]; then
+  if [[ "$APPROVE_REPEATS" != "1" ]]; then
+    echo "REFUSING: repeated experiments require APPROVE_REPEATS=1 and a PASS validation gate" >&2
+    exit 2
+  fi
+  if [[ -z "$VALIDATION_GATE_REPORT" ]]; then
+    echo "REFUSING: set VALIDATION_GATE_REPORT to a complete ten-cell PASS validation_gate.json" >&2
+    exit 2
+  fi
+  python3 - <<PY
+import os, sys, yaml
+from pathlib import Path
+from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
+from benchmark.validation.gate import config_sha256, git_head_sha, verify_validation_gate
+
+config_path = Path("$CONFIG")
+cfg = yaml.safe_load(config_path.read_text()) or {}
+image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
+platforms = "$PLATFORMS".split()
+modes = "$MODES".split()
+env = {
+  "hostname": __import__("platform").node(),
+  "kubeconfig": os.environ.get("KUBECONFIG") or "",
+}
+result = verify_validation_gate(
+  "$VALIDATION_GATE_REPORT",
+  git_sha=git_head_sha(Path("$ROOT")),
+  image=image,
+  config_path=str(config_path),
+  config_digest=config_sha256(config_path),
+  platforms=platforms,
+  modes=modes,
+  environment=env,
+)
+print(result.to_dict())
+if not result.ok:
+  print("REFUSING: validation gate check failed:", "; ".join(result.reasons), file=sys.stderr)
+  raise SystemExit(2)
+PY
 fi
 
 KNOWN_NOW="native_pod substrate agent_sandbox"
@@ -81,11 +127,15 @@ mkdir -p "$OUT_ROOT"
 python3 - <<PY
 import json, os, platform, subprocess, time
 from pathlib import Path
+from benchmark.validation.gate import config_sha256, git_head_sha
 out = Path("$OUT_ROOT")
+config_path = Path("$CONFIG")
 meta = {
   "phase": "$PHASE",
   "repeats": int("$REPEATS"),
   "config": "$CONFIG",
+  "config_sha256": config_sha256(config_path) if config_path.exists() else None,
+  "git_sha": git_head_sha(Path("$ROOT")),
   "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
   "hostname": platform.node(),
   "kubeconfig": os.environ.get("KUBECONFIG"),
@@ -96,6 +146,8 @@ meta = {
   "dry_run": "$DRY_RUN" == "1",
   "stop_on_fail": "$STOP_ON_FAIL" == "1",
   "campaign_id": out.name,
+  "validation_gate_report": "$VALIDATION_GATE_REPORT" or None,
+  "approve_repeats": "$APPROVE_REPEATS" == "1",
 }
 try:
   ver = subprocess.check_output(["kubectl","version","-o","json"], text=True)
@@ -157,10 +209,8 @@ run_one() {
   set -e
   echo "$rc" >"$dir.exit_code"
 
-  # Prefer the actual directory created by benchmark.run (may add __attemptN).
   local actual="$dir"
   if [[ ! -d "$actual" ]]; then
-    # run.py may have rewritten the path; parse from console if present.
     actual=$(python3 - <<PY
 from pathlib import Path
 import re
@@ -221,7 +271,6 @@ for ((s=1; s<=REPEATS; s++)); do
     set -- $combo
     platform=$1
     mode=$2
-    # Within each platform, run reference before idle when both are selected.
     if ! run_one "$platform" "$mode" "$s"; then
       GATE_PASS=0
       if [[ "$STOP_ON_FAIL" == "1" ]]; then
@@ -232,8 +281,14 @@ for ((s=1; s<=REPEATS; s++)); do
 done
 
 python3 - <<PY
-import json, time
+import json, time, yaml
 from pathlib import Path
+from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
+from benchmark.validation.gate import (
+    build_validation_gate_document,
+    config_sha256,
+    git_head_sha,
+)
 root = Path("$OUT_ROOT")
 rows = []
 for accept in sorted(root.glob("*.acceptance.json")):
@@ -264,11 +319,34 @@ report = {
 }
 (root / "matrix_report.json").write_text(json.dumps(report, indent=2) + "\n")
 print(json.dumps(report, indent=2))
+
+# Persist a machine-checkable gate document for later APPROVE_REPEATS use.
+meta = json.loads((root / "matrix_meta.json").read_text())
+config_path = Path("$CONFIG")
+cfg = yaml.safe_load(config_path.read_text()) or {} if config_path.exists() else {}
+image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
+gate_doc = build_validation_gate_document(
+  matrix_report=report,
+  matrix_meta=meta,
+  git_sha=str(meta.get("git_sha") or git_head_sha(Path("$ROOT"))),
+  image=image,
+  config_path=str(config_path),
+  config_digest=str(meta.get("config_sha256") or config_sha256(config_path)),
+  platforms="$PLATFORMS".split(),
+  modes="$MODES".split(),
+  environment={
+    "hostname": meta.get("hostname"),
+    "kubeconfig": meta.get("kubeconfig") or "",
+  },
+)
+(root / "validation_gate.json").write_text(json.dumps(gate_doc, indent=2) + "\n")
+print("Wrote", root / "validation_gate.json", "gate_pass=", gate_doc.get("gate_pass"))
 PY
 
 if [[ -n "$PRESERVE_DIR" ]]; then
   mkdir -p "$PRESERVE_DIR"
-  cp -a "$OUT_ROOT/matrix_meta.json" "$OUT_ROOT/matrix_report.json" "$PRESERVE_DIR/" 2>/dev/null || true
+  cp -a "$OUT_ROOT/matrix_meta.json" "$OUT_ROOT/matrix_report.json" \
+    "$OUT_ROOT/validation_gate.json" "$PRESERVE_DIR/" 2>/dev/null || true
 fi
 
 if [[ "$GATE_PASS" -ne 1 ]]; then

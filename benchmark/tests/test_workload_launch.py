@@ -231,6 +231,11 @@ class AgentSandboxLaunchTests(unittest.TestCase):
                 "_wait_ready",
                 return_value={"status": {"selector": "agents.x-k8s.io/sandbox-name-hash=123"}},
             ),
+            patch.object(adapter, "_pod_name", return_value="sweperf-test-pod"),
+            patch(
+                "benchmark.adapters.agent_sandbox.resolve_pod_placement",
+                return_value={"uid": "uid-1", "node_name": "n1", "node_ip": "10.0.0.1"},
+            ),
         ):
             handle = adapter.acquire(
                 {
@@ -253,6 +258,11 @@ class AgentSandboxLaunchTests(unittest.TestCase):
                 adapter,
                 "_wait_ready",
                 return_value={"status": {"selector": "x=1"}},
+            ),
+            patch.object(adapter, "_pod_name", return_value="sweperf-cmd-pod"),
+            patch(
+                "benchmark.adapters.agent_sandbox.resolve_pod_placement",
+                return_value={"uid": "uid-2", "node_name": "n1", "node_ip": "10.0.0.2"},
             ),
         ):
             adapter.acquire(

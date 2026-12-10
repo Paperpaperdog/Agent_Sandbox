@@ -375,19 +375,89 @@ class ResourceIntegralTests(unittest.TestCase):
         from benchmark.metrics.resources import ResourcePoint, summarize_window
 
         pts = [
-            ResourcePoint(t_mono=0.0, cpu_usage_seconds=5.0, memory_bytes=None, source="a"),
-            ResourcePoint(t_mono=5.0, cpu_usage_seconds=1.0, memory_bytes=2 * 1024**3, source="a"),
-            ResourcePoint(t_mono=10.0, cpu_usage_seconds=None, memory_bytes=2 * 1024**3, unavailable_reason="gap"),
-            ResourcePoint(t_mono=15.0, cpu_usage_seconds=3.0, memory_bytes=2 * 1024**3, source="a"),
+            ResourcePoint(
+                t_mono=0.0,
+                cpu_usage_seconds=5.0,
+                memory_bytes=None,
+                source="a",
+                cgroup_identity="uid:/cg",
+            ),
+            ResourcePoint(
+                t_mono=5.0,
+                cpu_usage_seconds=1.0,
+                memory_bytes=2 * 1024**3,
+                source="a",
+                cgroup_identity="uid:/cg",
+            ),
+            ResourcePoint(
+                t_mono=10.0,
+                cpu_usage_seconds=None,
+                memory_bytes=2 * 1024**3,
+                unavailable_reason="gap",
+                cgroup_identity="uid:/cg",
+            ),
+            ResourcePoint(
+                t_mono=15.0,
+                cpu_usage_seconds=3.0,
+                memory_bytes=2 * 1024**3,
+                source="a",
+                cgroup_identity="uid:/cg",
+            ),
         ]
         s = summarize_window(pts)
         self.assertEqual(s["cpu_counter_resets"], 1)
-        # Only the post-reset positive delta 1→3 contributes (2.0); reset is skipped.
-        self.assertAlmostEqual(s["cpu_seconds"], 2.0, places=6)
+        # Missing-data intervals break the segment: do not bridge 1.0 → 3.0 across the gap.
+        self.assertIsNone(s["cpu_seconds"])
+        # Memory remains contiguous for samples that have memory_bytes.
         self.assertIsNotNone(s["memory_gib_seconds"])
         self.assertEqual(s["missing_cpu_samples"], 1)
         self.assertEqual(s["missing_memory_samples"], 1)
         self.assertIn("gap", s["unavailable_reasons"])
+        self.assertIn("measurement_coverage", s)
+        self.assertGreater(s["measurement_coverage"]["skipped_interval_count"], 0)
+
+    def test_cgroup_identity_change_breaks_integration(self):
+        from benchmark.metrics.resources import ResourcePoint, summarize_window
+
+        pts = [
+            ResourcePoint(
+                t_mono=0.0,
+                cpu_usage_seconds=1.0,
+                memory_bytes=1 * 1024**3,
+                source="cgroup_v2_ssh",
+                cgroup_identity="uid-a:/cg1",
+            ),
+            ResourcePoint(
+                t_mono=10.0,
+                cpu_usage_seconds=5.0,
+                memory_bytes=1 * 1024**3,
+                source="cgroup_v2_ssh",
+                cgroup_identity="uid-b:/cg2",
+            ),
+        ]
+        s = summarize_window(pts)
+        self.assertEqual(s["cgroup_identity_changes"], 1)
+        self.assertIsNone(s["cpu_seconds"])
+        self.assertIsNone(s["memory_gib_seconds"])
+        self.assertEqual(s["measurement_coverage"]["valid_cpu_seconds"], 0.0)
+
+    def test_idle_end_persists_raw_samples(self):
+        clock = FakeClock()
+        adapter = FakeAdapter()
+        driver = ScenarioADriver(
+            adapter,
+            ScenarioAConfig(reference_mode=False, idle_seconds=10, lifecycle_poll_interval_s=5),
+            clock=clock,
+            sleeper=clock.sleep,
+        )
+        events = driver.run()
+        idle_ends = [e for e in events if e.name == "idle_end"]
+        self.assertEqual(len(idle_ends), 3)
+        for e in idle_ends:
+            samples = e.payload.get("raw_resource_samples") or []
+            self.assertGreaterEqual(len(samples), 2)
+            self.assertIn("t_mono", samples[0])
+            self.assertIn("measurement_coverage", e.payload)
 
     def test_run_success_emitted_only_after_successful_cleanup(self):
         clock = FakeClock()

@@ -17,7 +17,11 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from benchmark.adapters.base import JobHandle, LogicalHandle, PlatformAdapter
 from benchmark.metrics.recorder import EventRecorder
-from benchmark.metrics.resources import ResourcePoint, summarize_window
+from benchmark.metrics.resources import (
+    ResourcePoint,
+    serialize_points,
+    summarize_window,
+)
 from benchmark.verifiers import django_11099 as verifier
 
 
@@ -134,28 +138,34 @@ class ScenarioADriver:
         reason = str(raw.get("unavailable_reason") or "")
         cpu = raw.get("cpu_usage_seconds")
         mem = raw.get("memory_bytes")
+        identity = str(
+            raw.get("cgroup_identity")
+            or (
+                f"{raw.get('uid') or ''}:{raw.get('cgroup_path') or ''}"
+                if (raw.get("uid") or raw.get("cgroup_path"))
+                else ""
+            )
+        )
         return ResourcePoint(
             t_mono=t,
             cpu_usage_seconds=float(cpu) if cpu is not None else None,
             memory_bytes=float(mem) if mem is not None else None,
             source=str(raw.get("source") or ""),
             unavailable_reason=reason,
+            cgroup_identity=identity,
             raw=dict(raw),
         )
 
     def _sample(self, handle: LogicalHandle, where: str) -> None:
         point = self._sample_point(handle)
-        self._event(
-            "resource_sample",
-            where=where,
-            sample=point.raw
-            or {
-                "unavailable_reason": point.unavailable_reason,
-                "cpu_usage_seconds": point.cpu_usage_seconds,
-                "memory_bytes": point.memory_bytes,
-                "source": point.source,
-            },
-        )
+        sample = dict(point.raw) if point.raw else {}
+        sample.setdefault("unavailable_reason", point.unavailable_reason)
+        sample.setdefault("cpu_usage_seconds", point.cpu_usage_seconds)
+        sample.setdefault("memory_bytes", point.memory_bytes)
+        sample.setdefault("source", point.source)
+        sample.setdefault("cgroup_identity", point.cgroup_identity)
+        sample["t_mono"] = point.t_mono
+        self._event("resource_sample", where=where, sample=sample)
 
     def _idle(self, handle: LogicalHandle) -> float:
         """Native-idle: pause transport only. No resume / warm-up before return."""
@@ -212,6 +222,8 @@ class ScenarioADriver:
             measured_seconds=measured,
             experiment_kind=self.config.experiment_kind,
             resource_integrals=integrals,
+            raw_resource_samples=serialize_points(points),
+            measurement_coverage=integrals.get("measurement_coverage"),
             t_wall_end=self.wall_clock(),
         )
         # Intentionally do NOT resume_transport here.

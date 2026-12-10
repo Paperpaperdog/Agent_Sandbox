@@ -1,7 +1,8 @@
 """Event-evidence acceptance checker for Scenario A runs.
 
 Distinguishes PASS / FAIL / BLOCKED from events.jsonl (+ optional exit code),
-not from CLI return codes alone.
+not from CLI return codes alone. Separates workload correctness from
+measurement completeness: missing mandatory evidence cannot produce PASS.
 """
 
 from __future__ import annotations
@@ -51,8 +52,82 @@ def _names(events: Sequence[Mapping[str, Any]]) -> List[str]:
 def _payload(event: Mapping[str, Any]) -> Dict[str, Any]:
     if "payload" in event and isinstance(event["payload"], Mapping):
         return dict(event["payload"])
-    # EventRecorder may flatten fields at top level.
-    return {k: v for k, v in event.items() if k not in {"name", "t_mono", "event"}}
+    return {k: v for k, v in event.items() if k not in {"name", "t_mono", "event", "seq"}}
+
+
+def _event_name(event: Mapping[str, Any]) -> str:
+    return str(event.get("name") or event.get("event") or "")
+
+
+def _assertion_results_ok(results: Any) -> tuple[bool, str]:
+    if not isinstance(results, list) or not results:
+        return False, "verify_results_missing_or_empty"
+    for item in results:
+        if not isinstance(item, Mapping):
+            return False, "verify_results_invalid_entry"
+        if "ok" not in item:
+            return False, "verify_results_missing_ok_field"
+        if item.get("ok") is not True:
+            return False, "verify_assertion_failed"
+        if not item.get("assertion_id"):
+            return False, "verify_results_missing_assertion_id"
+    return True, ""
+
+
+def _check_replay_verify_ordering(
+    events: Sequence[Mapping[str, Any]],
+    *,
+    mode: str,
+) -> List[str]:
+    """Require acquire → (idle?) → replay_submit → replay_terminal → verify per cycle."""
+    reasons: List[str] = []
+    names = _names(events)
+    if "acquire" not in names and "acquire_end" not in names:
+        reasons.append("ordering_missing_acquire")
+    # Walk a simplified state machine over high-level markers.
+    state = "start"
+    terminals_seen = 0
+    verifies_after_replay = 0
+    for event in events:
+        name = _event_name(event)
+        if name in {"acquire", "acquire_end"} and state == "start":
+            state = "acquired"
+        elif name == "idle_begin":
+            if mode == "reference":
+                reasons.append("reference_mode_had_idle")
+            if state not in {"verified", "acquired"} and terminals_seen == 0:
+                # idle only allowed between cycles after at least one verify
+                if terminals_seen == 0:
+                    reasons.append("ordering_idle_before_first_replay")
+            state = "idle"
+        elif name == "idle_end" and state == "idle":
+            state = "post_idle"
+        elif name == "replay_submit":
+            if state not in {"acquired", "verified", "post_idle"}:
+                reasons.append(f"ordering_replay_from_state_{state}")
+            state = "submitted"
+        elif name == "replay_terminal":
+            if state != "submitted":
+                reasons.append("ordering_terminal_without_submit")
+            terminals_seen += 1
+            state = "terminal"
+        elif name == "verify":
+            if state not in {"terminal", "post_idle", "verified"}:
+                # post-idle followup verify may occur from post_idle before next replay
+                if state == "post_idle":
+                    pass
+                elif state != "terminal":
+                    reasons.append(f"ordering_verify_from_state_{state}")
+            if state == "terminal":
+                verifies_after_replay += 1
+            state = "verified"
+    if terminals_seen != 4:
+        reasons.append(f"ordering_terminal_count_expected_4_got_{terminals_seen}")
+    if verifies_after_replay < 4:
+        reasons.append(
+            f"ordering_post_replay_verify_count_expected_4_got_{verifies_after_replay}"
+        )
+    return reasons
 
 
 def evaluate_events(
@@ -62,10 +137,16 @@ def evaluate_events(
     exit_code: Optional[int] = None,
     require_trace_verify: bool = True,
     idle_seconds: float = 243.0,
+    run_meta: Optional[Mapping[str, Any]] = None,
 ) -> AcceptanceResult:
     reasons: List[str] = []
-    checks: Dict[str, Any] = {}
+    measurement_reasons: List[str] = []
+    checks: Dict[str, Any] = {
+        "workload_correctness": {},
+        "measurement_completeness": {},
+    }
     names = _names(events)
+    meta = dict(run_meta or {})
 
     if not events:
         return AcceptanceResult(
@@ -84,7 +165,31 @@ def evaluate_events(
     checks["run_success"] = run_ok
     checks["run_failure"] = failed
 
-    terminals = [e for e in events if (e.get("name") or e.get("event")) == "replay_terminal"]
+    # Provenance evidence.
+    acquire_events = [e for e in events if _event_name(e) == "acquire"]
+    acquire_meta = {}
+    if acquire_events:
+        acquire_meta = _payload(acquire_events[0]).get("meta") or {}
+        if not isinstance(acquire_meta, Mapping):
+            acquire_meta = {}
+    image = acquire_meta.get("image") or meta.get("image")
+    digest_label = (
+        acquire_meta.get("digest_label")
+        or meta.get("digest_label")
+        or meta.get("provenance_label")
+    )
+    checks["provenance"] = {
+        "image": image,
+        "digest_label": digest_label,
+        "configured_trace_sha256": meta.get("configured_trace_sha256")
+        or meta.get("trace_sha256"),
+    }
+    if not image:
+        measurement_reasons.append("provenance_image_missing")
+    if not digest_label:
+        measurement_reasons.append("provenance_digest_label_missing")
+
+    terminals = [e for e in events if _event_name(e) == "replay_terminal"]
     completed_steps: List[Any] = []
     for term in terminals:
         raw = _payload(term).get("raw") or {}
@@ -113,37 +218,70 @@ def evaluate_events(
             f"expected={EXPECTED_COMPLETED_STEPS}"
         )
 
-    verifies = [e for e in events if (e.get("name") or e.get("event")) == "verify"]
+    verifies = [e for e in events if _event_name(e) == "verify"]
     checks["verify_count"] = len(verifies)
-    expected_verifies = 4 if mode == "reference" else 7
-    # Idle: 4 post-replay + 3 post-idle checkpoint re-verifications recorded as
-    # verify events only for post-replay; post-idle uses verify_cycle via phase
-    # naming. Count "verify" events from driver.
     if mode == "reference" and len(verifies) != 4:
         reasons.append(f"verify_count_reference_expected_4_got_{len(verifies)}")
-    if mode == "idle":
-        # post-idle followup also emits verify events through _verify
-        if len(verifies) < 7:
-            reasons.append(f"verify_count_idle_expected_at_least_7_got_{len(verifies)}")
+    if mode == "idle" and len(verifies) < 7:
+        reasons.append(f"verify_count_idle_expected_at_least_7_got_{len(verifies)}")
 
     for v in verifies:
-        results = _payload(v).get("results") or []
-        if isinstance(results, list) and any(
-            isinstance(r, Mapping) and r.get("ok") is False for r in results
-        ):
-            reasons.append("verify_assertion_failed")
+        ok, reason = _assertion_results_ok(_payload(v).get("results"))
+        if not ok:
+            reasons.append(reason)
+
+    reasons.extend(_check_replay_verify_ordering(events, mode=mode))
+
+    lifecycle = [e for e in events if _event_name(e) == "lifecycle_observe"]
+    checks["lifecycle_observe_count"] = len(lifecycle)
+    if not lifecycle:
+        measurement_reasons.append("lifecycle_observe_missing")
+
+    resources = [e for e in events if _event_name(e) == "resource_sample"]
+    checks["resource_sample_count"] = len(resources)
+    if not resources:
+        measurement_reasons.append("resource_sample_missing")
+    else:
+        # At least one sample must carry a measurement source or explicit unavailability.
+        has_source = False
+        for e in resources:
+            sample = _payload(e).get("sample") or {}
+            if isinstance(sample, Mapping) and (
+                sample.get("source") or sample.get("unavailable_reason")
+            ):
+                has_source = True
+                break
+        if not has_source:
+            measurement_reasons.append("resource_sample_source_missing")
 
     if mode == "idle":
-        idle_ends = [e for e in events if (e.get("name") or e.get("event")) == "idle_end"]
+        idle_ends = [e for e in events if _event_name(e) == "idle_end"]
         checks["idle_windows"] = len(idle_ends)
         if len(idle_ends) != 3:
             reasons.append(f"idle_window_count_expected_3_got_{len(idle_ends)}")
         measured = []
         for e in idle_ends:
-            m = float(_payload(e).get("measured_seconds") or 0.0)
+            payload = _payload(e)
+            m = float(payload.get("measured_seconds") or 0.0)
             measured.append(m)
             if abs(m - idle_seconds) > IDLE_GAP_TOLERANCE_S:
                 reasons.append(f"idle_duration_out_of_tolerance:{m}")
+            raw_samples = payload.get("raw_resource_samples")
+            if not isinstance(raw_samples, list) or not raw_samples:
+                measurement_reasons.append("idle_raw_resource_samples_missing")
+            else:
+                for sample in raw_samples:
+                    if not isinstance(sample, Mapping):
+                        measurement_reasons.append("idle_raw_sample_invalid")
+                        break
+                    if "t_mono" not in sample:
+                        measurement_reasons.append("idle_raw_sample_missing_t_mono")
+                        break
+            coverage = payload.get("measurement_coverage") or (
+                (payload.get("resource_integrals") or {}).get("measurement_coverage")
+            )
+            if not isinstance(coverage, Mapping):
+                measurement_reasons.append("idle_measurement_coverage_missing")
         checks["idle_measured_seconds"] = measured
         for metric in (
             "post_idle_checkpoint_verification_latency",
@@ -159,19 +297,20 @@ def evaluate_events(
             reasons.append("reference_mode_had_idle")
 
     if require_trace_verify:
-        traces = [e for e in events if (e.get("name") or e.get("event")) == "trace_sha256_verify"]
+        traces = [e for e in events if _event_name(e) == "trace_sha256_verify"]
         checks["trace_sha256_verify"] = len(traces)
         if not traces:
-            reasons.append("trace_sha256_verify_missing")
+            measurement_reasons.append("trace_sha256_verify_missing")
         elif not all(_payload(e).get("ok") for e in traces):
             reasons.append("trace_sha256_verify_failed")
 
-    releases = [e for e in events if (e.get("name") or e.get("event")) == "release"]
+    releases = [e for e in events if _event_name(e) == "release"]
     checks["release_count"] = len(releases)
+    logical = None
+    physical = None
+    unavailable = None
     if not releases:
         reasons.append("release_event_missing")
-        logical = None
-        physical = None
         unavailable = "release_event_missing"
     else:
         reclaim = _payload(releases[-1]).get("reclaim") or {}
@@ -188,62 +327,74 @@ def evaluate_events(
 
     if exit_code is not None:
         checks["exit_code"] = exit_code
-        if exit_code != 0 and not failed and "run_failure" not in names:
+        if exit_code != 0 and not failed:
             reasons.append(f"nonzero_exit_without_run_failure:{exit_code}")
 
-    # Verdict classification.
-    hard_fail_markers = (
-        "replay_",
-        "verify_assertion_failed",
-        "verify_count_",
-        "completed_steps_mismatch",
-        "idle_window_count",
-        "idle_duration_out_of_tolerance",
-        "logical_deleted_not_true",
-        "reference_mode_had_idle",
-        "trace_sha256_verify_failed",
-        "post_idle_",
-    )
-    blocked_markers = (
-        "missing_events",
-        "events_jsonl_parse_error",
-        "release_event_missing",
-        "trace_sha256_verify_missing",
-        "cgroup_reclaim",
-        "unavailable",
-    )
+    workload_fail = [
+        r
+        for r in reasons
+        if any(
+            r.startswith(p) or p in r
+            for p in (
+                "replay_",
+                "verify_assertion_failed",
+                "verify_results_",
+                "verify_count_",
+                "completed_steps_mismatch",
+                "idle_window_count",
+                "idle_duration_out_of_tolerance",
+                "logical_deleted_not_true",
+                "reference_mode_had_idle",
+                "trace_sha256_verify_failed",
+                "post_idle_",
+                "ordering_",
+                "run_failure",
+                "nonzero_exit",
+            )
+        )
+    ]
+    checks["workload_correctness"] = {
+        "ok": bool(workload_ok and run_ok and not failed and not workload_fail),
+        "workload_success": workload_ok,
+        "run_success": run_ok,
+        "issues": workload_fail,
+    }
+    checks["measurement_completeness"] = {
+        "ok": not measurement_reasons,
+        "issues": list(measurement_reasons),
+    }
 
+    all_reasons = list(dict.fromkeys([*reasons, *measurement_reasons]))
+
+    # Verdict classification.
     if failed or (exit_code not in (None, 0) and not workload_ok):
         verdict = "FAIL"
-        if not reasons:
-            reasons.append("run_failure_event_or_nonzero_exit")
-    elif any(any(r.startswith(m) or m in r for m in hard_fail_markers) for r in reasons):
+        if not all_reasons:
+            all_reasons.append("run_failure_event_or_nonzero_exit")
+    elif workload_fail:
         verdict = "FAIL"
     elif not workload_ok or not run_ok:
-        # Missing success evidence with no explicit failure → blocked / fail.
-        if failed:
-            verdict = "FAIL"
-        elif "release_event_missing" in reasons or "missing_events_jsonl" in reasons:
+        if "release_event_missing" in all_reasons or "missing_events_jsonl" in all_reasons:
             verdict = "BLOCKED"
         else:
             verdict = "FAIL"
-            reasons.append("missing_workload_or_run_success")
+            all_reasons.append("missing_workload_or_run_success")
     elif physical is False:
         verdict = "FAIL"
-        reasons.append("physical_reclamation_failed")
+        all_reasons.append("physical_reclamation_failed")
     elif physical is None:
-        # Logical delete OK but physical evidence unavailable → BLOCKED, not PASS.
         verdict = "BLOCKED"
-        if "physical_reclaim_evidence_unavailable" not in reasons:
-            reasons.append("physical_reclaim_evidence_unavailable")
-    elif any(any(m in r for m in blocked_markers) for r in reasons):
+        if "physical_reclaim_evidence_unavailable" not in all_reasons:
+            all_reasons.append("physical_reclaim_evidence_unavailable")
+    elif measurement_reasons:
+        # Workload may be correct, but missing measurement evidence blocks PASS.
         verdict = "BLOCKED"
-    elif reasons:
+    elif all_reasons:
         verdict = "FAIL"
     else:
         verdict = "PASS"
 
-    return AcceptanceResult(verdict=verdict, reasons=reasons, checks=checks)
+    return AcceptanceResult(verdict=verdict, reasons=all_reasons, checks=checks)
 
 
 def evaluate_run_dir(
@@ -256,13 +407,17 @@ def evaluate_run_dir(
 ) -> AcceptanceResult:
     root = Path(run_dir)
     events = _load_events(root)
+    meta: Dict[str, Any] = {}
+    meta_path = root / "run_meta.json"
+    if meta_path.exists():
+        try:
+            loaded = json.loads(meta_path.read_text())
+            if isinstance(loaded, dict):
+                meta = loaded
+        except json.JSONDecodeError:
+            meta = {}
     if mode is None:
-        meta_path = root / "run_meta.json"
-        if meta_path.exists():
-            meta = json.loads(meta_path.read_text())
-            mode = str(meta.get("mode") or "reference")
-        else:
-            mode = "reference"
+        mode = str(meta.get("mode") or "reference")
     if exit_code is None:
         exit_path = Path(str(root) + ".exit_code")
         if exit_path.exists():
@@ -276,4 +431,5 @@ def evaluate_run_dir(
         exit_code=exit_code,
         require_trace_verify=require_trace_verify,
         idle_seconds=idle_seconds,
+        run_meta=meta,
     )

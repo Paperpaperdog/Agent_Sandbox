@@ -9,52 +9,59 @@
 ## Confirmed implementation issues
 
 1. **Status-API entrypoint bypass (P0).** Native Pod and Substrate hard-coded
-   `python3 /replay.py /trace.json`, bypassing `/status_api_shim.py` and omitting
-   `exit_code` / `completed_step` required by strict checking.
-2. **Stale Substrate ActorTemplate.** Template refresh compared image only, so a
-   prior `/replay.py` template could be reused for the new digest.
-3. **Resource config mismatch.** Nested YAML `resources.{cpu,memory}` was not
-   always applied; Native Pod historically read only top-level keys.
-4. **`run_success` before cleanup.** Driver emitted success before reclaim; API
-   transport errors during `kubectl get` were treated as “gone”.
+   `python3 /replay.py /trace.json`, bypassing `/status_api_shim.py`.
+2. **Stale Substrate ActorTemplate.** Image-only refresh could reuse `/replay.py`.
+3. **Resource config mismatch.** Nested YAML `resources.{cpu,memory}` not always applied.
+4. **`run_success` before cleanup.** Transport errors treated as “gone”.
 5. **No runtime trace SHA proof.** Meta recorded the configured hash only.
-6. **Matrix runner.** Defaulted toward older campaign wiring; no event-evidence
-   acceptance gate; no dry-run / approve-repeats controls.
+6. **Matrix runner.** Weak defaults; no event-evidence acceptance gate.
+7. **Review follow-up (post-`7be88ed`).** Agent Sandbox equated Pod NotFound with
+   physical reclaim (`physically_reclaimed=None` always); `APPROVE_REPEATS=1` did
+   not verify a matching ten-cell PASS gate; acceptance could PASS without
+   assertion/lifecycle/resource/provenance evidence; idle integrals could bridge
+   incompatible cgroup identities and missing-data gaps.
 
 ## Code changes (rationale)
 
 | Area | Change |
 | --- | --- |
 | `workload_launch.py` | Shared command / CPU-memory resolution; NotFound helper; GHCR pins |
-| Native Pod / Substrate / Agent Sandbox | Launch shim or image entrypoint; record effective command; reclaim NotFound-only; runtime `verify_trace_sha256` |
-| Substrate template | Refresh when image **or** command differs; label worker-pod accounting boundary |
-| Driver | `workload_success` then cleanup; `run_success` only after `logical_deleted`; preserve primary error if cleanup fails; runtime trace verify |
-| `run.py` | `ghcr_status_api` variant; refuse historical digests / misleading provenance; propagate resources + container_command |
-| Matrix + acceptance | Configurable platforms/modes; dry-run; stop-on-fail validation; PASS/FAIL/BLOCKED from events |
-| Resources | Explicit counter-reset and missing-sample accounting (no zero-fill) |
+| Native Pod / Substrate / Agent Sandbox | Shim launch; runtime trace verify; reclaim NotFound-only |
+| Agent Sandbox reclaim | Capture pod UID/node; passive `probe_pod_cgroup_reclaim`; Pod NotFound ≠ physical reclaim; SSH failure → unavailable |
+| Substrate template | Refresh when image **or** command differs; worker-pod accounting boundary |
+| Driver | `workload_success` then cleanup; persist raw idle samples + coverage |
+| Matrix + gate | Emit `validation_gate.json`; require matching git/image/config/env PASS gate for repeats; refuse `validation` with `REPEATS>1` |
+| Acceptance | Ordering, non-empty assertions, lifecycle/resource/provenance; separate workload vs measurement completeness |
+| Resources | Segment on cgroup identity / resets / missing samples; report coverage; no zero-fill |
 
 ## Offline tests
 
+Initial integration commit tests (historical): 54 OK — see `offline_unittest.log`.
+
+Review-fix suite (this update):
+
 ```text
 PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
-→ Ran 54 tests … OK
+→ Ran 64 tests … OK
 bash -n benchmark/scripts/run_controlled_matrix.sh → OK
 shellcheck → not installed on this host
 ```
 
-Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest.log`
+Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_review_fixes.log`
 
 ## Live validation
 
 **BLOCKED** — no authorized Grid'5000 Kubernetes context on this host:
 
 - `kubectl` missing; `/etc/kubernetes/admin.conf` absent
-- `oarstat -u` shows no active job for this user
-- Nodes `abacus1-{1..5}` Alive but no reservation/control-plane owned here
+- no active OAR job for this user on the control host used for offline work
 
 Do **not** start a new reservation without authorization.
 
-### Resume commands (on authorized control plane)
+### Immediate priority after merge review
+
+Authorized live validation of **Native Pod** and **Substrate** in **reference** then
+**idle**, using the frozen GHCR config. Coordinate Agent Sandbox with Natalia.
 
 ```bash
 cd ~/Agent_Sandbox
@@ -65,14 +72,14 @@ CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml
 OUT_ROOT="results/scenario_a_ghcr_validation_$(date -u +%Y%m%dT%H%M%SZ)"
 PRESERVE_DIR="$HOME/preserve/scenario_a_ghcr_validation"
 
-# Preflight then sequential NP/Substrate (Agent Sandbox with Natalia):
 PLATFORMS="native_pod substrate" MODES="reference idle" \
   STOP_ON_FAIL=1 PRESERVE_DIR="$PRESERVE_DIR" OUT_ROOT="$OUT_ROOT" \
   ./benchmark/scripts/run_controlled_matrix.sh validation
 ```
 
-Inspect each `*.acceptance.json` before continuing. Do not set
-`APPROVE_REPEATS=1` until the validation gate is PASS.
+Inspect each `*.acceptance.json` and `validation_gate.json`. Do **not** set
+`APPROVE_REPEATS=1` / `VALIDATION_GATE_REPORT=...` until the gate is PASS for the
+same git SHA, image digest, config hash, and environment.
 
 ## Status matrix
 
@@ -80,9 +87,9 @@ Inspect each `*.acceptance.json` before continuing. Do not set
 | --- | --- | --- | --- |
 | Status-API launch paths (NP/Substrate/AS) | yes | yes | no (BLOCKED) |
 | Config / provenance / trace verify | yes | yes | no |
-| Cleanup vs success + NotFound reclaim | yes | yes | no |
-| Matrix runner + acceptance checker | yes | yes (incl. dry-run) | no |
-| Measurement integral / reset handling | yes | yes | no |
+| Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | no |
+| Matrix runner + acceptance + repeat gate | yes | yes | no |
+| Raw idle samples + identity-safe integrals | yes | yes | no |
 | NP/Substrate four-cell validation | — | — | BLOCKED |
 | Agent Sandbox validation | coordinate with Natalia | — | not started |
 | 50-run campaign | intentionally not started | — | — |

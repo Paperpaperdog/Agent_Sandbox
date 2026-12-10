@@ -19,7 +19,11 @@ from benchmark.adapters.workload_launch import (
     resolve_container_command,
     resolve_cpu_memory,
 )
-from benchmark.metrics.cgroup_sample import sample_native_pod_resources
+from benchmark.metrics.cgroup_sample import (
+    probe_pod_cgroup_reclaim,
+    resolve_pod_placement,
+    sample_native_pod_resources,
+)
 from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
 
 
@@ -65,8 +69,10 @@ class AgentSandboxAdapter:
         poll_interval_s: float = 0.5,
         ready_timeout_s: float = 180.0,
         delete_timeout_s: float = 60.0,
+        reclaim_timeout_s: float = 120.0,
         kubeconfig: Optional[str] = None,
         context: Optional[str] = None,
+        ssh_user: str = "root",
     ) -> None:
         if not namespace.strip():
             raise ValueError("namespace must not be empty")
@@ -81,8 +87,18 @@ class AgentSandboxAdapter:
         self.poll_interval_s = poll_interval_s
         self.ready_timeout_s = ready_timeout_s
         self.delete_timeout_s = delete_timeout_s
+        self.reclaim_timeout_s = reclaim_timeout_s
         self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
         self.context = context
+        self.ssh_user = ssh_user
+
+    def _kubectl_base(self) -> list[str]:
+        cmd = ["kubectl"]
+        if self.kubeconfig:
+            cmd += ["--kubeconfig", self.kubeconfig]
+        if self.context:
+            cmd += ["--context", self.context]
+        return cmd
 
     def _kubectl(
         self,
@@ -91,12 +107,7 @@ class AgentSandboxAdapter:
         input_text: Optional[str] = None,
         timeout_s: float = 30.0,
     ) -> subprocess.CompletedProcess[str]:
-        cmd = ["kubectl"]
-        if self.kubeconfig:
-            cmd += ["--kubeconfig", self.kubeconfig]
-        if self.context:
-            cmd += ["--context", self.context]
-        cmd.extend(args)
+        cmd = [*self._kubectl_base(), *args]
         result = subprocess.run(
             cmd,
             input=input_text,
@@ -125,14 +136,18 @@ class AgentSandboxAdapter:
         return data
 
     def _pod_name(self, handle: LogicalHandle) -> str:
-        data = self._kubectl_json(
-            "get",
-            "sandbox",
-            handle.meta["sandbox"],
-            "-n",
-            handle.meta["namespace"],
-        )
-        selector = (data.get("status") or {}).get("selector")
+        selector = handle.meta.get("pod_selector")
+        if not isinstance(selector, str) or not selector.strip():
+            data = self._kubectl_json(
+                "get",
+                "sandbox",
+                handle.meta["sandbox"],
+                "-n",
+                handle.meta["namespace"],
+            )
+            selector = (data.get("status") or {}).get("selector")
+            if isinstance(selector, str) and selector.strip():
+                handle.meta["pod_selector"] = selector
         if not isinstance(selector, str) or not selector.strip():
             raise RuntimeError(
                 f"Sandbox {handle.identity} has no pod selector in status"
@@ -284,6 +299,14 @@ class AgentSandboxAdapter:
         try:
             sandbox = self._wait_ready(sandbox_name)
             handle.meta["pod_selector"] = (sandbox.get("status") or {}).get("selector")
+            pod_name = self._pod_name(handle)
+            handle.meta["pod"] = pod_name
+            place = resolve_pod_placement(
+                self._kubectl_base(), namespace, pod_name
+            )
+            handle.meta["pod_uid"] = place.get("uid") or ""
+            handle.meta["node_name"] = place.get("node_name") or ""
+            handle.meta["node_ip"] = place.get("node_ip") or ""
             return handle
         except Exception:
             self.release(handle)
@@ -506,11 +529,12 @@ class AgentSandboxAdapter:
         }
 
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
-        pod_name = self._pod_name(handle)
+        pod_name = str(handle.meta.get("pod") or self._pod_name(handle))
         sample = sample_native_pod_resources(
-            ["kubectl"],
+            self._kubectl_base(),
             str(handle.meta["namespace"]),
             pod_name,
+            ssh_user=self.ssh_user,
         )
         if (
             "cpu_usage_seconds" not in sample
@@ -524,37 +548,50 @@ class AgentSandboxAdapter:
         self.release_with_reclaim(handle)
 
     def release_with_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
+        namespace = str(handle.meta["namespace"])
         pod_name = handle.meta.get("pod")
         if not pod_name:
             try:
                 pod_name = self._pod_name(handle)
             except RuntimeError:
                 pod_name = None
+        uid = str(handle.meta.get("pod_uid") or "")
+        node = str(handle.meta.get("node_ip") or handle.meta.get("node_name") or "")
+        # Resolve placement before delete when identity is incomplete.
+        if pod_name and (not uid or not node):
+            place = resolve_pod_placement(self._kubectl_base(), namespace, str(pod_name))
+            uid = uid or str(place.get("uid") or "")
+            node = node or str(place.get("node_ip") or place.get("node_name") or "")
+
         deleted = self._kubectl(
             "delete",
             "sandbox",
             handle.meta["sandbox"],
             "-n",
-            handle.meta["namespace"],
+            namespace,
             "--wait=true",
             f"--timeout={int(self.delete_timeout_s)}s",
             check=False,
             timeout_s=self.delete_timeout_s + 10,
         )
-        if deleted.returncode != 0 and "not found" not in deleted.stderr.casefold():
+        if deleted.returncode != 0 and not kubectl_not_found(deleted):
             raise RuntimeError(f"Sandbox deletion failed: {deleted.stderr.strip()}")
-        # Logical deletion of the Sandbox CR is separate from Pod absence and
-        # from physical cgroup reclaim (which this adapter cannot prove here).
         logical_deleted = deleted.returncode == 0 or kubectl_not_found(deleted)
+        result: Dict[str, Any] = {
+            "logical_deleted": logical_deleted,
+            "pod_reclaimed": None,
+            "physically_reclaimed": None,
+            "pod": pod_name,
+            "uid": uid,
+            "node": node,
+        }
         if not logical_deleted:
-            return {
-                "logical_deleted": False,
-                "pod_reclaimed": None,
-                "physically_reclaimed": None,
-                "error": "sandbox_delete_api_failure",
-                "unavailable_reason": "delete_api_or_transport_failure",
-                "delete_stderr": (deleted.stderr or "")[:300],
-            }
+            result["error"] = "sandbox_delete_api_failure"
+            result["unavailable_reason"] = "delete_api_or_transport_failure"
+            result["delete_stderr"] = (deleted.stderr or "")[:300]
+            return result
+
+        pod_gone = False
         if pod_name:
             deadline = time.monotonic() + self.delete_timeout_s
             last_get_error = ""
@@ -564,32 +601,41 @@ class AgentSandboxAdapter:
                     "pod",
                     str(pod_name),
                     "-n",
-                    handle.meta["namespace"],
+                    namespace,
                     check=False,
                 )
                 if kubectl_not_found(pod):
-                    return {
-                        "logical_deleted": True,
-                        "pod_reclaimed": True,
-                        # Pod NotFound ≠ proven cgroup reclaim.
-                        "physically_reclaimed": None,
-                        "unavailable_reason": "cgroup_reclaim_not_observed",
-                    }
+                    pod_gone = True
+                    break
                 if pod.returncode != 0:
                     last_get_error = (pod.stderr or pod.stdout or "").strip()[:300]
-                    # Do not treat API/SSH failures as proof the pod is gone.
                 time.sleep(
                     min(self.poll_interval_s, max(0.0, deadline - time.monotonic()))
                 )
-            return {
-                "logical_deleted": True,
-                "pod_reclaimed": False,
-                "physically_reclaimed": False,
-                "error": last_get_error or f"Pod {pod_name} still exists after deletion timeout",
-            }
-        return {
-            "logical_deleted": True,
-            "pod_reclaimed": None,
-            "physically_reclaimed": None,
-            "unavailable_reason": "pod_identity_unavailable",
-        }
+            result["pod_reclaimed"] = pod_gone
+            if not pod_gone:
+                result["physically_reclaimed"] = False
+                result["error"] = (
+                    last_get_error or f"Pod {pod_name} still exists after deletion timeout"
+                )
+                return result
+        else:
+            result["unavailable_reason"] = "pod_identity_unavailable"
+            return result
+
+        # Pod NotFound is necessary but not sufficient for physical reclaim.
+        if not uid or not node:
+            result["physically_reclaimed"] = None
+            result["unavailable_reason"] = "missing_node_or_uid_for_cgroup_check"
+            return result
+
+        probe = probe_pod_cgroup_reclaim(node, uid, ssh_user=self.ssh_user)
+        result["physically_reclaimed"] = probe.get("physically_reclaimed")
+        result["cgroup_present"] = probe.get("cgroup_present")
+        if probe.get("unavailable_reason"):
+            result["unavailable_reason"] = probe["unavailable_reason"]
+        if probe.get("probe_stderr"):
+            result["probe_stderr"] = probe["probe_stderr"]
+        if probe.get("cgroup_path"):
+            result["cgroup_path"] = probe["cgroup_path"]
+        return result

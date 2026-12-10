@@ -1,0 +1,186 @@
+"""Validation-gate checks before repeated Scenario A experiments."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Sequence
+
+
+DEFAULT_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
+DEFAULT_MODES = ("reference", "idle")
+
+
+@dataclass
+class GateCheckResult:
+    ok: bool
+    reasons: List[str] = field(default_factory=list)
+    expected_cells: List[str] = field(default_factory=list)
+    observed_cells: List[str] = field(default_factory=list)
+    details: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def config_sha256(path: Path | str) -> str:
+    data = Path(path).read_bytes()
+    return hashlib.sha256(data).hexdigest()
+
+
+def git_head_sha(repo: Path | str | None = None) -> str:
+    root = Path(repo) if repo is not None else Path.cwd()
+    proc = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return ""
+    return (proc.stdout or "").strip()
+
+
+def expected_cell_ids(
+    platforms: Sequence[str],
+    modes: Sequence[str],
+    *,
+    session: int = 1,
+) -> List[str]:
+    return [f"{p}_{m}_s{session}" for p in platforms for m in modes]
+
+
+def build_validation_gate_document(
+    *,
+    matrix_report: Mapping[str, Any],
+    matrix_meta: Mapping[str, Any],
+    git_sha: str,
+    image: str,
+    config_path: str,
+    config_digest: str,
+    platforms: Sequence[str],
+    modes: Sequence[str],
+    environment: Mapping[str, Any],
+) -> Dict[str, Any]:
+    cells = []
+    for row in matrix_report.get("runs") or []:
+        run_dir = str(row.get("run_dir") or "")
+        name = Path(run_dir).name
+        cells.append(
+            {
+                "cell": name,
+                "verdict": (row.get("acceptance") or {}).get("verdict"),
+                "exit_code": row.get("exit_code"),
+                "run_dir": run_dir,
+            }
+        )
+    return {
+        "schema": "scenario_a_validation_gate_v1",
+        "gate_pass": bool(matrix_report.get("gate_pass")),
+        "git_sha": git_sha,
+        "image": image,
+        "config": config_path,
+        "config_sha256": config_digest,
+        "platforms": list(platforms),
+        "modes": list(modes),
+        "expected_cell_count": len(platforms) * len(modes),
+        "cells": cells,
+        "environment": dict(environment),
+        "matrix_campaign": matrix_report.get("campaign"),
+        "finished_utc": matrix_report.get("finished_utc"),
+        "matrix_meta": {
+            "hostname": matrix_meta.get("hostname"),
+            "kubeconfig": matrix_meta.get("kubeconfig"),
+            "workload_variant": matrix_meta.get("workload_variant"),
+        },
+    }
+
+
+def verify_validation_gate(
+    gate_path: Path | str,
+    *,
+    git_sha: str,
+    image: str,
+    config_path: str,
+    config_digest: str,
+    platforms: Sequence[str],
+    modes: Sequence[str],
+    environment: Mapping[str, Any],
+    require_session: int = 1,
+) -> GateCheckResult:
+    """Require a complete PASS gate matching code, image, config, and environment."""
+    path = Path(gate_path)
+    reasons: List[str] = []
+    expected = expected_cell_ids(platforms, modes, session=require_session)
+    if not path.exists():
+        return GateCheckResult(
+            ok=False,
+            reasons=["validation_gate_report_missing"],
+            expected_cells=expected,
+        )
+    try:
+        doc = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return GateCheckResult(
+            ok=False,
+            reasons=["validation_gate_report_invalid_json"],
+            expected_cells=expected,
+        )
+
+    if not doc.get("gate_pass"):
+        reasons.append("validation_gate_not_pass")
+    if doc.get("schema") != "scenario_a_validation_gate_v1":
+        reasons.append("validation_gate_schema_mismatch")
+    if str(doc.get("git_sha") or "") != str(git_sha):
+        reasons.append(
+            f"git_sha_mismatch: gate={doc.get('git_sha')!r} current={git_sha!r}"
+        )
+    if str(doc.get("image") or "") != str(image):
+        reasons.append("image_digest_mismatch")
+    if str(doc.get("config_sha256") or "") != str(config_digest):
+        reasons.append("config_sha256_mismatch")
+    if list(doc.get("platforms") or []) != list(platforms):
+        reasons.append("platforms_mismatch")
+    if list(doc.get("modes") or []) != list(modes):
+        reasons.append("modes_mismatch")
+
+    env = doc.get("environment") or {}
+    for key in ("hostname", "kubeconfig"):
+        if str(env.get(key) or "") != str(environment.get(key) or ""):
+            reasons.append(f"environment_{key}_mismatch")
+
+    cells = doc.get("cells") or []
+    observed = [str(c.get("cell") or "") for c in cells]
+    by_cell = {str(c.get("cell") or ""): c for c in cells}
+    for cell_id in expected:
+        row = by_cell.get(cell_id)
+        if row is None:
+            reasons.append(f"missing_cell:{cell_id}")
+            continue
+        if row.get("verdict") != "PASS":
+            reasons.append(f"cell_not_pass:{cell_id}:{row.get('verdict')}")
+        if row.get("exit_code") not in (0, None):
+            # None tolerated only if verdict already PASS with recorded evidence.
+            if row.get("exit_code") not in (0,):
+                reasons.append(f"cell_nonzero_exit:{cell_id}:{row.get('exit_code')}")
+    if len(expected) != len(set(observed) & set(expected)):
+        # already covered missing cells; also catch extras silently
+        pass
+    if int(doc.get("expected_cell_count") or 0) != len(expected):
+        reasons.append("expected_cell_count_mismatch")
+
+    return GateCheckResult(
+        ok=not reasons,
+        reasons=reasons,
+        expected_cells=expected,
+        observed_cells=observed,
+        details={
+            "gate_path": str(path),
+            "gate_git_sha": doc.get("git_sha"),
+            "gate_image": doc.get("image"),
+            "gate_config_sha256": doc.get("config_sha256"),
+        },
+    )

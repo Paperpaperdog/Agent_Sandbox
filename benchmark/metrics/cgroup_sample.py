@@ -125,9 +125,12 @@ exit 0
             "ssh_rc": proc.returncode,
             "raw": text[:500],
         }
+    cgroup_path = path_m.group(1) if path_m else ""
     out: Dict[str, Any] = {
         "source": "cgroup_v2_ssh",
-        "cgroup_path": path_m.group(1) if path_m else "",
+        "cgroup_path": cgroup_path,
+        "cgroup_identity": f"{pod_uid}:{cgroup_path}" if cgroup_path else str(pod_uid),
+        "uid": pod_uid,
     }
     if usage_m:
         out["cpu_usage_seconds"] = int(usage_m.group(1)) / 1_000_000.0
@@ -153,6 +156,32 @@ def sample_native_pod_resources(
 def cgroup_path_exists(
     node: str, pod_uid: str, ssh_user: str = "root"
 ) -> bool:
+    """Return True iff the pod cgroup directory is present.
+
+    Prefer :func:`probe_pod_cgroup_reclaim` when SSH failures must not be
+    interpreted as reclaim success.
+    """
+    probe = probe_pod_cgroup_reclaim(node, pod_uid, ssh_user=ssh_user)
+    return bool(probe.get("cgroup_present"))
+
+
+def probe_pod_cgroup_reclaim(
+    node: str, pod_uid: str, ssh_user: str = "root"
+) -> Dict[str, Any]:
+    """Passive reclaim probe: distinguish absent cgroup vs SSH/API failure.
+
+    Returns:
+      physically_reclaimed: True if cgroup absent, False if present,
+        None if evidence unavailable.
+      cgroup_present: True/False/None
+      unavailable_reason: set when evidence cannot be established
+    """
+    if not node or not pod_uid:
+        return {
+            "physically_reclaimed": None,
+            "cgroup_present": None,
+            "unavailable_reason": "missing_node_or_uid_for_cgroup_check",
+        }
     script = f"""set -euo pipefail
 POD_UID='{pod_uid}'
 for candidate in \
@@ -161,8 +190,40 @@ for candidate in \
   "/sys/fs/cgroup/kubepods/burstable/pod$POD_UID" \
   "/sys/fs/cgroup/kubepods/besteffort/pod$POD_UID"
 do
-  [[ -d "$candidate" ]] && exit 0
+  if [[ -d "$candidate" ]]; then
+    echo "cgroup_present=1"
+    echo "path=$candidate"
+    exit 0
+  fi
 done
-exit 1
+echo "cgroup_present=0"
+exit 0
 """
-    return ssh_bash(node, script, ssh_user=ssh_user).returncode == 0
+    proc = ssh_bash(node, script, ssh_user=ssh_user)
+    text = f"{proc.stdout or ''}\n{proc.stderr or ''}"
+    if proc.returncode != 0:
+        return {
+            "physically_reclaimed": None,
+            "cgroup_present": None,
+            "unavailable_reason": "ssh_or_probe_failure",
+            "ssh_rc": proc.returncode,
+            "probe_stderr": text.strip()[:300],
+        }
+    if "cgroup_present=1" in text:
+        path_m = re.search(r"path=(\S+)", text)
+        return {
+            "physically_reclaimed": False,
+            "cgroup_present": True,
+            "cgroup_path": path_m.group(1) if path_m else "",
+        }
+    if "cgroup_present=0" in text:
+        return {
+            "physically_reclaimed": True,
+            "cgroup_present": False,
+        }
+    return {
+        "physically_reclaimed": None,
+        "cgroup_present": None,
+        "unavailable_reason": "ssh_or_probe_failure",
+        "probe_stderr": text.strip()[:300],
+    }

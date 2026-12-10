@@ -1,4 +1,4 @@
-"""Offline tests for Scenario A acceptance checker and matrix expansion."""
+"""Offline tests for Scenario A acceptance checker, gate, and matrix expansion."""
 
 from __future__ import annotations
 
@@ -8,6 +8,11 @@ import unittest
 from pathlib import Path
 
 from benchmark.validation.acceptance import evaluate_events, evaluate_run_dir
+from benchmark.validation.gate import (
+    build_validation_gate_document,
+    expected_cell_ids,
+    verify_validation_gate,
+)
 
 
 def _evt(name: str, **payload: object) -> dict:
@@ -22,16 +27,39 @@ def _terminal(step: int, exit_code: int = 0) -> dict:
     )
 
 
+def _verify(cycle: int) -> dict:
+    return _evt(
+        "verify",
+        cycle=cycle,
+        results=[
+            {"assertion_id": f"A_cycle_{cycle}_a", "ok": True},
+            {"assertion_id": f"A_cycle_{cycle}_b", "ok": True},
+        ],
+    )
+
+
 def _successful_reference_events(*, physical: bool | None = True) -> list[dict]:
     events = [
         _evt("run_begin"),
+        _evt(
+            "acquire",
+            meta={
+                "image": "ghcr.io/example/img@sha256:abc",
+                "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            },
+        ),
         _evt("trace_sha256_verify", ok=True, actual="abc", expected="abc"),
-        _evt("acquire"),
+        _evt("lifecycle_observe", where="post_acquire", snapshot={"exists": True}),
+        _evt(
+            "resource_sample",
+            where="post_acquire",
+            sample={"source": "cgroup_v2_ssh", "cpu_usage_seconds": 1.0, "cgroup_identity": "u1:/cg"},
+        ),
     ]
-    for step in (4, 8, 12, 15):
-        events.append(_evt("replay_submit", end=step))
+    for idx, step in enumerate((4, 8, 12, 15), start=1):
+        events.append(_evt("replay_submit", end=step, cycle=idx))
         events.append(_terminal(step))
-        events.append(_evt("verify", cycle=step // 4, results=[{"ok": True}]))
+        events.append(_verify(idx))
     events.append(_evt("workload_success"))
     events.append(
         _evt(
@@ -55,11 +83,57 @@ def _successful_reference_events(*, physical: bool | None = True) -> list[dict]:
     return events
 
 
+def _idle_extras() -> list[dict]:
+    extras: list[dict] = []
+    for _ in range(3):
+        extras.append(_evt("idle_begin", seconds=243))
+        extras.append(
+            _evt(
+                "idle_end",
+                measured_seconds=243.0,
+                requested_seconds=243.0,
+                raw_resource_samples=[
+                    {
+                        "t_mono": 0.0,
+                        "cpu_usage_seconds": 1.0,
+                        "memory_bytes": 1e9,
+                        "source": "cgroup_v2_ssh",
+                        "cgroup_identity": "u1:/cg",
+                    },
+                    {
+                        "t_mono": 243.0,
+                        "cpu_usage_seconds": 1.2,
+                        "memory_bytes": 1e9,
+                        "source": "cgroup_v2_ssh",
+                        "cgroup_identity": "u1:/cg",
+                    },
+                ],
+                measurement_coverage={
+                    "span_seconds": 243.0,
+                    "valid_cpu_seconds": 243.0,
+                    "valid_memory_seconds": 243.0,
+                    "cpu_coverage_ratio": 1.0,
+                    "memory_coverage_ratio": 1.0,
+                    "skipped_interval_count": 0,
+                },
+                resource_integrals={"cpu_seconds": 0.2, "memory_gib_seconds": 243.0},
+            )
+        )
+        extras.append(_evt("lifecycle_observe", where="idle_window", snapshot={"exists": True}))
+        extras.append(_evt("post_idle_checkpoint_verification_latency", duration_s=1.0))
+        extras.append(_evt("post_idle_followup_total", duration_s=2.0))
+        extras.append(_evt("post_idle_to_next_replay_completion", duration_s=3.0))
+        extras.append(_verify(1))
+    return extras
+
+
 class AcceptanceTests(unittest.TestCase):
     def test_pass_reference(self) -> None:
         result = evaluate_events(_successful_reference_events(), mode="reference", exit_code=0)
-        self.assertEqual(result.verdict, "PASS")
+        self.assertEqual(result.verdict, "PASS", result.reasons)
         self.assertEqual(result.reasons, [])
+        self.assertTrue(result.checks["workload_correctness"]["ok"])
+        self.assertTrue(result.checks["measurement_completeness"]["ok"])
 
     def test_fail_wrong_completed_step(self) -> None:
         events = _successful_reference_events()
@@ -74,11 +148,21 @@ class AcceptanceTests(unittest.TestCase):
         events = _successful_reference_events()
         for e in events:
             if e["name"] == "verify":
-                e["payload"]["results"] = [{"ok": False, "assertion_id": "A_x"}]
+                e["payload"]["results"] = [{"assertion_id": "A_x", "ok": False}]
                 break
         result = evaluate_events(events, mode="reference", exit_code=0)
         self.assertEqual(result.verdict, "FAIL")
         self.assertIn("verify_assertion_failed", result.reasons)
+
+    def test_fail_empty_assertion_results(self) -> None:
+        events = _successful_reference_events()
+        for e in events:
+            if e["name"] == "verify":
+                e["payload"]["results"] = []
+                break
+        result = evaluate_events(events, mode="reference", exit_code=0)
+        self.assertEqual(result.verdict, "FAIL")
+        self.assertIn("verify_results_missing_or_empty", result.reasons)
 
     def test_fail_cleanup_logical(self) -> None:
         events = _successful_reference_events()
@@ -102,10 +186,21 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(result.verdict, "BLOCKED")
         self.assertIn("physical_reclaim_evidence_unavailable", result.reasons)
 
+    def test_blocked_missing_measurement_evidence(self) -> None:
+        events = [
+            e
+            for e in _successful_reference_events()
+            if e["name"] not in {"lifecycle_observe", "resource_sample"}
+        ]
+        result = evaluate_events(events, mode="reference", exit_code=0)
+        self.assertEqual(result.verdict, "BLOCKED")
+        self.assertTrue(result.checks["workload_correctness"]["ok"])
+        self.assertFalse(result.checks["measurement_completeness"]["ok"])
+
     def test_blocked_missing_trace_evidence(self) -> None:
         events = [e for e in _successful_reference_events() if e["name"] != "trace_sha256_verify"]
         result = evaluate_events(events, mode="reference", exit_code=0)
-        self.assertIn(result.verdict, {"BLOCKED", "FAIL"})
+        self.assertEqual(result.verdict, "BLOCKED")
         self.assertTrue(any("trace_sha256_verify_missing" in r for r in result.reasons))
 
     def test_fail_incomplete_logs_nonzero_exit(self) -> None:
@@ -113,23 +208,38 @@ class AcceptanceTests(unittest.TestCase):
         result = evaluate_events(events, mode="reference", exit_code=1)
         self.assertEqual(result.verdict, "FAIL")
 
-    def test_idle_requires_three_windows_and_latency_metrics(self) -> None:
+    def _one_idle_window(self) -> list[dict]:
+        window: list[dict] = []
+        for item in _idle_extras():
+            window.append(item)
+            if item["name"] == "verify":
+                break
+        return window
+
+    def test_idle_requires_raw_samples_and_latency_metrics(self) -> None:
         events = _successful_reference_events()
-        # Reference events lack idle metrics → FAIL for idle mode.
         result = evaluate_events(events, mode="idle", exit_code=0)
         self.assertEqual(result.verdict, "FAIL")
         self.assertTrue(any("idle_window_count" in r for r in result.reasons))
 
-        for _ in range(3):
-            events.append(_evt("idle_begin", seconds=243))
-            events.append(_evt("idle_end", measured_seconds=243.0, requested_seconds=243.0))
-            events.append(_evt("post_idle_checkpoint_verification_latency", duration_s=1.0))
-            events.append(_evt("post_idle_followup_total", duration_s=2.0))
-            events.append(_evt("post_idle_to_next_replay_completion", duration_s=3.0))
-            events.append(_evt("verify", cycle=1, results=[{"ok": True}]))
-        # Add 3 more verifies to reach >=7
-        # already added 3; reference had 4 → 7
-        result = evaluate_events(events, mode="idle", exit_code=0)
+        head: list[dict] = []
+        tail: list[dict] = []
+        body: list[dict] = []
+        for e in events:
+            if e["name"] in {"workload_success", "release", "run_success"}:
+                tail.append(e)
+            elif e["name"] in {"replay_submit", "replay_terminal", "verify"}:
+                body.append(e)
+            else:
+                head.append(e)
+        cycles = [body[i : i + 3] for i in range(0, len(body), 3)]
+        ordered = list(head)
+        ordered.extend(cycles[0])
+        for cycle_events in cycles[1:]:
+            ordered.extend(self._one_idle_window())
+            ordered.extend(cycle_events)
+        ordered.extend(tail)
+        result = evaluate_events(ordered, mode="idle", exit_code=0)
         self.assertEqual(result.verdict, "PASS", result.reasons)
 
     def test_evaluate_run_dir_reads_files(self) -> None:
@@ -140,21 +250,165 @@ class AcceptanceTests(unittest.TestCase):
             (run_dir / "events.jsonl").write_text(
                 "\n".join(json.dumps(e) for e in events) + "\n"
             )
-            (run_dir / "run_meta.json").write_text(json.dumps({"mode": "reference"}))
+            (run_dir / "run_meta.json").write_text(
+                json.dumps(
+                    {
+                        "mode": "reference",
+                        "image": "ghcr.io/example/img@sha256:abc",
+                        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+                    }
+                )
+            )
             Path(str(run_dir) + ".exit_code").write_text("0\n")
             result = evaluate_run_dir(run_dir)
-            self.assertEqual(result.verdict, "PASS")
+            self.assertEqual(result.verdict, "PASS", result.reasons)
 
     def test_matrix_combo_expansion(self) -> None:
         platforms = ["native_pod", "substrate", "agent_sandbox"]
         modes = ["reference", "idle"]
-        combos = [f"{p} {m}" for p in platforms for m in modes]
+        combos = expected_cell_ids(platforms, modes)
         self.assertEqual(len(combos), 6)
-        self.assertEqual(combos[0], "native_pod reference")
-        self.assertEqual(combos[-1], "agent_sandbox idle")
-        # Future platforms are named but not silently mixed into defaults.
-        future = ["opensandbox_batch", "opensandbox_fast"]
-        self.assertTrue(set(future).isdisjoint(platforms))
+        self.assertEqual(combos[0], "native_pod_reference_s1")
+        self.assertEqual(combos[-1], "agent_sandbox_idle_s1")
+
+
+class MatrixScriptGateTests(unittest.TestCase):
+    def test_validation_phase_refuses_multiple_repeats(self) -> None:
+        import os
+        import subprocess
+
+        root = Path(__file__).resolve().parents[2]
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(root)
+        proc = subprocess.run(
+            ["bash", str(root / "benchmark/scripts/run_controlled_matrix.sh"), "validation", "2"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("validation phase forbids REPEATS>1", proc.stderr)
+
+    def test_pilot_refuses_without_gate_report(self) -> None:
+        import os
+        import subprocess
+
+        root = Path(__file__).resolve().parents[2]
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(root)
+        env["APPROVE_REPEATS"] = "1"
+        env.pop("VALIDATION_GATE_REPORT", None)
+        proc = subprocess.run(
+            ["bash", str(root / "benchmark/scripts/run_controlled_matrix.sh"), "pilot", "2"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("VALIDATION_GATE_REPORT", proc.stderr)
+
+
+class GateTests(unittest.TestCase):
+    def test_gate_requires_ten_cell_pass_and_matching_provenance(self) -> None:
+        platforms = ["native_pod", "substrate", "agent_sandbox"]
+        modes = ["reference", "idle"]
+        cells = []
+        for cell in expected_cell_ids(platforms, modes):
+            cells.append(
+                {
+                    "cell": cell,
+                    "verdict": "PASS",
+                    "exit_code": 0,
+                    "run_dir": f"/tmp/{cell}",
+                }
+            )
+        gate = {
+            "schema": "scenario_a_validation_gate_v1",
+            "gate_pass": True,
+            "git_sha": "abc123",
+            "image": "img@sha256:1",
+            "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+            "config_sha256": "cfghash",
+            "platforms": platforms,
+            "modes": modes,
+            "expected_cell_count": 6,
+            "cells": cells,
+            "environment": {"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "validation_gate.json"
+            path.write_text(json.dumps(gate))
+            ok = verify_validation_gate(
+                path,
+                git_sha="abc123",
+                image="img@sha256:1",
+                config_path="benchmark/configs/scenario_a_ghcr_status_api.yaml",
+                config_digest="cfghash",
+                platforms=platforms,
+                modes=modes,
+                environment={"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+            )
+            self.assertTrue(ok.ok, ok.reasons)
+
+            bad = verify_validation_gate(
+                path,
+                git_sha="different",
+                image="img@sha256:1",
+                config_path="benchmark/configs/scenario_a_ghcr_status_api.yaml",
+                config_digest="cfghash",
+                platforms=platforms,
+                modes=modes,
+                environment={"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+            )
+            self.assertFalse(bad.ok)
+            self.assertTrue(any("git_sha_mismatch" in r for r in bad.reasons))
+
+            gate["cells"][0]["verdict"] = "BLOCKED"
+            gate["gate_pass"] = False
+            path.write_text(json.dumps(gate))
+            incomplete = verify_validation_gate(
+                path,
+                git_sha="abc123",
+                image="img@sha256:1",
+                config_path="benchmark/configs/scenario_a_ghcr_status_api.yaml",
+                config_digest="cfghash",
+                platforms=platforms,
+                modes=modes,
+                environment={"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+            )
+            self.assertFalse(incomplete.ok)
+            self.assertTrue(any("cell_not_pass" in r for r in incomplete.reasons))
+
+    def test_build_gate_document_from_matrix_report(self) -> None:
+        report = {
+            "gate_pass": True,
+            "campaign": "c1",
+            "finished_utc": "2026-01-01T00:00:00Z",
+            "runs": [
+                {
+                    "run_dir": "/tmp/native_pod_reference_s1",
+                    "exit_code": 0,
+                    "acceptance": {"verdict": "PASS"},
+                }
+            ],
+        }
+        doc = build_validation_gate_document(
+            matrix_report=report,
+            matrix_meta={"hostname": "h", "kubeconfig": "k"},
+            git_sha="g",
+            image="i",
+            config_path="c",
+            config_digest="d",
+            platforms=["native_pod"],
+            modes=["reference"],
+            environment={"hostname": "h", "kubeconfig": "k"},
+        )
+        self.assertEqual(doc["schema"], "scenario_a_validation_gate_v1")
+        self.assertEqual(doc["cells"][0]["cell"], "native_pod_reference_s1")
 
 
 if __name__ == "__main__":

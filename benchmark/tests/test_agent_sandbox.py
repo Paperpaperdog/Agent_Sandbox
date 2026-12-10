@@ -23,6 +23,15 @@ class AgentSandboxAdapterTests(unittest.TestCase):
                 "_wait_ready",
                 return_value={"status": {"selector": "agents.x-k8s.io/sandbox-name-hash=123"}},
             ),
+            patch.object(adapter, "_pod_name", return_value="sweperf-test-pod"),
+            patch(
+                "benchmark.adapters.agent_sandbox.resolve_pod_placement",
+                return_value={
+                    "uid": "uid-1",
+                    "node_name": "node-1",
+                    "node_ip": "10.0.0.1",
+                },
+            ),
         ):
             handle = adapter.acquire(
                 {
@@ -249,9 +258,89 @@ class AgentSandboxAdapterTests(unittest.TestCase):
         ):
             result = adapter.sample_resources(handle)
 
-        sample.assert_called_once_with(["kubectl"], "benchmark", "sweperf-test-pod")
+        sample.assert_called_once_with(
+            ["kubectl"], "benchmark", "sweperf-test-pod", ssh_user="root"
+        )
         self.assertEqual(result["cpu_usage_seconds"], 2.5)
         self.assertEqual(result["source"], "cgroup_v2_ssh")
+
+    def test_release_probes_cgroup_and_does_not_equate_pod_notfound(self) -> None:
+        adapter = AgentSandboxAdapter(namespace="benchmark", delete_timeout_s=0.01)
+        handle = LogicalHandle(
+            platform="agent_sandbox",
+            identity="benchmark/sweperf-test",
+            meta={
+                "namespace": "benchmark",
+                "sandbox": "sweperf-test",
+                "pod": "sweperf-test-pod",
+                "pod_uid": "uid-1",
+                "node_name": "node-1",
+                "node_ip": "10.0.0.1",
+            },
+        )
+
+        def fake_kubectl(*args: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if args and args[0] == "delete":
+                return subprocess.CompletedProcess(args, 0, "", "")
+            if args[:2] == ("get", "pod"):
+                return subprocess.CompletedProcess(
+                    args, 1, "", 'Error from server (NotFound): pods "sweperf-test-pod" not found'
+                )
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch(
+                "benchmark.adapters.agent_sandbox.probe_pod_cgroup_reclaim",
+                return_value={
+                    "physically_reclaimed": True,
+                    "cgroup_present": False,
+                },
+            ) as probe,
+        ):
+            result = adapter.release_with_reclaim(handle)
+
+        probe.assert_called_once_with("10.0.0.1", "uid-1", ssh_user="root")
+        self.assertTrue(result["logical_deleted"])
+        self.assertTrue(result["pod_reclaimed"])
+        self.assertTrue(result["physically_reclaimed"])
+
+    def test_release_ssh_failure_does_not_claim_physical_reclaim(self) -> None:
+        adapter = AgentSandboxAdapter(namespace="benchmark", delete_timeout_s=0.01)
+        handle = LogicalHandle(
+            platform="agent_sandbox",
+            identity="benchmark/sweperf-test",
+            meta={
+                "namespace": "benchmark",
+                "sandbox": "sweperf-test",
+                "pod": "sweperf-test-pod",
+                "pod_uid": "uid-1",
+                "node_ip": "10.0.0.1",
+            },
+        )
+
+        def fake_kubectl(*args: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if args and args[0] == "delete":
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(
+                args, 1, "", 'Error from server (NotFound): pods "x" not found'
+            )
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch(
+                "benchmark.adapters.agent_sandbox.probe_pod_cgroup_reclaim",
+                return_value={
+                    "physically_reclaimed": None,
+                    "cgroup_present": None,
+                    "unavailable_reason": "ssh_or_probe_failure",
+                },
+            ),
+        ):
+            result = adapter.release_with_reclaim(handle)
+        self.assertTrue(result["pod_reclaimed"])
+        self.assertIsNone(result["physically_reclaimed"])
+        self.assertEqual(result["unavailable_reason"], "ssh_or_probe_failure")
 
 
 if __name__ == "__main__":
