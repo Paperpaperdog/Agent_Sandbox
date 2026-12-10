@@ -186,7 +186,11 @@ def main() -> int:
             allow_auto_resume_sandbox=(experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME),
         )
     else:
-        platform_cfg = (cfg.get("platform") or {}).get("agent_sandbox") or {}
+        platform_cfg = dict((cfg.get("platform") or {}).get("agent_sandbox") or {})
+        if args.kubeconfig:
+            platform_cfg["kubeconfig"] = args.kubeconfig
+        # Prefer CLI image/digest_label over platform block when present.
+        platform_cfg.pop("image", None)
         adapter = AgentSandboxAdapter(**platform_cfg)
 
     idle_seconds = args.idle_seconds

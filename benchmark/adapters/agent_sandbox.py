@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -58,6 +59,8 @@ class AgentSandboxAdapter:
         poll_interval_s: float = 0.5,
         ready_timeout_s: float = 180.0,
         delete_timeout_s: float = 60.0,
+        kubeconfig: Optional[str] = None,
+        context: Optional[str] = None,
     ) -> None:
         if not namespace.strip():
             raise ValueError("namespace must not be empty")
@@ -72,6 +75,8 @@ class AgentSandboxAdapter:
         self.poll_interval_s = poll_interval_s
         self.ready_timeout_s = ready_timeout_s
         self.delete_timeout_s = delete_timeout_s
+        self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
+        self.context = context
 
     def _kubectl(
         self,
@@ -80,7 +85,12 @@ class AgentSandboxAdapter:
         input_text: Optional[str] = None,
         timeout_s: float = 30.0,
     ) -> subprocess.CompletedProcess[str]:
-        cmd = ["kubectl", *args]
+        cmd = ["kubectl"]
+        if self.kubeconfig:
+            cmd += ["--kubeconfig", self.kubeconfig]
+        if self.context:
+            cmd += ["--context", self.context]
+        cmd.extend(args)
         result = subprocess.run(
             cmd,
             input=input_text,

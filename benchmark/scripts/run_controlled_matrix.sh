@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Sequential Scenario A controlled matrix on one reservation.
 # Usage:
-#   ./benchmark/scripts/run_controlled_matrix.sh validation
-#   ./benchmark/scripts/run_controlled_matrix.sh pilot 5
+#   CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml \
+#     ./benchmark/scripts/run_controlled_matrix.sh validation
+#   CONFIG=... OUT_ROOT=results/pilot ./benchmark/scripts/run_controlled_matrix.sh pilot 5
+#
+# After each session, results are rsync'd to PRESERVE_DIR (if set) so walltime
+# cannot wipe the only copy.
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -16,15 +20,15 @@ if [[ "$PHASE" == "pilot" && $# -lt 2 ]]; then
   REPEATS=5
 fi
 
-CONFIG=${CONFIG:-benchmark/configs/scenario_a_regen.yaml}
+CONFIG=${CONFIG:-benchmark/configs/scenario_a_ghcr_status_api.yaml}
 OUT_ROOT=${OUT_ROOT:-results/controlled_$(date -u +%Y%m%dT%H%M%SZ)}
+PRESERVE_DIR=${PRESERVE_DIR:-}
 mkdir -p "$OUT_ROOT"
-META="$OUT_ROOT/matrix_meta.json"
 
 python3 - <<PY
 import json, os, platform, subprocess, time
 from pathlib import Path
-out = Path(os.environ["OUT_ROOT"]) if False else Path("$OUT_ROOT")
+out = Path("$OUT_ROOT")
 meta = {
   "phase": "$PHASE",
   "repeats": int("$REPEATS"),
@@ -32,6 +36,8 @@ meta = {
   "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
   "hostname": platform.node(),
   "kubeconfig": os.environ.get("KUBECONFIG"),
+  "preserve_dir": "$PRESERVE_DIR" or None,
+  "platforms": ["native_pod", "substrate", "agent_sandbox"],
 }
 try:
   ver = subprocess.check_output(["kubectl","version","-o","json"], text=True)
@@ -41,6 +47,15 @@ except Exception as exc:
 (out / "matrix_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
 print(json.dumps(meta, indent=2))
 PY
+
+preserve_session() {
+  local dir=$1
+  [[ -n "$PRESERVE_DIR" ]] || return 0
+  mkdir -p "$PRESERVE_DIR"
+  # Copy session dir + console + exit code as soon as each run finishes.
+  rsync -a "$dir" "$dir.console.log" "$dir.exit_code" "$PRESERVE_DIR/" 2>/dev/null || \
+    cp -a "$dir" "$dir.console.log" "$dir.exit_code" "$PRESERVE_DIR/" 2>/dev/null || true
+}
 
 run_one() {
   local platform=$1 mode=$2 session=$3
@@ -54,11 +69,13 @@ run_one() {
     --workload-variant regen \
     --config "$CONFIG" \
     --run-dir "$dir" \
+    ${KUBECONFIG:+--kubeconfig "$KUBECONFIG"} \
     >"$dir.console.log" 2>&1
   local rc=$?
   set -e
   echo "=== $(date -u +%H:%M:%S)Z END $platform $mode session=$session rc=$rc ==="
   echo "$rc" >"$dir.exit_code"
+  preserve_session "$dir"
   return 0  # continue matrix; failures preserved on disk
 }
 
@@ -67,6 +84,8 @@ COMBOS=(
   "native_pod idle"
   "substrate reference"
   "substrate idle"
+  "agent_sandbox reference"
+  "agent_sandbox idle"
 )
 
 for ((s=1; s<=REPEATS; s++)); do
@@ -82,7 +101,7 @@ from pathlib import Path
 root = Path("$OUT_ROOT")
 rows = []
 for p in sorted(root.glob("*")):
-  if p.suffix == ".log" or p.name.endswith(".exit_code") or p.name == "matrix_meta.json":
+  if p.suffix == ".log" or p.name.endswith(".exit_code") or p.name in ("matrix_meta.json", "matrix_report.json"):
     continue
   if not p.is_dir():
     continue
@@ -101,3 +120,8 @@ report = {
 (root / "matrix_report.json").write_text(json.dumps(report, indent=2) + "\n")
 print(json.dumps(report, indent=2))
 PY
+
+if [[ -n "$PRESERVE_DIR" ]]; then
+  mkdir -p "$PRESERVE_DIR"
+  cp -a "$OUT_ROOT/matrix_meta.json" "$OUT_ROOT/matrix_report.json" "$PRESERVE_DIR/" 2>/dev/null || true
+fi
