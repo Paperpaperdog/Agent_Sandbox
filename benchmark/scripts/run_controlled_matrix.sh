@@ -69,37 +69,44 @@ if [[ "$needs_gate" -eq 1 ]]; then
     exit 2
   fi
   if [[ -z "$VALIDATION_GATE_REPORT" ]]; then
-    echo "REFUSING: set VALIDATION_GATE_REPORT to a complete ten-cell PASS validation_gate.json" >&2
+    echo "REFUSING: set VALIDATION_GATE_REPORT to a full five-platform PASS validation_gate.json" >&2
     exit 2
   fi
   python3 - <<PY
 import os, sys, yaml
 from pathlib import Path
 from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
-from benchmark.validation.gate import config_sha256, git_head_sha, verify_validation_gate
+from benchmark.validation.gate import (
+    FULL_CAMPAIGN_MODES,
+    FULL_CAMPAIGN_PLATFORMS,
+    config_sha256,
+    git_head_sha,
+    verify_validation_gate,
+)
 
 config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {}
 image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
-platforms = "$PLATFORMS".split()
-modes = "$MODES".split()
 env = {
   "hostname": __import__("platform").node(),
   "kubeconfig": os.environ.get("KUBECONFIG") or "",
 }
+# Full repeated campaign authorization always requires the five-platform gate.
+# Partial validation (e.g. Native Pod + Substrate) must not authorize it.
 result = verify_validation_gate(
   "$VALIDATION_GATE_REPORT",
   git_sha=git_head_sha(Path("$ROOT")),
   image=image,
   config_path=str(config_path),
   config_digest=config_sha256(config_path),
-  platforms=platforms,
-  modes=modes,
+  platforms=FULL_CAMPAIGN_PLATFORMS,
+  modes=FULL_CAMPAIGN_MODES,
   environment=env,
+  require_full_campaign=True,
 )
 print(result.to_dict())
 if not result.ok:
-  print("REFUSING: validation gate check failed:", "; ".join(result.reasons), file=sys.stderr)
+  print("REFUSING: full-campaign validation gate check failed:", "; ".join(result.reasons), file=sys.stderr)
   raise SystemExit(2)
 PY
 fi

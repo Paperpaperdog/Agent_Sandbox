@@ -171,6 +171,50 @@ class NativePodLaunchTests(unittest.TestCase):
         self.assertFalse(result["logical_deleted"])
         self.assertEqual(result.get("unavailable_reason"), "get_api_or_transport_failure")
 
+    def test_reclaim_ssh_failure_is_unknown_not_success(self) -> None:
+        adapter = NativePodAdapter(reclaim_timeout_s=30.0)
+        # Monotonic enough to enter the wait loop once, then expire.
+        times = iter([0.0, 0.0, 0.0, 100.0])
+        adapter._clock = lambda: next(times)  # type: ignore[method-assign]
+        from benchmark.adapters.base import LogicalHandle
+
+        handle = LogicalHandle(
+            platform="native_pod",
+            identity="scenario-a/p1",
+            meta={
+                "namespace": "scenario-a",
+                "pod": "p1",
+                "pod_uid": "uid-1",
+                "node_name": "node-1",
+            },
+        )
+
+        def fake_kubectl(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            if args and args[0] == "delete":
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(
+                args, 1, "", 'Error from server (NotFound): pods "p1" not found'
+            )
+
+        with (
+            patch.object(adapter, "_stop_port_forward"),
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch("benchmark.adapters.native_pod.time.sleep"),
+            patch(
+                "benchmark.adapters.native_pod.probe_pod_cgroup_reclaim",
+                return_value={
+                    "physically_reclaimed": None,
+                    "cgroup_present": None,
+                    "unavailable_reason": "ssh_or_probe_failure",
+                },
+            ) as probe,
+        ):
+            result = adapter.release_with_reclaim(handle)
+        probe.assert_called_once_with("node-1", "uid-1", ssh_user="root")
+        self.assertTrue(result["logical_deleted"])
+        self.assertIsNone(result["physically_reclaimed"])
+        self.assertEqual(result["unavailable_reason"], "ssh_or_probe_failure")
+
 
 class SubstrateTemplateTests(unittest.TestCase):
     def test_template_uses_shim_and_refreshes_on_command_change(self) -> None:

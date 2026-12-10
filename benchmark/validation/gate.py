@@ -10,8 +10,19 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 
-DEFAULT_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
-DEFAULT_MODES = ("reference", "idle")
+# Platforms currently runnable in benchmark.run.
+REGISTERED_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
+# Full five-platform campaign required before authorizing repeated experiments.
+FULL_CAMPAIGN_PLATFORMS = (
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch",
+    "opensandbox_fast",
+)
+FULL_CAMPAIGN_MODES = ("reference", "idle")
+DEFAULT_PLATFORMS = REGISTERED_PLATFORMS
+DEFAULT_MODES = FULL_CAMPAIGN_MODES
 
 
 @dataclass
@@ -53,6 +64,15 @@ def expected_cell_ids(
     return [f"{p}_{m}_s{session}" for p in platforms for m in modes]
 
 
+def is_full_campaign_scope(
+    platforms: Sequence[str],
+    modes: Sequence[str],
+) -> bool:
+    return list(platforms) == list(FULL_CAMPAIGN_PLATFORMS) and list(modes) == list(
+        FULL_CAMPAIGN_MODES
+    )
+
+
 def build_validation_gate_document(
     *,
     matrix_report: Mapping[str, Any],
@@ -77,9 +97,11 @@ def build_validation_gate_document(
                 "run_dir": run_dir,
             }
         )
+    full_scope = is_full_campaign_scope(platforms, modes)
     return {
         "schema": "scenario_a_validation_gate_v1",
         "gate_pass": bool(matrix_report.get("gate_pass")),
+        "full_campaign_gate": full_scope and bool(matrix_report.get("gate_pass")),
         "git_sha": git_sha,
         "image": image,
         "config": config_path,
@@ -110,10 +132,20 @@ def verify_validation_gate(
     modes: Sequence[str],
     environment: Mapping[str, Any],
     require_session: int = 1,
+    require_full_campaign: bool = False,
 ) -> GateCheckResult:
-    """Require a complete PASS gate matching code, image, config, and environment."""
+    """Require a PASS gate matching code, image, config, and environment.
+
+    When ``require_full_campaign`` is True (authorizing the full repeated
+    campaign), the gate must cover all five platforms and both modes. A partial
+    validation gate (for example Native Pod + Substrate only) may pass its own
+    subset checks but must not authorize the full repeated campaign.
+    """
     path = Path(gate_path)
     reasons: List[str] = []
+    if require_full_campaign:
+        platforms = list(FULL_CAMPAIGN_PLATFORMS)
+        modes = list(FULL_CAMPAIGN_MODES)
     expected = expected_cell_ids(platforms, modes, session=require_session)
     if not path.exists():
         return GateCheckResult(
@@ -142,10 +174,33 @@ def verify_validation_gate(
         reasons.append("image_digest_mismatch")
     if str(doc.get("config_sha256") or "") != str(config_digest):
         reasons.append("config_sha256_mismatch")
-    if list(doc.get("platforms") or []) != list(platforms):
-        reasons.append("platforms_mismatch")
-    if list(doc.get("modes") or []) != list(modes):
-        reasons.append("modes_mismatch")
+
+    gate_platforms = list(doc.get("platforms") or [])
+    gate_modes = list(doc.get("modes") or [])
+    if require_full_campaign:
+        if gate_platforms != list(FULL_CAMPAIGN_PLATFORMS):
+            reasons.append(
+                "full_campaign_platforms_required:"
+                f" gate={gate_platforms} expected={list(FULL_CAMPAIGN_PLATFORMS)}"
+            )
+        if gate_modes != list(FULL_CAMPAIGN_MODES):
+            reasons.append(
+                "full_campaign_modes_required:"
+                f" gate={gate_modes} expected={list(FULL_CAMPAIGN_MODES)}"
+            )
+        if not doc.get("full_campaign_gate"):
+            reasons.append("full_campaign_gate_flag_not_set")
+        if int(doc.get("expected_cell_count") or 0) != len(FULL_CAMPAIGN_PLATFORMS) * len(
+            FULL_CAMPAIGN_MODES
+        ):
+            reasons.append("full_campaign_cell_count_mismatch")
+    else:
+        if gate_platforms != list(platforms):
+            reasons.append("platforms_mismatch")
+        if gate_modes != list(modes):
+            reasons.append("modes_mismatch")
+        if int(doc.get("expected_cell_count") or 0) != len(expected):
+            reasons.append("expected_cell_count_mismatch")
 
     env = doc.get("environment") or {}
     for key in ("hostname", "kubeconfig"):
@@ -163,14 +218,8 @@ def verify_validation_gate(
         if row.get("verdict") != "PASS":
             reasons.append(f"cell_not_pass:{cell_id}:{row.get('verdict')}")
         if row.get("exit_code") not in (0, None):
-            # None tolerated only if verdict already PASS with recorded evidence.
             if row.get("exit_code") not in (0,):
                 reasons.append(f"cell_nonzero_exit:{cell_id}:{row.get('exit_code')}")
-    if len(expected) != len(set(observed) & set(expected)):
-        # already covered missing cells; also catch extras silently
-        pass
-    if int(doc.get("expected_cell_count") or 0) != len(expected):
-        reasons.append("expected_cell_count_mismatch")
 
     return GateCheckResult(
         ok=not reasons,
@@ -182,5 +231,8 @@ def verify_validation_gate(
             "gate_git_sha": doc.get("git_sha"),
             "gate_image": doc.get("image"),
             "gate_config_sha256": doc.get("config_sha256"),
+            "require_full_campaign": require_full_campaign,
+            "gate_platforms": gate_platforms,
+            "gate_modes": gate_modes,
         },
     )

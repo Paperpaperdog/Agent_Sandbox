@@ -20,6 +20,10 @@
    not verify a matching ten-cell PASS gate; acceptance could PASS without
    assertion/lifecycle/resource/provenance evidence; idle integrals could bridge
    incompatible cgroup identities and missing-data gaps.
+8. **Second review follow-up (post-`19f6045`).** Native Pod still used boolean
+   `cgroup_path_exists` (SSH failure looked like reclaim success); partial
+   platform gates could authorize full repeated campaigns; acceptance treated
+   empty/zero coverage fields as sufficient measurement evidence.
 
 ## Code changes (rationale)
 
@@ -28,26 +32,28 @@
 | `workload_launch.py` | Shared command / CPU-memory resolution; NotFound helper; GHCR pins |
 | Native Pod / Substrate / Agent Sandbox | Shim launch; runtime trace verify; reclaim NotFound-only |
 | Agent Sandbox reclaim | Capture pod UID/node; passive `probe_pod_cgroup_reclaim`; Pod NotFound ≠ physical reclaim; SSH failure → unavailable |
+| Native Pod reclaim | Same tri-state `probe_pod_cgroup_reclaim` (SSH failure → unknown, not success) |
 | Substrate template | Refresh when image **or** command differs; worker-pod accounting boundary |
 | Driver | `workload_success` then cleanup; persist raw idle samples + coverage |
-| Matrix + gate | Emit `validation_gate.json`; require matching git/image/config/env PASS gate for repeats; refuse `validation` with `REPEATS>1` |
-| Acceptance | Ordering, non-empty assertions, lifecycle/resource/provenance; separate workload vs measurement completeness |
+| Matrix + gate | Emit `validation_gate.json`; full repeated campaign requires five-platform×two-mode PASS gate; partial validation remains allowed but cannot authorize full repeats; refuse `validation` with `REPEATS>1` |
+| Acceptance | Ordering, non-empty assertions, lifecycle/resource/provenance; require usable resource values and positive idle coverage/integrals; separate workload vs measurement completeness |
 | Resources | Segment on cgroup identity / resets / missing samples; report coverage; no zero-fill |
 
 ## Offline tests
 
-Initial integration commit tests (historical): 54 OK — see `offline_unittest.log`.
+Initial integration commit tests (historical): 54 OK — see `offline_unittest.log`.  
+Post-`19f6045` review-fix suite: 64 OK — see `offline_unittest_review_fixes.log`.
 
-Review-fix suite (this update):
+Latest focused follow-up:
 
 ```text
 PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
-→ Ran 64 tests … OK
+→ Ran 69 tests … OK
 bash -n benchmark/scripts/run_controlled_matrix.sh → OK
 shellcheck → not installed on this host
 ```
 
-Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_review_fixes.log`
+Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_followup2.log`
 
 ## Live validation
 

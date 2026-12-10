@@ -239,20 +239,26 @@ def evaluate_events(
 
     resources = [e for e in events if _event_name(e) == "resource_sample"]
     checks["resource_sample_count"] = len(resources)
+    usable_resource_samples = 0
     if not resources:
         measurement_reasons.append("resource_sample_missing")
     else:
-        # At least one sample must carry a measurement source or explicit unavailability.
         has_source = False
         for e in resources:
             sample = _payload(e).get("sample") or {}
-            if isinstance(sample, Mapping) and (
-                sample.get("source") or sample.get("unavailable_reason")
-            ):
+            if not isinstance(sample, Mapping):
+                continue
+            if sample.get("source") or sample.get("unavailable_reason"):
                 has_source = True
-                break
+            cpu = sample.get("cpu_usage_seconds")
+            mem = sample.get("memory_bytes")
+            if isinstance(cpu, (int, float)) or isinstance(mem, (int, float)):
+                usable_resource_samples += 1
+        checks["usable_resource_samples"] = usable_resource_samples
         if not has_source:
             measurement_reasons.append("resource_sample_source_missing")
+        if usable_resource_samples < 1:
+            measurement_reasons.append("usable_resource_measurement_missing")
 
     if mode == "idle":
         idle_ends = [e for e in events if _event_name(e) == "idle_end"]
@@ -270,6 +276,8 @@ def evaluate_events(
             if not isinstance(raw_samples, list) or not raw_samples:
                 measurement_reasons.append("idle_raw_resource_samples_missing")
             else:
+                usable_cpu = 0
+                usable_mem = 0
                 for sample in raw_samples:
                     if not isinstance(sample, Mapping):
                         measurement_reasons.append("idle_raw_sample_invalid")
@@ -277,11 +285,41 @@ def evaluate_events(
                     if "t_mono" not in sample:
                         measurement_reasons.append("idle_raw_sample_missing_t_mono")
                         break
+                    if isinstance(sample.get("cpu_usage_seconds"), (int, float)):
+                        usable_cpu += 1
+                    if isinstance(sample.get("memory_bytes"), (int, float)):
+                        usable_mem += 1
+                else:
+                    if usable_cpu < 2:
+                        measurement_reasons.append("idle_usable_cpu_samples_insufficient")
+                    if usable_mem < 2:
+                        measurement_reasons.append("idle_usable_memory_samples_insufficient")
             coverage = payload.get("measurement_coverage") or (
                 (payload.get("resource_integrals") or {}).get("measurement_coverage")
             )
             if not isinstance(coverage, Mapping):
                 measurement_reasons.append("idle_measurement_coverage_missing")
+            else:
+                valid_cpu = coverage.get("valid_cpu_seconds")
+                valid_mem = coverage.get("valid_memory_seconds")
+                cpu_ratio = coverage.get("cpu_coverage_ratio")
+                mem_ratio = coverage.get("memory_coverage_ratio")
+                if not isinstance(valid_cpu, (int, float)) or float(valid_cpu) <= 0:
+                    measurement_reasons.append("idle_valid_cpu_coverage_missing")
+                if not isinstance(valid_mem, (int, float)) or float(valid_mem) <= 0:
+                    measurement_reasons.append("idle_valid_memory_coverage_missing")
+                if not isinstance(cpu_ratio, (int, float)) or float(cpu_ratio) <= 0:
+                    measurement_reasons.append("idle_cpu_coverage_ratio_invalid")
+                if not isinstance(mem_ratio, (int, float)) or float(mem_ratio) <= 0:
+                    measurement_reasons.append("idle_memory_coverage_ratio_invalid")
+            integrals = payload.get("resource_integrals") or {}
+            if not isinstance(integrals, Mapping):
+                measurement_reasons.append("idle_resource_integrals_missing")
+            else:
+                if not isinstance(integrals.get("cpu_seconds"), (int, float)):
+                    measurement_reasons.append("idle_cpu_seconds_integral_missing")
+                if not isinstance(integrals.get("memory_gib_seconds"), (int, float)):
+                    measurement_reasons.append("idle_memory_gib_seconds_integral_missing")
         checks["idle_measured_seconds"] = measured
         for metric in (
             "post_idle_checkpoint_verification_latency",

@@ -23,7 +23,7 @@ from benchmark.adapters.workload_launch import (
     resolve_cpu_memory,
 )
 from benchmark.metrics.cgroup_sample import (
-    cgroup_path_exists,
+    probe_pod_cgroup_reclaim,
     sample_native_pod_resources,
 )
 from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
@@ -504,10 +504,16 @@ class NativePodAdapter:
             time.sleep(1)
         result["logical_deleted"] = gone
         if gone and uid and node:
-            # Physical reclaim: cgroup path absent on node.
-            still = cgroup_path_exists(node, uid, ssh_user=self.ssh_user)
-            result["physically_reclaimed"] = not still
-            result["cgroup_still_present"] = still
+            # Tri-state probe: SSH failure must not look like successful reclaim.
+            probe = probe_pod_cgroup_reclaim(node, uid, ssh_user=self.ssh_user)
+            result["physically_reclaimed"] = probe.get("physically_reclaimed")
+            result["cgroup_present"] = probe.get("cgroup_present")
+            if probe.get("unavailable_reason"):
+                result["unavailable_reason"] = probe["unavailable_reason"]
+            if probe.get("probe_stderr"):
+                result["probe_stderr"] = probe["probe_stderr"]
+            if probe.get("cgroup_path"):
+                result["cgroup_path"] = probe["cgroup_path"]
         elif gone:
             result["physically_reclaimed"] = None
             result["unavailable_reason"] = "missing_node_or_uid_for_cgroup_check"

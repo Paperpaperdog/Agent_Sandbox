@@ -9,6 +9,8 @@ from pathlib import Path
 
 from benchmark.validation.acceptance import evaluate_events, evaluate_run_dir
 from benchmark.validation.gate import (
+    FULL_CAMPAIGN_MODES,
+    FULL_CAMPAIGN_PLATFORMS,
     build_validation_gate_document,
     expected_cell_ids,
     verify_validation_gate,
@@ -197,6 +199,59 @@ class AcceptanceTests(unittest.TestCase):
         self.assertTrue(result.checks["workload_correctness"]["ok"])
         self.assertFalse(result.checks["measurement_completeness"]["ok"])
 
+    def test_blocked_when_resource_samples_lack_usable_values(self) -> None:
+        events = _successful_reference_events()
+        for e in events:
+            if e["name"] == "resource_sample":
+                e["payload"]["sample"] = {
+                    "source": "cgroup_v2_ssh",
+                    "unavailable_reason": "counters_missing",
+                }
+        result = evaluate_events(events, mode="reference", exit_code=0)
+        self.assertEqual(result.verdict, "BLOCKED")
+        self.assertIn("usable_resource_measurement_missing", result.reasons)
+
+    def test_blocked_when_idle_coverage_fields_are_present_but_invalid(self) -> None:
+        events = _successful_reference_events()
+        head: list[dict] = []
+        tail: list[dict] = []
+        body: list[dict] = []
+        for e in events:
+            if e["name"] in {"workload_success", "release", "run_success"}:
+                tail.append(e)
+            elif e["name"] in {"replay_submit", "replay_terminal", "verify"}:
+                body.append(e)
+            else:
+                head.append(e)
+        cycles = [body[i : i + 3] for i in range(0, len(body), 3)]
+        ordered = list(head)
+        ordered.extend(cycles[0])
+        for cycle_events in cycles[1:]:
+            window = self._one_idle_window()
+            for item in window:
+                if item["name"] == "idle_end":
+                    item["payload"]["measurement_coverage"] = {
+                        "span_seconds": 243.0,
+                        "valid_cpu_seconds": 0.0,
+                        "valid_memory_seconds": 0.0,
+                        "cpu_coverage_ratio": 0.0,
+                        "memory_coverage_ratio": 0.0,
+                        "skipped_interval_count": 1,
+                    }
+                    item["payload"]["resource_integrals"] = {
+                        "cpu_seconds": None,
+                        "memory_gib_seconds": None,
+                    }
+            ordered.extend(window)
+            ordered.extend(cycle_events)
+        ordered.extend(tail)
+        result = evaluate_events(ordered, mode="idle", exit_code=0)
+        self.assertEqual(result.verdict, "BLOCKED")
+        self.assertTrue(
+            any("idle_valid_cpu_coverage_missing" in r for r in result.reasons)
+            or any("idle_cpu_seconds_integral_missing" in r for r in result.reasons)
+        )
+
     def test_blocked_missing_trace_evidence(self) -> None:
         events = [e for e in _successful_reference_events() if e["name"] != "trace_sha256_verify"]
         result = evaluate_events(events, mode="reference", exit_code=0)
@@ -329,6 +384,7 @@ class GateTests(unittest.TestCase):
         gate = {
             "schema": "scenario_a_validation_gate_v1",
             "gate_pass": True,
+            "full_campaign_gate": False,
             "git_sha": "abc123",
             "image": "img@sha256:1",
             "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
@@ -383,6 +439,107 @@ class GateTests(unittest.TestCase):
             self.assertFalse(incomplete.ok)
             self.assertTrue(any("cell_not_pass" in r for r in incomplete.reasons))
 
+    def test_partial_gate_does_not_authorize_full_campaign(self) -> None:
+        partial_platforms = ["native_pod", "substrate"]
+        modes = list(FULL_CAMPAIGN_MODES)
+        cells = [
+            {
+                "cell": cell,
+                "verdict": "PASS",
+                "exit_code": 0,
+                "run_dir": f"/tmp/{cell}",
+            }
+            for cell in expected_cell_ids(partial_platforms, modes)
+        ]
+        gate = {
+            "schema": "scenario_a_validation_gate_v1",
+            "gate_pass": True,
+            "full_campaign_gate": False,
+            "git_sha": "abc123",
+            "image": "img@sha256:1",
+            "config": "cfg",
+            "config_sha256": "cfghash",
+            "platforms": partial_platforms,
+            "modes": modes,
+            "expected_cell_count": 4,
+            "cells": cells,
+            "environment": {"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "validation_gate.json"
+            path.write_text(json.dumps(gate))
+            # Partial validation against its own scope is fine.
+            partial_ok = verify_validation_gate(
+                path,
+                git_sha="abc123",
+                image="img@sha256:1",
+                config_path="cfg",
+                config_digest="cfghash",
+                platforms=partial_platforms,
+                modes=modes,
+                environment={"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+                require_full_campaign=False,
+            )
+            self.assertTrue(partial_ok.ok, partial_ok.reasons)
+            # Full repeated campaign must reject this subset gate.
+            full = verify_validation_gate(
+                path,
+                git_sha="abc123",
+                image="img@sha256:1",
+                config_path="cfg",
+                config_digest="cfghash",
+                platforms=FULL_CAMPAIGN_PLATFORMS,
+                modes=FULL_CAMPAIGN_MODES,
+                environment={"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+                require_full_campaign=True,
+            )
+            self.assertFalse(full.ok)
+            self.assertTrue(
+                any("full_campaign_platforms_required" in r for r in full.reasons)
+                or any("missing_cell:opensandbox_" in r for r in full.reasons)
+            )
+            self.assertEqual(len(full.expected_cells), 10)
+
+    def test_full_campaign_gate_requires_five_platforms(self) -> None:
+        cells = [
+            {
+                "cell": cell,
+                "verdict": "PASS",
+                "exit_code": 0,
+                "run_dir": f"/tmp/{cell}",
+            }
+            for cell in expected_cell_ids(FULL_CAMPAIGN_PLATFORMS, FULL_CAMPAIGN_MODES)
+        ]
+        gate = {
+            "schema": "scenario_a_validation_gate_v1",
+            "gate_pass": True,
+            "full_campaign_gate": True,
+            "git_sha": "abc123",
+            "image": "img@sha256:1",
+            "config": "cfg",
+            "config_sha256": "cfghash",
+            "platforms": list(FULL_CAMPAIGN_PLATFORMS),
+            "modes": list(FULL_CAMPAIGN_MODES),
+            "expected_cell_count": 10,
+            "cells": cells,
+            "environment": {"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "validation_gate.json"
+            path.write_text(json.dumps(gate))
+            ok = verify_validation_gate(
+                path,
+                git_sha="abc123",
+                image="img@sha256:1",
+                config_path="cfg",
+                config_digest="cfghash",
+                platforms=FULL_CAMPAIGN_PLATFORMS,
+                modes=FULL_CAMPAIGN_MODES,
+                environment={"hostname": "host-a", "kubeconfig": "/tmp/kube"},
+                require_full_campaign=True,
+            )
+            self.assertTrue(ok.ok, ok.reasons)
+
     def test_build_gate_document_from_matrix_report(self) -> None:
         report = {
             "gate_pass": True,
@@ -409,6 +566,7 @@ class GateTests(unittest.TestCase):
         )
         self.assertEqual(doc["schema"], "scenario_a_validation_gate_v1")
         self.assertEqual(doc["cells"][0]["cell"], "native_pod_reference_s1")
+        self.assertFalse(doc["full_campaign_gate"])
 
 
 if __name__ == "__main__":
