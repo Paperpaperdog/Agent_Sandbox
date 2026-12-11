@@ -62,16 +62,15 @@ Initial integration commit tests (historical): 54 OK — see `offline_unittest.l
 Post-`19f6045` review-fix suite: 64 OK — see `offline_unittest_review_fixes.log`.  
 Post-shim follow-up: 69 OK — see `offline_unittest_followup2.log`.
 
-Latest (runsc exit-128 harden + bash fragment tests):
+Latest (diagnostic/accounting/explicit-suspend follow-up):
 
 ```text
-PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
-→ Ran 85 tests … OK
-bash -n benchmark/scripts/run_controlled_matrix.sh → OK
+PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -q
+→ Ran 88 tests … OK
 bash benchmark/scripts/substrate_idle_diagnostic.sh dry-run → OK
 ```
 
-Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_runsc_harden.log`
+Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_followup_diag.log`
 
 ## Live validation
 
@@ -154,22 +153,28 @@ Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
 ### Post-PASS scientific follow-up (2026-12-11, offline)
 
-| Doc | Content |
+| Doc / tool | Content |
 | --- | --- |
 | [`scenario_a_substrate_idle_root_cause_2026-12-11.md`](scenario_a_substrate_idle_root_cause_2026-12-11.md) | **Confirmed:** Substrate suspend is client-explicit; no auto-suspend → 142× RUNNING is expected native-idle |
 | [`scenario_a_experimental_validity_audit_2026-12-11.md`](scenario_a_experimental_validity_audit_2026-12-11.md) | Measurement biases; NP pod vs Substrate worker-pod accounting; latency naming |
-| [`scenario_a_substrate_idle_diagnostic_plan_2026-12-11.md`](scenario_a_substrate_idle_diagnostic_plan_2026-12-11.md) | Arms A/B/C; live blocked pending reservation auth |
-| [`scenario_a_platform_readiness_2026-12-11.md`](scenario_a_platform_readiness_2026-12-11.md) | Five-platform matrix; Natalia owns AS + OpenSandbox adapters |
-| `benchmark/scripts/substrate_idle_diagnostic.sh` | Offline plan/dry-run; `DIAG_LIVE=1` for authorized live only |
+| [`scenario_a_substrate_accounting_2026-12-11.md`](scenario_a_substrate_accounting_2026-12-11.md) | Worker-pod primary; optional sandbox-leaf probe; not NP-comparable |
+| [`scenario_a_substrate_idle_diagnostic_plan_2026-12-11.md`](scenario_a_substrate_idle_diagnostic_plan_2026-12-11.md) | Arms A/B/C with checkpoint/cleanup/preserve; `remote-live` |
+| [`scenario_a_explicit_suspend_resume_plan_2026-12-11.md`](scenario_a_explicit_suspend_resume_plan_2026-12-11.md) | Separate mechanism experiment; acceptance requires 3× suspend/resume |
+| [`scenario_a_adapter_integration_guide_natalia_2026-12-11.md`](scenario_a_adapter_integration_guide_natalia_2026-12-11.md) | Interface, pin, acceptance, AS/OpenSandbox coordination |
+| [`scenario_a_platform_readiness_2026-12-11.md`](scenario_a_platform_readiness_2026-12-11.md) | Five-platform matrix |
+| `benchmark/scripts/substrate_idle_diagnostic.sh` | plan/dry-run/live/remote-live |
+| `benchmark/scripts/run_explicit_suspend_resume.sh` | Mechanism runner (authorized cluster only) |
 
 runsc harden: accept exit-128 **only** with well-formed `/trace.json` sha line; preserve `RUNSC_DIAG`; reject other non-zero exits even if stdout looks hashed.
+
+**Live follow-ups blocked:** no active OAR reservation (do not create without auth).
 
 ## Status matrix
 
 | Capability | Implemented | Offline-tested | Live-validated |
 | --- | --- | --- | --- |
 | Status-API launch paths (NP/Substrate/AS) | yes | yes | NP+Substrate PASS on `4381822`; AS not live |
-| Config / provenance / trace verify | yes | yes (85) | live PASS (incl. Substrate runtime trace) |
+| Config / provenance / trace verify | yes | yes (88) | live PASS (incl. Substrate runtime trace) |
 | Shared Substrate runsc/SSH helper + exit-128 CONTENT keep | yes | yes | live smoke+matrix PASS |
 | Hard-fail artifact preserve | yes | yes | live NFS preserve after smoke + matrix |
 | Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | NP+Substrate reclaim fields in cell dirs; AS not live |

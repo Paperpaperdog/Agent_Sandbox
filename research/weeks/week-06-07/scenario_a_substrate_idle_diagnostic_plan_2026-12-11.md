@@ -34,26 +34,33 @@ Use the same GHCR digest and Substrate pin `90c70ed…` as the campaign.
 
 ## Offline helper
 
-Script: `benchmark/scripts/substrate_idle_diagnostic.sh`
+- Driver: `python -m benchmark.diagnostics.substrate_idle_diagnostic`
+- Wrapper: `benchmark/scripts/substrate_idle_diagnostic.sh`
 
 Modes:
 
 - `plan` — print arms and required env (default)
-- `dry-run` — validate kubeconfig/scripts without creating actors
-- Live modes only when `DIAG_LIVE=1` **and** operator confirms reservation
+- `dry-run` — import checks (no cluster)
+- `live` — local kube (`DIAG_LIVE=1`, `PRESERVE_DIR`)
+- `remote-live` — rsync `benchmark/` to CP, run with propagated env, rsync preserve back
+  (`DIAG_SSH_HOST`, optional `DIAG_SSH_KEY`)
+
+Each arm now: acquire → replay **1–4** → checkpoint verify → idle/suspend →
+post-idle verify → continuity replay **5–8** → reclaim assert → `report.json` under
+`PRESERVE_DIR`.
 
 ## Exact resume commands (after authorized reservation)
 
 ```bash
-# On frontend, with ephemeral SSH + CP ready:
-export KUBECONFIG=...   # or SSH to CP
-export GIT_SHA=$(git rev-parse HEAD)
-export PRESERVE_DIR=$HOME/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_substrate_idle_diag_$(date -u +%Y%m%dT%H%M%SZ)
 export DIAG_LIVE=1
+export PRESERVE_DIR=$HOME/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_substrate_idle_diag_$(date -u +%Y%m%dT%H%M%SZ)
 export DIAG_ARMS=A,B,C
-# Prefer running on CP:
-ssh root@$CP 'bash -s' < benchmark/scripts/substrate_idle_diagnostic.sh
-# Then rsync PRESERVE_DIR off-node immediately after each arm.
+export DIAG_SSH_HOST=10.158.32.1   # CP
+export DIAG_SSH_KEY=/path/to/ephemeral_id_ed25519
+export KUBECONFIG=/etc/kubernetes/admin.conf
+./benchmark/scripts/substrate_idle_diagnostic.sh remote-live
+# Or on CP directly:
+#   ./benchmark/scripts/substrate_idle_diagnostic.sh live
 ```
 
 Positive control (arm C) must be labeled
