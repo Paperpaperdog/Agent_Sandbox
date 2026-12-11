@@ -1,0 +1,39 @@
+{
+  "recorded_at": "2026-12-11T10:32:00+01:00",
+  "oar_job": 4380692,
+  "oar_stop": "2026-12-11 03:47:32",
+  "oar_stop_reason": "WALLTIME",
+  "cluster_reachable_now": false,
+  "four_cell_stamp": "20261210T151940Z",
+  "observed_from_poll_log": {
+    "native_pod_reference": {
+      "end": "15:20:24Z",
+      "run_rc": 0,
+      "accept_rc": 0,
+      "inferred_verdict": "PASS"
+    },
+    "native_pod_idle": {
+      "start": "15:20:24Z",
+      "inferred": "likely PASS (counts PASS=2 before FAIL)"
+    },
+    "failing_cell_checks": {
+      "mode_signals": "reference expectations (verify_count_reference_expected_4)",
+      "issues": [
+        "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+        "verify_count_reference_expected_4_got_0",
+        "trace_sha256_verify_failed",
+        "lifecycle_observe_missing",
+        "resource_sample_missing"
+      ],
+      "exit_code": 1,
+      "inferred_cell": "substrate reference (STOP_ON_FAIL => substrate idle not run)"
+    },
+    "verdict_counts": {
+      "PASS": 2,
+      "FAIL": 1,
+      "BLOCKED": 0
+    },
+    "gate_pass": false
+  },
+  "evidence_gap": "full run dirs / acceptance.json / console log were on CP only; not rsynced to frontend before walltime; only poll-log fragments remain"
+}

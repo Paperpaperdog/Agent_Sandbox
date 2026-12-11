@@ -57,26 +57,52 @@ Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_followup2.l
 
 ## Live validation
 
-**BLOCKED (2026-12-10)** — tip `11dc296`; no authorized OAR job for `bjin`.
+### Earlier BLOCKED note (superseded)
 
-Preflight on `frennes`:
-
-| Check | Result |
-| --- | --- |
-| Branch tip | `11dc296072cd89943d9dc5d90f4dabd1df78f779` |
-| Offline tests | **69 OK** (re-run before live attempt) |
-| `oarstat -u bjin` | empty |
-| Leftover CP `10.158.4.1` | unreachable (prior EnOSlib cluster expired) |
-| QCOW2 image | present at `~/images/debian13-k8s-large.qcow2` |
-| Live NP/Substrate cells | **not started** (no fabricated results) |
-
-Exact reservation → deploy → preflight → four-cell commands:
 [`artifacts/scenario_a_ghcr_campaign_2026-12-10/live_validation_blocked_2026-12-10.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_validation_blocked_2026-12-10.md)
+recorded tip `11dc296` with **no** OAR job. That gate was later cleared by an
+authorized EnOSlib reservation.
 
-No new OAR reservation was created from this session. After you authorize
-EnOSlib `01-deploy.sh` (or hand an existing Ready CP), run the four cells
-sequentially with `STOP_ON_FAIL=1`, preserve artifacts off the VM, then update
-this report with actual PASS/FAIL/BLOCKED paths.
+### Authorized run — OAR `4380692` (2026-12-10 → 2026-12-11)
+
+| Item | Value |
+| --- | --- |
+| Branch tip at deploy | `5ae72d2e479413ba35f7c039d051dcdf39cf77ed` |
+| Job | `4380692` `rennes-paradoxe-bjin-00` |
+| Undercloud | `paradoxe-27.rennes.grid5000.fr` |
+| Start / stop | 2026-12-10 15:46:57 → 2026-12-11 03:47:32 (**WALLTIME**) |
+| CP / worker | `10.158.32.1` / `10.158.32.2` (both Ready) |
+| Substrate pin | `90c70ed99d806e449f2061c81c67e1be0adc6e67` |
+| Counter verify | **passed** (1→2); actor left suspended |
+| Offline on CP | **69 OK** |
+| GHCR `6103c724…` | pulled on CP and worker via `ctr` |
+| Evidence tree | `artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261210T134702Z/` |
+
+### Four-cell matrix (`STOP_ON_FAIL=1`)
+
+Campaign id: `scenario_a_ghcr_validation_20261210T151940Z`
+
+Observed from frontend poll of CP console / `validation_gate.json` fragments
+([`four_cell_poll.log`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261210T134702Z/four_cell_poll.log),
+[`four_cell_status_reconstructed.json`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261210T134702Z/four_cell_status_reconstructed.json)):
+
+| Cell | Result | Notes |
+| --- | --- | --- |
+| `native_pod` reference | **PASS** | `run_rc=0` `accept_rc=0` at 15:20:24Z |
+| `native_pod` idle | **PASS** (inferred) | started 15:20:24Z; gate later shows PASS=2 before FAIL |
+| `substrate` reference | **FAIL** (inferred) | gate checks: `verify_count_reference_expected_4_got_0`, empty `completed_steps`, `trace_sha256_verify_failed`, missing lifecycle/resource samples; `exit_code=1` |
+| `substrate` idle | **not run** | `STOP_ON_FAIL=1` |
+
+Gate summary captured on CP: `verdict_counts={PASS:2, FAIL:1, BLOCKED:0}`,
+`gate_pass=false`. First gate write visible in poll ~15:34:05Z.
+
+### Evidence gap (important)
+
+Full per-cell run dirs / `.acceptance.json` / matrix console lived on the CP VM
+only. Frontend rsync of those artifacts **did not complete** before OAR walltime
+destroyed the reservation. Do **not** treat poll-log reconstruction as a
+substitute for primary acceptance JSON. A follow-up reservation is required to
+re-run Substrate cells with early off-node preserve after each cell.
 
 Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
@@ -84,12 +110,12 @@ Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
 | Capability | Implemented | Offline-tested | Live-validated |
 | --- | --- | --- | --- |
-| Status-API launch paths (NP/Substrate/AS) | yes | yes | no (BLOCKED) |
-| Config / provenance / trace verify | yes | yes | no |
-| Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | no |
-| Matrix runner + acceptance + repeat gate | yes | yes | no |
-| Raw idle samples + identity-safe integrals | yes | yes | no |
-| NP/Substrate four-cell validation | — | — | BLOCKED |
+| Status-API launch paths (NP/Substrate/AS) | yes | yes | partial (NP PASS; Substrate FAIL) |
+| Config / provenance / trace verify | yes | yes | NP path exercised; Substrate FAIL included trace verify issue |
+| Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | NP reclaim fields seen in gate fragment; AS not live |
+| Matrix runner + acceptance + repeat gate | yes | yes | live gate emitted; `gate_pass=false` |
+| Raw idle samples + identity-safe integrals | yes | yes | NP idle inferred PASS; raw samples not preserved off-node |
+| NP/Substrate four-cell validation | — | — | **stopped on Substrate reference FAIL**; idle Substrate not run |
 | Agent Sandbox validation | coordinate with Natalia | — | not started |
 | 50-run campaign | intentionally not started | — | — |
 

@@ -1,0 +1,10 @@
+---
+
+==> 00-preflight.sh
+[grid5000] OAR_JOB_ID is not set; confirm the reservation remains active
+[grid5000] preflight checks passed
+
+==> 01-configure-kubernetes.sh
+[grid5000] kubelet certificate feature gates enabled on virtual-158-32-1
+root@virtual-158-32-2: Permission denied (publickey,password).
+[grid5000] ERROR: could not read kubelet config from virtual-158-32-2

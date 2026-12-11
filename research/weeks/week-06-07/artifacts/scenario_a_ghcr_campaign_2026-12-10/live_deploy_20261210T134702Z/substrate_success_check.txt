@@ -1,0 +1,10 @@
+58868 bash -c pgrep -af "/deploy/substrate/deploy-all" || echo NO_DEPLOY_ALL; test -f /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt && cat /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt; cat /root/sandbox-platforms/substrate/deploy/substrate/.state/substrate-commit.txt 2>/dev/null; export PATH=/usr/local/go/bin:/root/sandbox-platforms/substrate/bin:$PATH; which kubectl-ate ate-setup; kubectl-ate version 2>&1 | head -5
+grid5000-counter-check-20261210145936-43684
+90c70ed99d806e449f2061c81c67e1be0adc6e67
+/root/sandbox-platforms/substrate/bin/kubectl-ate
+/root/sandbox-platforms/substrate/bin/ate-setup
+Error: unknown subcommand "version"
+
+Usage:
+  kubectl-ate [command]
+

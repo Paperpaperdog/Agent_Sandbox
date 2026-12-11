@@ -1,0 +1,7 @@
+Python 3.13.5
+/usr/bin/kubectl
+/root/sandbox-platforms/substrate/bin/kubectl-ate
+/usr/local/bin/ctr
+Client:
+  Version:  v2.3.1
+  Revision: 64b425cf570b3b8dd1d4cc46da7c1fce65c6651a

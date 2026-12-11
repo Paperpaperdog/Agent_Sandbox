@@ -1,0 +1,55 @@
+root@10.158.32.2: Permission denied (publickey,password).
+total 20
+drwx------  2 root root 4096 Dec 10 15:51 .
+drwx------ 11 root root 4096 Dec 10 15:52 ..
+-rw-------  1 root root  581 Dec 10 15:51 authorized_keys
+-rw-------  1 root root  102 Dec 10 15:51 config
+-rw-------  1 root root  452 Dec 10 15:51 id_ed25519
+---
+Host *
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  IdentityFile /root/.ssh/id_ed25519
+---
+256 SHA256:6LMwqeLANhxPRfThfVChoSuoAgfkQhScuD0X3QdxS7w scenario-a-enoslib-reservation-20261210T145124Z (ED25519)
+---
+debug2: compression stoc: none,zlib@openssh.com
+debug2: languages ctos: 
+debug2: languages stoc: 
+debug2: first_kex_follows 0 
+debug2: reserved 0 
+debug3: send packet: type 5
+debug3: receive packet: type 7
+debug1: SSH2_MSG_EXT_INFO received
+debug3: kex_input_ext_info: extension server-sig-algs
+debug1: kex_ext_info_client_parse: server-sig-algs=<ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256>
+debug3: kex_input_ext_info: extension publickey-hostbound@openssh.com
+debug1: kex_ext_info_check_ver: publickey-hostbound@openssh.com=<0>
+debug3: kex_input_ext_info: extension ping@openssh.com
+debug1: kex_ext_info_check_ver: ping@openssh.com=<0>
+debug3: receive packet: type 6
+debug2: service_accept: ssh-userauth
+debug1: SSH2_MSG_SERVICE_ACCEPT received
+debug3: send packet: type 50
+debug3: receive packet: type 7
+debug1: SSH2_MSG_EXT_INFO received
+debug3: kex_input_ext_info: extension server-sig-algs
+debug1: kex_ext_info_client_parse: server-sig-algs=<ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256>
+debug3: receive packet: type 51
+debug1: Authentications that can continue: publickey,password
+debug3: start over, passed a different list publickey,password
+debug3: preferred gssapi-with-mic,publickey
+debug3: authmethod_lookup publickey
+debug3: remaining preferred: ,publickey
+debug3: authmethod_is_enabled publickey
+debug1: Next authentication method: publickey
+debug1: Will attempt key: /root/.ssh/id_ed25519 ED25519 SHA256:6LMwqeLANhxPRfThfVChoSuoAgfkQhScuD0X3QdxS7w explicit
+debug2: pubkey_prepare: done
+debug1: Offering public key: /root/.ssh/id_ed25519 ED25519 SHA256:6LMwqeLANhxPRfThfVChoSuoAgfkQhScuD0X3QdxS7w explicit
+debug3: send packet: type 50
+debug2: we sent a publickey packet, wait for reply
+debug3: receive packet: type 51
+debug1: Authentications that can continue: publickey,password
+debug2: we did not send a packet, disable method
+debug1: No more authentication methods to try.
+root@10.158.32.2: Permission denied (publickey,password).

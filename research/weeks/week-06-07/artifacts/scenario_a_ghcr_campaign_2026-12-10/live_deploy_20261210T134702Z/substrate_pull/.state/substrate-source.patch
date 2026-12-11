@@ -1,0 +1,105 @@
+diff --git a/cmd/atecontroller/internal/controllers/workerpool_apply.go b/cmd/atecontroller/internal/controllers/workerpool_apply.go
+index a0aaf5672..42bc77695 100644
+--- a/cmd/atecontroller/internal/controllers/workerpool_apply.go
++++ b/cmd/atecontroller/internal/controllers/workerpool_apply.go
+@@ -217,7 +217,9 @@ func buildDeploymentApplyConfig(wp *atev1.WorkerPool, otel workerOTelSettings, p
+ 	podSpecAC := corev1ac.PodSpec().
+ 		WithSecurityContext(corev1ac.PodSecurityContext().
+ 			WithRunAsUser(0).
+-			WithRunAsGroup(0)).
++			WithRunAsGroup(0).
++			WithSysctls(corev1ac.Sysctl().
++				WithName("net.ipv4.ip_unprivileged_port_start").WithValue("0"))).
+ 		WithVolumes(
+ 			corev1ac.Volume().
+ 				WithName(workerCapacityVolume).
+diff --git a/cmd/atecontroller/internal/controllers/workerpool_apply_test.go b/cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+index e9d7a07b7..6751b5e39 100644
+--- a/cmd/atecontroller/internal/controllers/workerpool_apply_test.go
++++ b/cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+@@ -917,7 +917,9 @@ func expectedDeploymentApplyConfig(mutatePodSpec func(*corev1ac.PodSpecApplyConf
+ 	podSpecAC := corev1ac.PodSpec().
+ 		WithSecurityContext(corev1ac.PodSecurityContext().
+ 			WithRunAsUser(0).
+-			WithRunAsGroup(0)).
++			WithRunAsGroup(0).
++			WithSysctls(corev1ac.Sysctl().
++				WithName("net.ipv4.ip_unprivileged_port_start").WithValue("0"))).
+ 		WithVolumes(
+ 			corev1ac.Volume().
+ 				WithName(workerCapacityVolume).
+diff --git a/manifests/ate-install/kind/ate-api-server/kustomization.yaml b/manifests/ate-install/kind/ate-api-server/kustomization.yaml
+index c0847da1a..617b8ff26 100644
+--- a/manifests/ate-install/kind/ate-api-server/kustomization.yaml
++++ b/manifests/ate-install/kind/ate-api-server/kustomization.yaml
+@@ -38,6 +38,10 @@ patches:
+       spec:
+         template:
+           spec:
++            securityContext:
++              sysctls:
++              - name: net.ipv4.ip_unprivileged_port_start
++                value: "0"
+             containers:
+             - name: ate-api-server
+               env:
+diff --git a/manifests/ate-install/kind/atelet/kustomization.yaml b/manifests/ate-install/kind/atelet/kustomization.yaml
+index d82589dbf..397da37ab 100644
+--- a/manifests/ate-install/kind/atelet/kustomization.yaml
++++ b/manifests/ate-install/kind/atelet/kustomization.yaml
+@@ -31,7 +31,7 @@ patches:
+             containers:
+             - name: atelet
+               args:
+-              - --localhost-registry-replacement=kind-registry:5000
++              - --localhost-registry-replacement=10.158.32.1:5000
+               - --grpc-server-cred-bundle=/run/podidentity.podcert.ate.dev/credential-bundle.pem
+               - --client-ca-certs=/run/podidentity.podcert.ate.dev/trust-bundle.pem
+               # Kind clusters are dev/CI: run atelet at debug so e2e suites can
+diff --git a/manifests/ate-install/kind/postgres/kustomization.yaml b/manifests/ate-install/kind/postgres/kustomization.yaml
+index 0159146fe..feac5f252 100644
+--- a/manifests/ate-install/kind/postgres/kustomization.yaml
++++ b/manifests/ate-install/kind/postgres/kustomization.yaml
+@@ -45,4 +45,13 @@ patches:
+     patch: |-
+       - op: replace
+         path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+-        value: 1Gi
++        value: 20Gi
++      - op: add
++        path: /spec/volumeClaimTemplates/0/spec/storageClassName
++        value: ate-local
++      - op: add
++        path: /spec/template/spec/tolerations
++        value:
++          - key: node-role.kubernetes.io/control-plane
++            operator: Exists
++            effect: NoSchedule
+diff --git a/manifests/ate-install/kind/rustfs.yaml b/manifests/ate-install/kind/rustfs.yaml
+index 012d883fd..abeadf5d8 100644
+--- a/manifests/ate-install/kind/rustfs.yaml
++++ b/manifests/ate-install/kind/rustfs.yaml
+@@ -20,9 +20,11 @@ metadata:
+ spec:
+   accessModes:
+     - ReadWriteOnce
++  storageClassName: ate-local
++  volumeName: ate-rustfs-pv
+   resources:
+     requests:
+-      storage: 1Gi
++      storage: 50Gi
+ ---
+ apiVersion: v1
+ kind: Service
+@@ -57,6 +59,10 @@ spec:
+         app: rustfs
+     spec:
+       automountServiceAccountToken: false
++      tolerations:
++      - key: node-role.kubernetes.io/control-plane
++        operator: Exists
++        effect: NoSchedule
+       securityContext:
+         runAsUser: 10001
+         runAsGroup: 10001

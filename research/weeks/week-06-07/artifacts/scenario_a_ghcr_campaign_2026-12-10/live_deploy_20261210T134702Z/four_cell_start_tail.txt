@@ -1,0 +1,31 @@
+{
+  "phase": "validation",
+  "repeats": 1,
+  "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+  "config_sha256": "2ad3a8b38fad6ac8098f8f3626a24fc91fedec43fd2c5c0ca141b6c1c5e78a4d",
+  "git_sha": "",
+  "started_utc": "2026-12-10T15:19:40Z",
+  "hostname": "virtual-158-32-1",
+  "kubeconfig": "/etc/kubernetes/admin.conf",
+  "preserve_dir": "/root/preserve/scenario_a_ghcr_validation_20261210T151940Z",
+  "platforms": [
+    "native_pod",
+    "substrate"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "workload_variant": "ghcr_status_api",
+  "dry_run": false,
+  "stop_on_fail": true,
+  "campaign_id": "scenario_a_ghcr_validation_20261210T151940Z",
+  "validation_gate_report": null,
+  "approve_repeats": false,
+  "kubectl_version_json": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:12:06Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"emulationMajor\": \"1\",\n    \"emulationMinor\": \"36\",\n    \"minCompatibilityMajor\": \"1\",\n    \"minCompatibilityMinor\": \"35\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:09:09Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  }\n}\n"
+}
+=== 15:19:40Z START native_pod reference session=1 -> results/scenario_a_ghcr_validation_20261210T151940Z/native_pod_reference_s1 ===
+60212 bash -lc  set -euo pipefail export KUBECONFIG=/etc/kubernetes/admin.conf export PATH=/usr/local/go/bin:/root/sandbox-platforms/substrate/bin:/usr/local/bin:$PATH export PYTHONPATH=/root/Agent_Sandbox cd /root/Agent_Sandbox OUT_ROOT=results/scenario_a_ghcr_validation_20261210T151940Z PRESERVE_DIR=/root/preserve/scenario_a_ghcr_validation_20261210T151940Z mkdir -p "$OUT_ROOT" "$PRESERVE_DIR" PLATFORMS="native_pod substrate" MODES="reference idle"   STOP_ON_FAIL=1 REQUIRE_TRACE=1   CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml   OUT_ROOT="$OUT_ROOT" PRESERVE_DIR="$PRESERVE_DIR"   ./benchmark/scripts/run_controlled_matrix.sh validation echo MATRIX_EXIT=$? 
+60219 bash ./benchmark/scripts/run_controlled_matrix.sh validation
+60237 python3 -m benchmark.run --platform native_pod --mode reference --workload-variant ghcr_status_api --config benchmark/configs/scenario_a_ghcr_status_api.yaml --run-dir results/scenario_a_ghcr_validation_20261210T151940Z/native_pod_reference_s1 --kubeconfig /etc/kubernetes/admin.conf
+60301 bash -c tail -30 /root/preserve/four_cell_20261210T151940Z.console.log; pgrep -af 'run_controlled_matrix|benchmark.run' | head -10

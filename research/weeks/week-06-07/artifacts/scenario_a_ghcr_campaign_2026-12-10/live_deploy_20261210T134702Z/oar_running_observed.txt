@@ -1,0 +1,5 @@
+observed_at=2026-12-10T15:47:50+01:00
+job=4380692
+state=Running
+start_time=2026-12-10 15:46:57
+host=paradoxe-27.rennes.grid5000.fr

@@ -1,37 +1,62 @@
 #!/bin/bash
+# Prepare management access after EnOSlib kubeadm deploy.
+# Uses a reservation-scoped ephemeral SSH key — does NOT copy the operator's
+# long-lived personal private key onto ephemeral VMs.
+set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]:-$0}")"
 
 manage=$(awk NR==1 cp_node_list)
 USER_NAME=$(whoami)
+EPHEMERAL_DIR="$(pwd)/.ephemeral_ssh"
+EPHEMERAL_KEY="$EPHEMERAL_DIR/id_ed25519_reservation"
+SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes"
 
-rm -rf /home/$USER_NAME/.ssh/known_hosts
+mkdir -p "$EPHEMERAL_DIR"
+chmod 700 "$EPHEMERAL_DIR"
 
-for j in $(cat cp_node_list)
-do
-    scp /home/$USER_NAME/.ssh/id_rsa root@$j:/root/.ssh/id_rsa
-done
+if [[ ! -f "$EPHEMERAL_KEY" ]]; then
+  ssh-keygen -t ed25519 -N "" -f "$EPHEMERAL_KEY" -C "scenario-a-enoslib-reservation-$(date -u +%Y%m%dT%H%M%SZ)"
+fi
+chmod 600 "$EPHEMERAL_KEY"
+PUB=$(cat "${EPHEMERAL_KEY}.pub")
 
-total=15
-for ((elapsed=0; elapsed<=total; elapsed++)); do
-    remaining=$((total - elapsed))
-    percent=$((elapsed * 100 / total))
-    filled=$((percent / 2))
-    empty=$((50 - filled))
-    bar=$(printf "%${filled}s" | tr ' ' '#')
-    space=$(printf "%${empty}s")
-    printf "\r[%s%s] %3d%% | %3d sec remaining" "$bar" "$space" "$percent" "$remaining"
-    sleep 1
-done
+# Clear stale host keys for this reservation's IPs (frontend known_hosts only).
+if [[ -f "/home/${USER_NAME}/.ssh/known_hosts" ]]; then
+  while read -r host; do
+    [[ -n "$host" ]] || continue
+    ssh-keygen -R "$host" -f "/home/${USER_NAME}/.ssh/known_hosts" >/dev/null 2>&1 || true
+  done < all_node_list
+fi
+
+# Install ephemeral public key on every VM; leave personal authorized_keys intact.
+while read -r host; do
+  [[ -n "$host" ]] || continue
+  ssh $SSH_OPTS "root@${host}" "mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && grep -qxF '$PUB' /root/.ssh/authorized_keys || echo '$PUB' >> /root/.ssh/authorized_keys"
+done < all_node_list
+
+# Place only the ephemeral private key on each control-plane for inter-node scp.
+while read -r host; do
+  [[ -n "$host" ]] || continue
+  scp $SSH_OPTS "$EPHEMERAL_KEY" "root@${host}:/root/.ssh/id_ed25519"
+  ssh $SSH_OPTS "root@${host}" 'chmod 600 /root/.ssh/id_ed25519; printf "%s\n" "Host *" "  StrictHostKeyChecking no" "  UserKnownHostsFile /dev/null" "  IdentityFile /root/.ssh/id_ed25519" > /root/.ssh/config; chmod 600 /root/.ssh/config'
+done < cp_node_list
+
+echo "Waiting briefly for SSH/kubeconfig settle..."
+sleep 5
 
 i=0
-for j in $(cat cp_node_list)
-do
-ssh -o StrictHostKeyChecking=no root@$j scp -o StrictHostKeyChecking=no /root/.kube/config root@$manage:/root/.kube/cluster$i
-i=$((i+1))
-done
+while read -r j; do
+  [[ -n "$j" ]] || continue
+  ssh $SSH_OPTS "root@${j}" "scp $SSH_OPTS /root/.kube/config root@${manage}:/root/.kube/cluster${i}"
+  i=$((i + 1))
+done < cp_node_list
 
-scp cp_node_list root@$manage:/root/cp_node_list
-scp all_node_list root@$manage:/root/all_node_list
+scp $SSH_OPTS cp_node_list "root@${manage}:/root/cp_node_list"
+scp $SSH_OPTS all_node_list "root@${manage}:/root/all_node_list"
+
+# Ignore ephemeral keys in git working tree noise
+grep -qxF '.ephemeral_ssh/' .gitignore 2>/dev/null || echo '.ephemeral_ssh/' >> .gitignore
 
 echo "Your Management Cluster Control Plane is $manage"
+echo "Inter-node SSH uses reservation-scoped key: $EPHEMERAL_KEY"

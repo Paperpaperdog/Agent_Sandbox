@@ -1,0 +1,8 @@
+recorded_at=2026-12-10T15:52:10+01:00
+job=4380692
+state=Running
+undercloud=paradoxe-27.rennes.grid5000.fr
+cp=10.158.32.1
+all_nodes=10.158.32.1 10.158.32.2 
+ephemeral_key=/home/bjin/Agent_Sandbox/deploy/cluster-enoslib/.ephemeral_ssh/id_ed25519_reservation
+deploy_note=01-deploy completed; poll wait exit 127 is non-child wait artifact; prepare printed CP

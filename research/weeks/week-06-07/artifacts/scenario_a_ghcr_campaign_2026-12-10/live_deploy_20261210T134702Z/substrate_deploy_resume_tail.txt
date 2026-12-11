@@ -1,0 +1,10 @@
+
+==> 00-preflight.sh
+[grid5000] OAR_JOB_ID is not set; confirm the reservation remains active
+[grid5000] preflight checks passed
+
+==> 01-configure-kubernetes.sh
+[grid5000] kubelet certificate feature gates already present on virtual-158-32-1
+[grid5000] kubelet certificate feature gates enabled on virtual-158-32-2
+[grid5000] waiting for certificate APIs after kube-apiserver restart
+root        4296       1  0 15:53 ?        00:00:00 bash deploy/substrate/deploy-all.sh

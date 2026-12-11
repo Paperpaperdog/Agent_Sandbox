@@ -1,0 +1,21 @@
+---LOG---
+
+==> 00-preflight.sh
+[grid5000] OAR_JOB_ID is not set; confirm the reservation remains active
+[grid5000] preflight checks passed
+
+==> 01-configure-kubernetes.sh
+[grid5000] kubelet certificate feature gates enabled on virtual-158-32-1
+root@virtual-158-32-2: Permission denied (publickey,password).
+[grid5000] ERROR: could not read kubelet config from virtual-158-32-2
+---STATE---
+/root/sandbox-platforms/substrate/deploy/substrate/.logs:
+total 8
+drwxr-xr-x 2 root  root 4096 Dec 10 15:52 .
+drwxr-xr-x 8 23100 8000 4096 Dec 10 15:52 ..
+
+/root/sandbox-platforms/substrate/deploy/substrate/.state:
+total 12
+drwxr-xr-x 2 root  root 4096 Dec 10 15:52 .
+drwxr-xr-x 8 23100 8000 4096 Dec 10 15:52 ..
+-rw-r--r-- 1 root  root 1118 Dec 10 15:50 kubelet.config.yaml.virtual-158-32-1.20261210T145248Z

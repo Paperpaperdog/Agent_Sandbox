@@ -1,0 +1,55 @@
+Creating Kubernetes clusters......
+Starting cluster 00......
+Wait for 8 Secs
+Finished 1 tasks (Granting root access on the nodes (sudo-g5k)) on 
+{'paradoxe-27.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 1 tasks (Waiting for connection) on {'paradoxe-27.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,setup,utils : include_tasks,utils : Dump 
+network information in a file,utils : Create the fake interfaces) on 
+{'paradoxe-27.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,list only running VMs,debug,set_fact,Destroy 
+running virtual machines (vm -1 / 1),Unmount a mounted volume,Remove the working
+directory) on {'paradoxe-27.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 20 tasks (Gathering Facts,Enable nested virtualization,list only 
+running VMs,debug,Create the working directory,Create the libvirt image 
+directory,Bind mount image directory,Restart libvirt,Creating cloud init data 
+directory,Generate meta-data for cloud-init,Generate g5k_user data for 
+cloud-init,Create the iso for cloud-init,set_fact,Copy (using taktuk) the base 
+image,Copy (regular copy) the base image,Applying COW strategy for the 
+image,Applying COPY strategy for the image,Create an extra disk (if any),Dump 
+xml domain files,Start virtual machines) on {'paradoxe-27.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 13 tasks (Gathering Facts,Remove swapfile from /etc/fstab,Disable 
+swap,set up authorized keys for root user,Assign inventory name to unconfigured 
+hostnames (non-CoreOS, Suse and ClearLinux),Add IP address of all hosts to all 
+hosts,initialize the cluster,create .kube directory,copy admin.conf to user's 
+kube config,get join command,set join command,join cluster,Install Cilium) on 
+{'virtual-158-32-2', 'virtual-158-32-1'}
+────────────────────────────────────────────────────────────────────────────────
+All Kubernetes clusters have been created.
+[                                                  ]   0% |  60 sec remaining[                                                  ]   1% |  59 sec remaining[#                                                 ]   3% |  58 sec remaining[##                                                ]   5% |  57 sec remaining[###                                               ]   6% |  56 sec remaining[####                                              ]   8% |  55 sec remaining[#####                                             ]  10% |  54 sec remaining[#####                                             ]  11% |  53 sec remaining[######                                            ]  13% |  52 sec remaining[#######                                           ]  15% |  51 sec remaining[########                                          ]  16% |  50 sec remaining[#########                                         ]  18% |  49 sec remaining[##########                                        ]  20% |  48 sec remaining[##########                                        ]  21% |  47 sec remaining[###########                                       ]  23% |  46 sec remaining[############                                      ]  25% |  45 sec remaining[#############                                     ]  26% |  44 sec remaining[##############                                    ]  28% |  43 sec remaining[###############                                   ]  30% |  42 sec remaining[###############                                   ]  31% |  41 sec remaining[################                                  ]  33% |  40 sec remaining[#################                                 ]  35% |  39 sec remaining[##################                                ]  36% |  38 sec remaining[###################                               ]  38% |  37 sec remaining[####################                              ]  40% |  36 sec remaining[####################                              ]  41% |  35 sec remaining[#####################                             ]  43% |  34 sec remaining[######################                            ]  45% |  33 sec remaining[#######################                           ]  46% |  32 sec remaining[########################                          ]  48% |  31 sec remaining[#########################                         ]  50% |  30 sec remaining[#########################                         ]  51% |  29 sec remaining[##########################                        ]  53% |  28 sec remaining[###########################                       ]  55% |  27 sec remaining[############################                      ]  56% |  26 sec remaining[#############################                     ]  58% |  25 sec remaining[##############################                    ]  60% |  24 sec remaining[##############################                    ]  61% |  23 sec remaining[###############################                   ]  63% |  22 sec remaining[################################                  ]  65% |  21 sec remaining[#################################                 ]  66% |  20 sec remaining[##################################                ]  68% |  19 sec remaining[###################################               ]  70% |  18 sec remaining[###################################               ]  71% |  17 sec remaining[####################################              ]  73% |  16 sec remaining[#####################################             ]  75% |  15 sec remaining[######################################            ]  76% |  14 sec remaining[#######################################           ]  78% |  13 sec remaining[########################################          ]  80% |  12 sec remaining[########################################          ]  81% |  11 sec remaining[#########################################         ]  83% |  10 sec remaining[##########################################        ]  85% |   9 sec remaining[###########################################       ]  86% |   8 sec remaining[############################################      ]  88% |   7 sec remaining[#############################################     ]  90% |   6 sec remaining[#############################################     ]  91% |   5 sec remaining[##############################################    ]  93% |   4 sec remaining[###############################################   ]  95% |   3 sec remaining[################################################  ]  96% |   2 sec remaining[################################################# ]  98% |   1 sec remaining[##################################################] 100% |   0 sec remaining
+Kubernetes clusters are ready......
+Generating public/private ed25519 key pair.
+Your identification has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib/.ephemeral_ssh/id_ed25519_reservation
+Your public key has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib/.ephemeral_ssh/id_ed25519_reservation.pub
+The key fingerprint is:
+SHA256:6LMwqeLANhxPRfThfVChoSuoAgfkQhScuD0X3QdxS7w scenario-a-enoslib-reservation-20261210T145124Z
+The key's randomart image is:
++--[ED25519 256]--+
+|+=o .+ oo*+o.    |
+|=o  o + =o*.     |
+|o+   o + +.o     |
+|o.o +  .. E      |
+|...= ...S        |
+|+.=  o.          |
+|o* .+ o          |
+|= .. o o         |
+|.o.   .          |
++----[SHA256]-----+
+Waiting briefly for SSH/kubeconfig settle...
+Your Management Cluster Control Plane is 10.158.32.1
+Inter-node SSH uses reservation-scoped key: /home/bjin/Agent_Sandbox/deploy/cluster-enoslib/.ephemeral_ssh/id_ed25519_reservation
