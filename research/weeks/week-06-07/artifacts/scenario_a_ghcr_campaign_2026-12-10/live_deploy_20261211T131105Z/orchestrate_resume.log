@@ -1,0 +1,7 @@
+2026-12-11T16:06:13+01:00 phase=smoke git_sha=749bbafbd5d618694e0cf3491295f276d2931c7e
+2026-12-11T16:06:14+01:00 smoke_out=results/substrate_smoke_20261211T150614Z
+2026-12-11T16:08:39+01:00 phase=smoke git_sha=f8a3fb526e1c0af7f35611ed2ad3daebea20e16f
+2026-12-11T16:08:39+01:00 smoke_out=results/substrate_smoke_20261211T150839Z
+2026-12-11T16:08:45+01:00 phase=smoke_ok
+2026-12-11T16:08:45+01:00 phase=four_cell
+2026-12-11T16:35:18+01:00 CAMPAIGN_DONE

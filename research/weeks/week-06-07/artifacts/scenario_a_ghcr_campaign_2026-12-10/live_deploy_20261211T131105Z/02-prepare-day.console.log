@@ -1,0 +1,21 @@
+Generating public/private ed25519 key pair.
+Your identification has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation
+Your public key has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation.pub
+The key fingerprint is:
+SHA256:zaxohWhIE6/rRRhibv5pr39bt/Ji07nsO0huE8edqdU scenario-a-enoslib-reservation-20261211T135927Z
+The key's randomart image is:
++--[ED25519 256]--+
+|  .              |
+|   o             |
+|..+ .            |
+|oo * . . +       |
+| o+ + . S = . +  |
+|o  +   o + o = E |
+| .. . o +.=.+    |
+| ..o.. ..Xo=.    |
+|  o++o..+ BB+    |
++----[SHA256]-----+
+virtual-158-32-1
+Warning: Permanently added '10.158.32.2' (ED25519) to the list of known hosts.
+root@10.158.32.2: Permission denied (publickey,password).
+ERROR: CP->worker ephemeral SSH failed (10.158.32.1 -> 10.158.32.2)

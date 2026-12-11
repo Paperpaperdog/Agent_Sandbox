@@ -1,0 +1,17 @@
+NAME               STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                CONTAINER-RUNTIME
+virtual-158-32-1   Ready    control-plane   74m   v1.36.2   10.158.32.1   <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+virtual-158-32-2   Ready    <none>          74m   v1.36.2   10.158.32.2   <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+Warning: Permanently added '10.158.32.2' (ED25519) to the list of known hosts.
+cgroup2 on /sys/fs/cgroup type cgroup2 (rw,nosuid,nodev,noexec,relatime)
+none on /run/cilium/cgroupv2 type cgroup2 (rw,relatime)
+besteffort
+burstable
+cgroup.controllers
+cgroup.events
+cgroup.freeze
+cgroup.kill
+cgroup.max.depth
+cgroup.max.descendants
+cgroup.pressure
+cgroup.procs
+CGROUP_OK

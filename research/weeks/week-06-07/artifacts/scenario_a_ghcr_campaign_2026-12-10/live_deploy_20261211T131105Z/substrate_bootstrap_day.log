@@ -1,0 +1,30 @@
+go version go1.27.4 linux/amd64
+Cloning into '/root/sandbox-platforms/substrate'...
+Note: switching to '90c70ed99d806e449f2061c81c67e1be0adc6e67'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 90c70ed99 Check dependency hashes on every pip install (#4371)
+90c70ed99d806e449f2061c81c67e1be0adc6e67
+Source:      /root/Agent_Sandbox/deploy/substrate/
+Checkout:    /root/sandbox-platforms/substrate
+Destination: /root/sandbox-platforms/substrate/deploy/substrate/
+Synced deploy/substrate -> /root/sandbox-platforms/substrate/deploy/substrate
+Next:
+  cp /root/sandbox-platforms/substrate/deploy/substrate/config.env.example /root/sandbox-platforms/substrate/deploy/substrate/config.env
+  # edit hosts / REGISTRY_ENDPOINT / SUBSTRATE_REPO_ROOT
+  sudo /root/sandbox-platforms/substrate/deploy/substrate/deploy-all.sh
+BOOTSTRAP_OK

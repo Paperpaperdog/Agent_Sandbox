@@ -1,0 +1,50 @@
+==== day poll start 2026-12-11T14:45:00+01:00 ====
+13:45:00Z poll=1 day_state=Waiting sched=no prediction alive=yes cp=no
+13:45:30Z poll=2 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:45:30+01:00
+13:46:01Z poll=3 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:46:01+01:00
+13:46:31Z poll=4 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:46:31+01:00
+13:47:01Z poll=5 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:47:02+01:00
+13:47:32Z poll=6 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:47:32+01:00
+13:48:02Z poll=7 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:48:03+01:00
+13:48:33Z poll=8 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:48:33+01:00
+13:49:03Z poll=9 day_state=Running sched=2026-12-11 14:44:48 alive=yes cp=no
+DAY_RUNNING 2026-12-11T14:49:03+01:00
+13:49:33Z poll=10 day_state=Running sched=2026-12-11 14:44:48 alive=no cp=yes
+DAY_RUNNING 2026-12-11T14:49:34+01:00
+==== day deploy exited 2026-12-11T14:49:34+01:00 ====
+Finished 1 tasks (Granting root access on the nodes (sudo-g5k)) on 
+{'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 1 tasks (Waiting for connection) on {'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,setup,utils : include_tasks,utils : Dump 
+network information in a file,utils : Create the fake interfaces) on 
+{'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,list only running VMs,debug,set_fact,Destroy 
+running virtual machines (vm -1 / 1),Unmount a mounted volume,Remove the working
+directory) on {'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 20 tasks (Gathering Facts,Enable nested virtualization,list only 
+running VMs,debug,Create the working directory,Create the libvirt image 
+directory,Bind mount image directory,Restart libvirt,Creating cloud init data 
+directory,Generate meta-data for cloud-init,Generate g5k_user data for 
+cloud-init,Create the iso for cloud-init,set_fact,Copy (using taktuk) the base 
+image,Copy (regular copy) the base image,Applying COW strategy for the 
+image,Applying COPY strategy for the image,Create an extra disk (if any),Dump 
+xml domain files,Start virtual machines) on {'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 13 tasks (Gathering Facts,Remove swapfile from /etc/fstab,Disable 
+swap,set up authorized keys for root user,Assign inventory name to unconfigured 
+hostnames (non-CoreOS, Suse and ClearLinux),Add IP address of all hosts to all 
+hosts,initialize the cluster,create .kube directory,copy admin.conf to user's 
+kube config,get join command,set join command,join cluster,Install Cilium) on 
+{'virtual-158-32-1', 'virtual-158-32-2'}
+────────────────────────────────────────────────────────────────────────────────

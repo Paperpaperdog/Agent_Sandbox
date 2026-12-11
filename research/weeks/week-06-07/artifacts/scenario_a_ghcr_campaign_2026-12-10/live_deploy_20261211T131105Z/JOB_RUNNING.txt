@@ -1,0 +1,7 @@
+observed_at=2026-12-11T14:59:21+01:00
+job=4381822
+state=Running
+host=paradoxe-48.rennes.grid5000.fr
+start_time=2026-12-11 14:44:48
+walltime=4:0:0
+night_job=4381790 still Waiting until 20:02

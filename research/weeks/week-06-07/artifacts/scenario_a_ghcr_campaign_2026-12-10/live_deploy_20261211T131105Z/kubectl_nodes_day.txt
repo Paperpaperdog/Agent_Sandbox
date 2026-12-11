@@ -1,0 +1,17 @@
+NAME               STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                CONTAINER-RUNTIME
+virtual-158-32-1   Ready    control-plane   10m   v1.36.2   10.158.32.1   <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+virtual-158-32-2   Ready    <none>          10m   v1.36.2   10.158.32.2   <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+NAMESPACE     NAME                                       READY   STATUS    RESTARTS   AGE
+kube-system   cilium-6rkf4                               1/1     Running   0          10m
+kube-system   cilium-envoy-29jtv                         1/1     Running   0          10m
+kube-system   cilium-envoy-sgv5m                         1/1     Running   0          10m
+kube-system   cilium-kzw9f                               1/1     Running   0          10m
+kube-system   cilium-operator-54cf8f7787-pprck           1/1     Running   0          10m
+kube-system   coredns-589f44dc88-cj2cs                   1/1     Running   0          10m
+kube-system   coredns-589f44dc88-vld2r                   1/1     Running   0          10m
+kube-system   etcd-virtual-158-32-1                      1/1     Running   0          10m
+kube-system   kube-apiserver-virtual-158-32-1            1/1     Running   0          10m
+kube-system   kube-controller-manager-virtual-158-32-1   1/1     Running   0          10m
+kube-system   kube-proxy-m2qr8                           1/1     Running   0          10m
+kube-system   kube-proxy-tqv4d                           1/1     Running   0          10m
+kube-system   kube-scheduler-virtual-158-32-1            1/1     Running   0          10m

@@ -1,0 +1,55 @@
+{
+  "schema": "scenario_a_validation_gate_v1",
+  "gate_pass": true,
+  "full_campaign_gate": false,
+  "git_sha": "f8a3fb526e1c0af7f35611ed2ad3daebea20e16f",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+  "config_sha256": "2ad3a8b38fad6ac8098f8f3626a24fc91fedec43fd2c5c0ca141b6c1c5e78a4d",
+  "platforms": [
+    "native_pod",
+    "substrate"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "expected_cell_count": 4,
+  "cells": [
+    {
+      "cell": "native_pod_idle_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_ghcr_validation_20261211T150845Z/native_pod_idle_s1"
+    },
+    {
+      "cell": "native_pod_reference_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_ghcr_validation_20261211T150845Z/native_pod_reference_s1"
+    },
+    {
+      "cell": "substrate_idle_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_ghcr_validation_20261211T150845Z/substrate_idle_s1"
+    },
+    {
+      "cell": "substrate_reference_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_ghcr_validation_20261211T150845Z/substrate_reference_s1"
+    }
+  ],
+  "environment": {
+    "hostname": "virtual-158-32-1",
+    "kubeconfig": "/etc/kubernetes/admin.conf"
+  },
+  "matrix_campaign": "scenario_a_ghcr_validation_20261211T150845Z",
+  "finished_utc": "2026-12-11T15:35:17Z",
+  "matrix_meta": {
+    "hostname": "virtual-158-32-1",
+    "kubeconfig": "/etc/kubernetes/admin.conf",
+    "workload_variant": "ghcr_status_api"
+  }
+}

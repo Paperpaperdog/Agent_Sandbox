@@ -35,6 +35,11 @@
 10. **Artifact preserve + empty `git_sha`.** Confirmed: matrix `preserve_session`
     previously swallowed copy failures (`|| true`); live CP rsync omitted `.git`,
     so `matrix_meta.json` recorded `"git_sha": ""`.
+11. **`runsc exec` exit 128 with valid stdout (post-`749bbaf` smoke).** On live
+    day OAR `4381822`, Actor-bundled runsc printed the correct
+    `sha256sum /trace.json` then exited `128` (`waiting on pid N: sandbox is
+    not running`). `_runsc_cat` already kept non-empty CONTENT; `verify_trace_sha256`
+    discarded it. Fixed in `f8a3fb5` (aligned with `_runsc_cat` / django validator).
 
 ## Code changes (rationale)
 
@@ -57,16 +62,16 @@ Initial integration commit tests (historical): 54 OK — see `offline_unittest.l
 Post-`19f6045` review-fix suite: 64 OK — see `offline_unittest_review_fixes.log`.  
 Post-shim follow-up: 69 OK — see `offline_unittest_followup2.log`.
 
-Latest (runsc/preserve/provenance fixes):
+Latest (runsc exit-128 CONTENT keep + prepare harden):
 
 ```text
 PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
-→ Ran 78 tests … OK
+→ Ran 79 tests … OK
 bash -n benchmark/scripts/run_controlled_matrix.sh → OK
 shellcheck → not installed on this host
 ```
 
-Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_runsc_fix.log`
+Log: `artifacts/scenario_a_ghcr_campaign_2026-12-10/offline_unittest_runsc128_fix.log`
 
 ## Live validation
 
@@ -119,28 +124,46 @@ re-run Substrate cells with early off-node preserve after each cell.
 
 Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
-### Next live steps (blocked on explicit reservation authorization)
+### Authorized day run — OAR `4381822` (2026-12-11) — **PASS**
 
-No new OAR job is active. After you authorize a new EnOSlib reservation:
+| Item | Value |
+| --- | --- |
+| Branch tip | `f8a3fb526e1c0af7f35611ed2ad3daebea20e16f` (runsc-128 fix) |
+| Day job | `4381822` `rennes-paradoxe-bjin-01` walltime 4h on `paradoxe-48` |
+| Night backup | `4381790` Waiting (kept until day PASS; cancel after release) |
+| CP / worker | `10.158.32.1` / `10.158.32.2` Ready |
+| Substrate | lifecycle verification passed (Counter 1→2) |
+| Preflight | GHCR pull both nodes; offline **79 OK**; `GIT_SHA` match |
+| Smoke | `substrate_smoke_20261211T150839Z` **`ok: true`** |
+| Matrix | `scenario_a_ghcr_validation_20261211T150845Z` |
+| Preserve | `artifacts/…/preserve_20261211T131105Z/` (frontend NFS) |
+| Evidence | `artifacts/…/live_deploy_20261211T131105Z/` |
 
-1. Deploy K8s + Substrate (`90c70ed…` pin unless you authorize a different commit).
-2. On CP: sync repo **with `.git`** or export `GIT_SHA=<tip>`; set `PRESERVE_DIR` on durable NFS (frontend home).
-3. Run a **minimal Substrate smoke**: `/health`, runtime `verify_trace_sha256`, one replay status, cumulative verify.
-4. Only if smoke PASS: rerun NP+Substrate `reference`/`idle` matrix with
-   `STOP_ON_FAIL=1`, pinned GHCR status-API image, and verified preserve after each cell.
+Four cells (`STOP_ON_FAIL=1`, `REQUIRE_TRACE=1`, frozen GHCR status-API / 243s idle):
+
+| Cell | Verdict |
+| --- | --- |
+| `native_pod` reference | **PASS** |
+| `native_pod` idle | **PASS** |
+| `substrate` reference | **PASS** |
+| `substrate` idle | **PASS** |
+
+`validation_gate.json`: `gate_pass=true`, `full_campaign_gate=false` (NP+Substrate only; not five-platform). Finished 2026-12-11T16:35:18+01:00.
+
+Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
 ## Status matrix
 
 | Capability | Implemented | Offline-tested | Live-validated |
 | --- | --- | --- | --- |
-| Status-API launch paths (NP/Substrate/AS) | yes | yes | partial (NP PASS confirmed; Substrate FAIL confirmed via gate fragment) |
-| Config / provenance / trace verify | yes | yes (78) | NP path exercised; Substrate FAIL included trace verify — **fix not yet re-validated live** |
-| Shared Substrate runsc/SSH helper | yes | yes | not live yet |
-| Hard-fail artifact preserve | yes | yes (refuse without `PRESERVE_DIR`) | not live yet (prior run lost primary artifacts) |
-| Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | NP reclaim fields seen in gate fragment; AS not live |
-| Matrix runner + acceptance + repeat gate | yes | yes | live gate emitted; `gate_pass=false` |
-| Raw idle samples + identity-safe integrals | yes | yes | NP idle **inferred** PASS; raw samples not preserved off-node |
-| NP/Substrate four-cell validation | — | — | **stopped on Substrate reference FAIL**; idle Substrate not run |
+| Status-API launch paths (NP/Substrate/AS) | yes | yes | NP+Substrate PASS on `4381822`; AS not live |
+| Config / provenance / trace verify | yes | yes (79) | live PASS (incl. Substrate runtime trace) |
+| Shared Substrate runsc/SSH helper + exit-128 CONTENT keep | yes | yes | live smoke+matrix PASS |
+| Hard-fail artifact preserve | yes | yes | live NFS preserve after smoke + matrix |
+| Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | NP+Substrate reclaim fields in cell dirs; AS not live |
+| Matrix runner + acceptance + repeat gate | yes | yes | `gate_pass=true` (2×2); full five-platform gate still open |
+| Raw idle samples + identity-safe integrals | yes | yes | idle cells PASS with preserved run dirs |
+| NP/Substrate four-cell validation | yes | yes | **PASS** (all four) |
 | Agent Sandbox validation | coordinate with Natalia | — | not started |
 | 50-run campaign | intentionally not started | — | — |
 

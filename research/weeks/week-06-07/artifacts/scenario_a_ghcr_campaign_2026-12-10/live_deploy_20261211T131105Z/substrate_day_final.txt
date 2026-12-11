@@ -1,0 +1,80 @@
+  (apply of 1 objects took 0.004s)
+[1;36m[step]: images: built from source with ko[0m
+  (ko resolve -f - took 0.054s)
+  (apply of 7 objects took 0.031s)
+  (ko resolve -f - took 0.053s)
+  (apply of 6 objects took 1.045s)
+  (rollout status deployment/atenet-router took 0.002s)
+  (rollout status deployment/atenet-egress took 0.001s)
+recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml
+[grid5000] running deploy-counter-demo (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-counter-demo.log)
+configuration: 8 set, 55 default
+  context                   kubernetes-admin@kubernetes  (from --context)
+  kindCluster.enabled       true                         (from --kind)
+  ko.defaultPlatforms       linux/amd64                  (from the --kind profile)
+  ko.dockerRepo             10.158.32.1:5000/substrate   (from KO_DOCKER_REPO)
+  kubeconfig                /etc/kubernetes/admin.conf   (from KUBECONFIG)
+  rolloutTimeout            10m                          (from --rollout-timeout)
+  storage.bucketName        ate-snapshots                (from the --kind profile)
+  storage.snapshotLocation  gs://ate-snapshots/          (from the --kind profile)
+[1;36m[step]: demo-counter_deploy[0m
+[1;36m[step]: ensure_crds[0m
+[1;36m[step]: images: built from source with ko[0m
+2026/12/11 15:05:11 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/11 15:05:11 Building go.ate.dev/substrate/cmd/ateworker-gvisor for linux/amd64
+2026/12/11 15:05:15 Publishing 10.158.32.1:5000/substrate/ateworker-gvisor:latest
+  (ko resolve -f - took 7.191s)
+  (apply of 2 objects took 0.009s)
+  (rollout status deployment/counter took 12.004s)
+2026/12/11 15:05:31 git is in a dirty state
+Please check in your pipeline what can be changing the following files:
+ M cmd/atecontroller/internal/controllers/workerpool_apply.go
+ M cmd/atecontroller/internal/controllers/workerpool_apply_test.go
+ M manifests/ate-install/kind/ate-api-server/kustomization.yaml
+ M manifests/ate-install/kind/atelet/kustomization.yaml
+ M manifests/ate-install/kind/postgres/kustomization.yaml
+ M manifests/ate-install/kind/rustfs.yaml
+?? deploy/
+
+2026/12/11 15:05:31 Building go.ate.dev/substrate/demos/counter for linux/amd64
+2026/12/11 15:05:32 Publishing 10.158.32.1:5000/substrate/counter:latest
+  (ko resolve -f - took 4.393s)
+[1;36m[step]: Waiting for the ate-demo-counter/counter golden snapshot...[0m
+[grid5000] Agent Substrate deployment completed
+
+==> 05-verify.sh
+pod/ate-api-server-f6986b7dd-6l9zc condition met
+pod/ate-api-server-f6986b7dd-jjhss condition met
+pod/ate-controller-67b948667d-gwbm2 condition met
+pod/ate-idp-server-7f4d4896c8-q25xk condition met
+pod/ate-idp-server-7f4d4896c8-wpw5d condition met
+pod/atelet-7r4hz condition met
+pod/atenet-egress-86f8f995cf-wgcdl condition met
+pod/atenet-router-5b7b88658b-jh9q7 condition met
+pod/postgres-0 condition met
+pod/rustfs-6c4ffdd956-mjtbb condition met
+daemon set "atelet" successfully rolled out
+[grid5000] worker image-pull test SKIPPED (set VERIFY_WORKER_PULL=true for strict validation)
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261211140551-43570   ate-demo-counter/counter   ACTOR_STATE_SUSPENDED   <none>                    1         0s
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261211140551-43570   ate-demo-counter/counter   ACTOR_STATE_SUSPENDED   <none>                    5         2s
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                 WORKER POD                                  WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261211140551-43570   ate-demo-counter/counter   ACTOR_STATE_RUNNING   ate-demo-counter/counter-594c78654d-gm4dk   10.0.0.181   7         2s
+[grid5000] lifecycle verification passed: counter advanced from 1 to 2 (actor=grid5000-counter-check-20261211140551-43570)
+Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.
+ATESPACE           NAME                                          TEMPLATE                   STATE                   WORKER POD   WORKER IPS   VERSION   AGE
+ate-demo-counter   grid5000-counter-check-20261211140551-43570   ate-demo-counter/counter   ACTOR_STATE_SUSPENDED   <none>                    9         2s
+[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261211140551-43570 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)

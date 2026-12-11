@@ -1,0 +1,91 @@
+{
+  "started_utc": "2026-12-11T15:08:38Z",
+  "git_sha_env": "f8a3fb526e1c0af7f35611ed2ad3daebea20e16f",
+  "git_sha_tree": "f8a3fb526e1c0af7f35611ed2ad3daebea20e16f",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "expected_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "out": "results/substrate_smoke_20261211T150839Z",
+  "acquire": {
+    "identity": "scenario-a-sweperf/django-590a8538",
+    "actor": "django-590a8538",
+    "actor_uid": "1d8570ac-f2c9-43fa-8be1-125e7b880a7a",
+    "assigned_node": "virtual-158-32-2",
+    "base_url": "http://127.0.0.1:18081"
+  },
+  "health": {
+    "status": "UP",
+    "total_steps": 15,
+    "last_completed_step": 0
+  },
+  "trace_sha256_verify": {
+    "ok": true,
+    "actual": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "failure_class": "",
+    "expected": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "ssh_target": "10.158.32.2",
+    "runsc_root": "/var/lib/ate/actors/1d8570ac-f2c9-43fa-8be1-125e7b880a7a/runsc-state",
+    "runsc_bin": "/var/lib/ate/actors/1d8570ac-f2c9-43fa-8be1-125e7b880a7a/sandbox-assets/gvisor/runsc",
+    "assigned_node": "virtual-158-32-2"
+  },
+  "replay_submit": {
+    "job_id": "30614b9f-d4c0-4555-8e6b-2a4a1b53ee26",
+    "start": 1,
+    "end": 4
+  },
+  "replay_terminal": {
+    "job_id": "30614b9f-d4c0-4555-8e6b-2a4a1b53ee26",
+    "status": "COMPLETED",
+    "execution_duration_ms": 1068.26,
+    "exit_code": 0,
+    "completed_step": 4
+  },
+  "completed_steps_check": {
+    "exit_code": 0,
+    "completed_step": 4,
+    "ok": true
+  },
+  "lifecycle": {
+    "exists": true,
+    "actor": "django-590a8538",
+    "uid": "1d8570ac-f2c9-43fa-8be1-125e7b880a7a",
+    "state": "ACTOR_STATE_RUNNING",
+    "assigned_node": "virtual-158-32-2",
+    "worker_pod": "sweperf-6cbc8f8d5c-h9cgs",
+    "worker_namespace": "scenario-a-sweperf",
+    "native_idle_policy": {
+      "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
+      "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
+      "client_transport_paused_during_idle": true,
+      "auto_resume_sandbox_during_verify": false
+    }
+  },
+  "resource_sample": {
+    "actor_state": "ACTOR_STATE_RUNNING",
+    "worker_pod": "sweperf-6cbc8f8d5c-h9cgs",
+    "assigned_node": "virtual-158-32-2",
+    "source": "worker_pod_cgroup_v2_ssh",
+    "top_worker_raw": "{\n  \"workers\": [\n    {\n      \"pod\": \"sweperf-6cbc8f8d5c-h9cgs\",\n      \"pool\": \"sweperf\",\n      \"class\": \"gvisor\",\n      \"status\": \"ASSIGNED(1/1000)\",\n      \"cpu\": \"metrics unavailable\",\n      \"memory\": \"metrics unavailable\",\n      \"namespace\": \"scenario-a-sweperf\"\n    }\n  ]\n}\n",
+    "namespace": "scenario-a-sweperf",
+    "pod": "sweperf-6cbc8f8d5c-h9cgs",
+    "uid": "f512d7b7-f209-482e-a73d-b1a7b77d5256",
+    "node_name": "virtual-158-32-2",
+    "node_ip": "10.158.32.2",
+    "phase": "Running",
+    "qos": "burstable",
+    "cgroup_path": "/sys/fs/cgroup/kubepods/burstable/podf512d7b7-f209-482e-a73d-b1a7b77d5256",
+    "cgroup_identity": "f512d7b7-f209-482e-a73d-b1a7b77d5256:/sys/fs/cgroup/kubepods/burstable/podf512d7b7-f209-482e-a73d-b1a7b77d5256",
+    "cpu_usage_seconds": 2.733474,
+    "memory_bytes": 78721024.0
+  },
+  "cleanup": {
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "actor": "django-590a8538",
+    "uid": "1d8570ac-f2c9-43fa-8be1-125e7b880a7a",
+    "delete_rc": 0,
+    "delete_stderr": "Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.\n",
+    "actor_dir_absent": true
+  },
+  "ok": true,
+  "finished_utc": "2026-12-11T15:08:44Z"
+}

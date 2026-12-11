@@ -1,0 +1,29 @@
+Finished 1 tasks (Granting root access on the nodes (sudo-g5k)) on 
+{'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 1 tasks (Waiting for connection) on {'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,setup,utils : include_tasks,utils : Dump 
+network information in a file,utils : Create the fake interfaces) on 
+{'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,list only running VMs,debug,set_fact,Destroy 
+running virtual machines (vm -1 / 1),Unmount a mounted volume,Remove the working
+directory) on {'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 20 tasks (Gathering Facts,Enable nested virtualization,list only 
+running VMs,debug,Create the working directory,Create the libvirt image 
+directory,Bind mount image directory,Restart libvirt,Creating cloud init data 
+directory,Generate meta-data for cloud-init,Generate g5k_user data for 
+cloud-init,Create the iso for cloud-init,set_fact,Copy (using taktuk) the base 
+image,Copy (regular copy) the base image,Applying COW strategy for the 
+image,Applying COPY strategy for the image,Create an extra disk (if any),Dump 
+xml domain files,Start virtual machines) on {'paradoxe-48.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 13 tasks (Gathering Facts,Remove swapfile from /etc/fstab,Disable 
+swap,set up authorized keys for root user,Assign inventory name to unconfigured 
+hostnames (non-CoreOS, Suse and ClearLinux),Add IP address of all hosts to all 
+hosts,initialize the cluster,create .kube directory,copy admin.conf to user's 
+kube config,get join command,set join command,join cluster,Install Cilium) on 
+{'virtual-158-32-1', 'virtual-158-32-2'}
+────────────────────────────────────────────────────────────────────────────────

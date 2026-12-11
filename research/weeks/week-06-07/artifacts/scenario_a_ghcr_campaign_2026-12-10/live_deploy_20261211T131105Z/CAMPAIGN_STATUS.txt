@@ -1,0 +1,5 @@
+status=PASS
+finished_at=2026-12-11T16:35:18+01:00
+preserve=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261211T131105Z
+out_root=results/scenario_a_ghcr_validation_20261211T150845Z
+matrix_stamp=20261211T150845Z

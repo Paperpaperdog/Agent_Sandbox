@@ -40,3 +40,4 @@ artifacts/**/image/*.tar.gz
 **/application_default_credentials.json
 **/.docker/config.json
 deploy/cluster-enoslib/.ephemeral_ssh/
+deploy/cluster-enoslib-day/.ephemeral_ssh/

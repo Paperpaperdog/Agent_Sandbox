@@ -1,0 +1,62 @@
+==== monitor2 start 2026-12-11T16:08:39+01:00 orch=801554 ====
+15:08:39Z poll=1 orch=yes oar=Running | 2026-12-11T16:08:39+01:00 phase=smoke git_sha=f8a3fb526e1c0af7f35611ed2ad3daebea20e16f
+15:09:09Z poll=2 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:09:39Z poll=3 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:10:09Z poll=4 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:10:40Z poll=5 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:11:10Z poll=6 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:11:40Z poll=7 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:12:10Z poll=8 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:12:40Z poll=9 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:13:11Z poll=10 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:13:41Z poll=11 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:14:11Z poll=12 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:14:41Z poll=13 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:15:11Z poll=14 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:15:42Z poll=15 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:16:12Z poll=16 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:16:42Z poll=17 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:17:12Z poll=18 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:17:42Z poll=19 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:18:13Z poll=20 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:18:43Z poll=21 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:19:13Z poll=22 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:19:43Z poll=23 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:20:13Z poll=24 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:20:44Z poll=25 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:21:14Z poll=26 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:21:44Z poll=27 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:22:14Z poll=28 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:22:45Z poll=29 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:23:15Z poll=30 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:23:45Z poll=31 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:24:15Z poll=32 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:24:45Z poll=33 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:25:16Z poll=34 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:25:46Z poll=35 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:26:16Z poll=36 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:26:46Z poll=37 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:27:16Z poll=38 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:27:47Z poll=39 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:28:17Z poll=40 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:28:47Z poll=41 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:29:17Z poll=42 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:29:48Z poll=43 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:30:18Z poll=44 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:30:48Z poll=45 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:31:18Z poll=46 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:31:48Z poll=47 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:32:19Z poll=48 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:32:49Z poll=49 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:33:19Z poll=50 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:33:49Z poll=51 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:34:19Z poll=52 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:34:50Z poll=53 orch=yes oar=Running | 2026-12-11T16:08:45+01:00 phase=four_cell
+15:35:20Z poll=54 orch=no oar=Running | 2026-12-11T16:35:18+01:00 CAMPAIGN_DONE
+==== CAMPAIGN_DONE 2026-12-11T16:35:20+01:00 ====
+status=PASS
+finished_at=2026-12-11T16:35:18+01:00
+preserve=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261211T131105Z
+out_root=results/scenario_a_ghcr_validation_20261211T150845Z
+matrix_stamp=20261211T150845Z
+CAMPAIGN_TERMINAL_MARKER

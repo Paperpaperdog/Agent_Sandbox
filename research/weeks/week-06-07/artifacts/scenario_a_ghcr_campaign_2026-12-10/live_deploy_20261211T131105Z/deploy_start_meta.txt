@@ -1,0 +1,4 @@
+started_at=2026-12-11T14:11:05+01:00
+git_sha=749bbafbd5d618694e0cf3491295f276d2931c7e
+evidence=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261211T131105Z
+preserve_dir=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261211T131105Z
