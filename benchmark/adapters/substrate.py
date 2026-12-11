@@ -75,6 +75,48 @@ fi
 """
 
 
+# Confirmed on live gVisor/ATE: exec prints stdout then exits 128 with this message.
+RUNSC_EXIT_128_SANDBOX_NOT_RUNNING = "sandbox is not running"
+
+
+def build_runsc_trace_verify_bash(actor_uid: str) -> str:
+    """Remote bash that sha256sums /trace.json via Actor-bundled runsc.
+
+    Accepts exit 0, or the confirmed exit-128 + \"sandbox is not running\" quirk
+    when stdout is a well-formed ``<64-hex>  /trace.json`` line. Any other
+    non-zero exit, empty/malformed stdout, or unexpected stderr is rejected.
+    Emits ``RUNSC_DIAG rc=... err=...`` on stderr for diagnostics.
+    """
+    return f"""set -euo pipefail
+{build_runsc_resolve_bash(actor_uid)}
+ERR=$(mktemp)
+set +e
+CONTENT=$("$RUNSC" --root="$ROOT" exec django sha256sum /trace.json 2>"$ERR")
+rc=$?
+set -e
+ERRTXT=$(tr '\\n' ' ' <"$ERR" | sed 's/[[:space:]]\\+/ /g')
+rm -f "$ERR"
+CONTENT=$(printf '%s' "$CONTENT" | tr -d '\\r')
+LINE=$(printf '%s\\n' "$CONTENT" | head -n1 | sed 's/[[:space:]]\\+$//')
+echo "RUNSC_DIAG rc=$rc err=$ERRTXT" >&2
+if [[ "$LINE" =~ ^[0-9a-fA-F]{{64}}[[:space:]]+/trace\\.json$ ]]; then
+  if [[ $rc -eq 0 ]]; then
+    printf '%s\\n' "$LINE"
+    exit 0
+  fi
+  if [[ $rc -eq 128 && "$ERRTXT" == *"{RUNSC_EXIT_128_SANDBOX_NOT_RUNNING}"* ]]; then
+    printf '%s\\n' "$LINE"
+    exit 0
+  fi
+fi
+echo "runsc_trace_sha_failed rc=$rc err=$ERRTXT root=$ROOT runsc=$RUNSC content=$(printf '%s' "$LINE" | head -c 120)" >&2
+if [[ $rc -ne 0 ]]; then
+  exit "$rc"
+fi
+exit 2
+"""
+
+
 class SubstrateAdapter:
     name = "substrate"
 
@@ -442,10 +484,16 @@ class SubstrateAdapter:
                 "worker_pod": assign.get("workerPod"),
                 "resource_accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
                 "native_idle_policy": {
+                    # Substrate suspend is client-explicit (SuspendActor); there is no
+                    # ActorTemplate idleTimeout / auto-suspend under pin 90c70ed.
+                    "suspend_policy": "client_explicit_SuspendActor_only",
+                    "auto_suspend_on_idle": False,
                     "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
+                    "wakeupProbe_semantics": "one_shot_on_ResumeActor_not_continuous_poll",
                     "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
                     "client_transport_paused_during_idle": True,
                     "auto_resume_sandbox_during_verify": self.allow_auto_resume_sandbox,
+                    "idle_observation": "kubectl_get_actor_and_worker_cgroup_ssh_every_5s",
                 },
                 "acquire_transport_timing": timing,
             },
@@ -488,52 +536,57 @@ class SubstrateAdapter:
                 "runsc_bin": "",
             }
         # Same runsc root/binary + InternalIP SSH target as workspace / validator paths.
-        # runsc exec often exits 128 ("waiting on pid N: sandbox is not running") after
-        # still printing command stdout; accept non-empty CONTENT like _runsc_cat.
-        script = f"""set -euo pipefail
-{build_runsc_resolve_bash(uid)}
-ERR=$(mktemp)
-set +e
-CONTENT=$("$RUNSC" --root="$ROOT" exec django sha256sum /trace.json 2>"$ERR")
-rc=$?
-set -e
-if [[ -n "$CONTENT" ]]; then
-  printf '%s\\n' "$CONTENT"
-  rm -f "$ERR"
-  exit 0
-fi
-echo "runsc_trace_sha_failed rc=$rc err=$(cat "$ERR") root=$ROOT runsc=$RUNSC" >&2
-rm -f "$ERR"
-exit "$rc"
-"""
+        script = build_runsc_trace_verify_bash(uid)
         target = self._node_ssh_target(node)
         got = self._ssh_on_node(node, script)
+        stderr = (got.stderr or "").strip()
+        diag_rc = None
+        for line in stderr.splitlines():
+            if line.startswith("RUNSC_DIAG rc="):
+                try:
+                    diag_rc = int(line.split("rc=", 1)[1].split()[0])
+                except (IndexError, ValueError):
+                    diag_rc = None
+                break
         base_meta = {
             "expected": expected,
             "ssh_target": target,
             "runsc_root": actor_runsc_root(uid),
             "runsc_bin": actor_runsc_bin(uid),
             "assigned_node": node,
+            "runsc_exec_rc": diag_rc,
+            "runsc_stderr": stderr[:500],
         }
         if got.returncode != 0:
             return {
                 "ok": False,
                 "failure_class": "verification_infra_error",
-                "error": (got.stderr or got.stdout or "").strip()[:500],
+                "error": stderr or (got.stdout or "").strip()[:500],
                 **base_meta,
             }
-        actual = (got.stdout or "").strip().split()[0] if (got.stdout or "").strip() else ""
-        if not actual:
+        line = (got.stdout or "").strip().splitlines()[0] if (got.stdout or "").strip() else ""
+        parts = line.split()
+        actual = parts[0] if parts else ""
+        path = parts[1] if len(parts) > 1 else ""
+        if len(actual) != 64 or any(c not in "0123456789abcdefABCDEF" for c in actual):
             return {
                 "ok": False,
                 "failure_class": "verification_infra_error",
-                "error": "empty_sha256sum_output",
+                "error": f"malformed_sha256sum_output:{line[:120]}",
+                **base_meta,
+            }
+        if path and path != "/trace.json":
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "error": f"unexpected_sha256sum_path:{path}",
                 **base_meta,
             }
         return {
-            "ok": actual == expected,
-            "actual": actual,
-            "failure_class": "" if actual == expected else "trace_sha256_mismatch",
+            "ok": actual.lower() == expected.lower(),
+            "actual": actual.lower(),
+            "failure_class": "" if actual.lower() == expected.lower() else "trace_sha256_mismatch",
+            "runsc_exit_128_stdout_accepted": diag_rc == 128,
             **base_meta,
         }
 

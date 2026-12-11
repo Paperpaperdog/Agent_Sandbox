@@ -9,10 +9,12 @@ from unittest.mock import patch
 
 from benchmark.adapters.base import LogicalHandle
 from benchmark.adapters.substrate import (
+    RUNSC_EXIT_128_SANDBOX_NOT_RUNNING,
     SubstrateAdapter,
     actor_runsc_bin,
     actor_runsc_root,
     build_runsc_resolve_bash,
+    build_runsc_trace_verify_bash,
 )
 
 
@@ -163,21 +165,22 @@ class SubstrateTraceVerifyTests(unittest.TestCase):
         self.assertIn(actor_runsc_root("uid-9"), script)
         self.assertIn("/testbed/edit_file.py", script)
 
-    def test_verify_trace_script_accepts_stdout_despite_runsc_exit_128(self) -> None:
-        """gVisor often exits 128 after printing sha256sum; script must keep stdout."""
+    def test_verify_trace_records_runsc_diag_and_accepts_exit_128(self) -> None:
         adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
         handle = self._handle()
         expected = "c" * 64
-        captured: Dict[str, Any] = {}
 
         def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
             return subprocess.CompletedProcess(args, 0, "10.158.32.2", "")
 
         def fake_ssh(node: str, script: str, ssh_user: str = "root") -> subprocess.CompletedProcess[str]:
-            captured["script"] = script
-            # After the remote script fix, non-empty CONTENT yields exit 0.
+            self.assertIn("sha256sum /trace.json", script)
+            self.assertIn(RUNSC_EXIT_128_SANDBOX_NOT_RUNNING, script)
             return subprocess.CompletedProcess(
-                ["ssh"], 0, f"{expected}  /trace.json\n", ""
+                ["ssh"],
+                0,
+                f"{expected}  /trace.json\n",
+                f"RUNSC_DIAG rc=128 err=waiting on pid 3: {RUNSC_EXIT_128_SANDBOX_NOT_RUNNING}\n",
             )
 
         with (
@@ -188,12 +191,122 @@ class SubstrateTraceVerifyTests(unittest.TestCase):
 
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["actual"], expected)
-        script = captured["script"]
-        self.assertIn('if [[ -n "$CONTENT" ]]', script)
-        self.assertIn("sha256sum /trace.json", script)
-        # Must not hard-fail solely on runsc's non-zero rc before checking CONTENT.
-        self.assertLess(script.index('if [[ -n "$CONTENT" ]]'), script.index("runsc_trace_sha_failed"))
+        self.assertEqual(result["runsc_exec_rc"], 128)
+        self.assertTrue(result["runsc_exit_128_stdout_accepted"])
+        self.assertIn(RUNSC_EXIT_128_SANDBOX_NOT_RUNNING, result["runsc_stderr"])
 
+    def test_verify_trace_rejects_nonzero_without_valid_hash(self) -> None:
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+        handle = self._handle()
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, "10.0.0.2", "")
+
+        def fake_ssh(node: str, script: str, ssh_user: str = "root") -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                ["ssh"],
+                1,
+                "",
+                "RUNSC_DIAG rc=1 err=permission denied\nrunsc_trace_sha_failed rc=1 err=permission denied\n",
+            )
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch("benchmark.adapters.substrate.ssh_bash", side_effect=fake_ssh),
+        ):
+            result = adapter.verify_trace_sha256(handle, "a" * 64)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["failure_class"], "verification_infra_error")
+        self.assertEqual(result["runsc_exec_rc"], 1)
+
+    def test_verify_trace_rejects_malformed_hash_line(self) -> None:
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+        handle = self._handle()
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, "10.0.0.2", "")
+
+        def fake_ssh(node: str, script: str, ssh_user: str = "root") -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                ["ssh"], 0, "not-a-hash  /trace.json\n", "RUNSC_DIAG rc=0 err=\n"
+            )
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch("benchmark.adapters.substrate.ssh_bash", side_effect=fake_ssh),
+        ):
+            result = adapter.verify_trace_sha256(handle, "a" * 64)
+        self.assertFalse(result["ok"])
+        self.assertIn("malformed_sha256sum_output", result["error"])
+
+
+class RunscTraceVerifyBashTests(unittest.TestCase):
+    """Execute the remote bash fragment against a fake runsc binary."""
+
+    def _run_with_fake_runsc(self, fake_body: str, expected_sha: str) -> subprocess.CompletedProcess[str]:
+        import os
+        import tempfile
+        from pathlib import Path
+
+        uid = "uid-bash"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            actor = root / "var" / "lib" / "ate" / "actors" / uid
+            state = actor / "runsc-state"
+            runsc_dir = actor / "sandbox-assets" / "gvisor"
+            state.mkdir(parents=True)
+            runsc_dir.mkdir(parents=True)
+            runsc = runsc_dir / "runsc"
+            runsc.write_text("#!/bin/bash\n" + fake_body + "\n")
+            runsc.chmod(0o755)
+            script = build_runsc_trace_verify_bash(uid)
+            # Rewrite absolute ATE paths to the temp tree.
+            script = script.replace(f"/var/lib/ate/actors/{uid}", str(actor))
+            return subprocess.run(
+                ["bash", "-c", script],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+    def test_bash_accepts_exit_128_with_valid_sha_line(self) -> None:
+        expected = "d" * 64
+        fake = f"""echo '{expected}  /trace.json'
+echo 'waiting on pid 3: {RUNSC_EXIT_128_SANDBOX_NOT_RUNNING}' >&2
+exit 128
+"""
+        proc = self._run_with_fake_runsc(fake, expected)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip().split()[0], expected)
+        self.assertIn("RUNSC_DIAG rc=128", proc.stderr)
+        self.assertIn(RUNSC_EXIT_128_SANDBOX_NOT_RUNNING, proc.stderr)
+
+    def test_bash_rejects_exit_128_without_sha_stdout(self) -> None:
+        fake = f"""echo 'waiting on pid 3: {RUNSC_EXIT_128_SANDBOX_NOT_RUNNING}' >&2
+exit 128
+"""
+        proc = self._run_with_fake_runsc(fake, "e" * 64)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("runsc_trace_sha_failed", proc.stderr)
+
+    def test_bash_rejects_exit_1_even_with_sha_stdout(self) -> None:
+        expected = "f" * 64
+        fake = f"""echo '{expected}  /trace.json'
+echo 'some other failure' >&2
+exit 1
+"""
+        proc = self._run_with_fake_runsc(fake, expected)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("runsc_trace_sha_failed", proc.stderr)
+
+    def test_bash_rejects_wrong_path_even_on_exit_0(self) -> None:
+        expected = "a" * 64
+        fake = f"""echo '{expected}  /other.json'
+exit 0
+"""
+        proc = self._run_with_fake_runsc(fake, expected)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("runsc_trace_sha_failed", proc.stderr)
 
 class MatrixPreserveAndProvenanceTests(unittest.TestCase):
     def test_matrix_refuses_without_preserve_dir(self) -> None:
