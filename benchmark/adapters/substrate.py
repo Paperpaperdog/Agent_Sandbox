@@ -43,6 +43,38 @@ WORKSPACE_PATHS = [
     "django/contrib/auth/validators.py",
 ]
 
+
+def actor_runsc_root(actor_uid: str) -> str:
+    """Host path to the gVisor/runsc root for an Actor UID."""
+    return f"/var/lib/ate/actors/{actor_uid}/runsc-state"
+
+
+def actor_runsc_bin(actor_uid: str) -> str:
+    """Preferred host path to the Actor-bundled runsc binary."""
+    return f"/var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc"
+
+
+def build_runsc_resolve_bash(actor_uid: str) -> str:
+    """Bash fragment that sets ROOT/RUNSC or exits 3 when assets are missing.
+
+    All Substrate runsc callers must use this resolver so verify_trace_sha256,
+    workspace inspection, and in-sandbox validators share one binary/root.
+    """
+    root = actor_runsc_root(actor_uid)
+    runsc = actor_runsc_bin(actor_uid)
+    return f"""ROOT={root}
+RUNSC={runsc}
+if [[ ! -x "$RUNSC" ]]; then
+  RUNSC=$(ls /var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc 2>/dev/null || true)
+fi
+if [[ ! -d "$ROOT" || ! -x "$RUNSC" ]]; then
+  echo "missing_runsc_or_root root=$ROOT runsc=$RUNSC" >&2
+  ls -la /var/lib/ate/actors/{actor_uid} >&2 || true
+  exit 3
+fi
+"""
+
+
 class SubstrateAdapter:
     name = "substrate"
 
@@ -443,7 +475,6 @@ class SubstrateAdapter:
         return handle
 
     def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
-        actor = str(handle.meta.get("actor") or self._actor_name)
         node = str(handle.meta.get("assigned_node") or "")
         uid = str(handle.meta.get("actor_uid") or "")
         if not node or not uid:
@@ -452,30 +483,55 @@ class SubstrateAdapter:
                 "failure_class": "verification_infra_error",
                 "error": "missing_node_or_actor_uid_for_trace_check",
                 "expected": expected,
+                "ssh_target": "",
+                "runsc_root": "",
+                "runsc_bin": "",
             }
+        # Same runsc root/binary + InternalIP SSH target as workspace / validator paths.
         script = f"""set -euo pipefail
-root=/var/lib/ate/actors/{uid}
-if [[ -x /usr/bin/runsc ]]; then
-  runsc --root "$root" exec django sha256sum /trace.json
-else
-  echo "runsc missing" >&2
-  exit 2
+{build_runsc_resolve_bash(uid)}
+ERR=$(mktemp)
+set +e
+CONTENT=$("$RUNSC" --root="$ROOT" exec django sha256sum /trace.json 2>"$ERR")
+rc=$?
+set -e
+if [[ $rc -ne 0 ]]; then
+  echo "runsc_trace_sha_failed rc=$rc err=$(cat "$ERR") root=$ROOT runsc=$RUNSC" >&2
+  rm -f "$ERR"
+  exit "$rc"
 fi
+rm -f "$ERR"
+printf '%s\\n' "$CONTENT"
 """
-        got = ssh_bash(node, script, ssh_user=self.ssh_user)
+        target = self._node_ssh_target(node)
+        got = self._ssh_on_node(node, script)
+        base_meta = {
+            "expected": expected,
+            "ssh_target": target,
+            "runsc_root": actor_runsc_root(uid),
+            "runsc_bin": actor_runsc_bin(uid),
+            "assigned_node": node,
+        }
         if got.returncode != 0:
             return {
                 "ok": False,
                 "failure_class": "verification_infra_error",
                 "error": (got.stderr or got.stdout or "").strip()[:500],
-                "expected": expected,
+                **base_meta,
             }
-        actual = (got.stdout or "").strip().split()[0] if got.stdout.strip() else ""
+        actual = (got.stdout or "").strip().split()[0] if (got.stdout or "").strip() else ""
+        if not actual:
+            return {
+                "ok": False,
+                "failure_class": "verification_infra_error",
+                "error": "empty_sha256sum_output",
+                **base_meta,
+            }
         return {
             "ok": actual == expected,
             "actual": actual,
-            "expected": expected,
             "failure_class": "" if actual == expected else "trace_sha256_mismatch",
+            **base_meta,
         }
 
     def execute_range(self, handle: LogicalHandle, start_step: int, end_step: int) -> JobHandle:
@@ -503,6 +559,7 @@ fi
             return {"status": "DOWN", "failure_class": "transport_failure", "error": str(exc)}
 
     def _node_ssh_target(self, node_name: str) -> str:
+        """Resolve Kubernetes node name to InternalIP for SSH (fallback: name)."""
         ip = self._kubectl(
             "get",
             "node",
@@ -513,19 +570,15 @@ fi
         ).stdout.strip()
         return ip or node_name
 
+    def _ssh_on_node(self, node: str, script: str) -> subprocess.CompletedProcess[str]:
+        """SSH to the worker using InternalIP resolution shared by all runsc paths."""
+        target = self._node_ssh_target(node)
+        return ssh_bash(target, script, ssh_user=self.ssh_user)
+
     def _runsc_cat(self, actor_uid: str, node: str, rel: str) -> Optional[str]:
         target = self._node_ssh_target(node)
         script = f"""set -euo pipefail
-ROOT=/var/lib/ate/actors/{actor_uid}/runsc-state
-RUNSC=/var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc
-if [[ ! -x "$RUNSC" ]]; then
-  RUNSC=$(ls /var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc 2>/dev/null || true)
-fi
-if [[ ! -d "$ROOT" || ! -x "$RUNSC" ]]; then
-  echo "missing_runsc_or_root root=$ROOT runsc=$RUNSC" >&2
-  ls -la /var/lib/ate/actors/{actor_uid} >&2 || true
-  exit 3
-fi
+{build_runsc_resolve_bash(actor_uid)}
 ERR=$(mktemp)
 set +e
 # Capture stdout even when runsc exits 128 ("waiting on pid ... sandbox is not running").
@@ -541,28 +594,7 @@ echo "runsc_exec_failed rc=$rc err=$(cat "$ERR") target={target} root=$ROOT" >&2
 rm -f "$ERR"
 exit 2
 """
-        proc = subprocess.run(
-            [
-                "ssh",
-                "-o",
-                "BatchMode=yes",
-                "-o",
-                "ConnectTimeout=15",
-                "-o",
-                "StrictHostKeyChecking=no",
-                "-o",
-                "UserKnownHostsFile=/dev/null",
-                "-o",
-                "LogLevel=ERROR",
-                f"{self.ssh_user}@{target}",
-                "bash",
-                "-s",
-            ],
-            input=script,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = self._ssh_on_node(node, script)
         if proc.returncode == 0 and proc.stdout != "":
             return proc.stdout
         return None
@@ -677,8 +709,7 @@ exit 2
 
         b64 = base64.b64encode(IN_SANDBOX_DJANGO_VALIDATOR.encode()).decode()
         script = f"""set -euo pipefail
-ROOT=/var/lib/ate/actors/{actor_uid}/runsc-state
-RUNSC=/var/lib/ate/actors/{actor_uid}/sandbox-assets/gvisor/runsc
+{build_runsc_resolve_bash(str(actor_uid))}
 ERR=$(mktemp)
 set +e
 CONTENT=$("$RUNSC" --root="$ROOT" exec django /bin/sh -c 'echo {b64} | base64 -d | /usr/bin/python3 -' 2>"$ERR")
@@ -693,34 +724,14 @@ echo "runsc_django_check_failed rc=$rc err=$(cat "$ERR")" >&2
 rm -f "$ERR"
 exit 2
 """
-        target = self._node_ssh_target(str(node))
-        proc = subprocess.run(
-            [
-                "ssh",
-                "-o",
-                "BatchMode=yes",
-                "-o",
-                "ConnectTimeout=15",
-                "-o",
-                "StrictHostKeyChecking=no",
-                "-o",
-                "UserKnownHostsFile=/dev/null",
-                "-o",
-                "LogLevel=ERROR",
-                f"{self.ssh_user}@{target}",
-                "bash",
-                "-s",
-            ],
-            input=script,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = self._ssh_on_node(str(node), script)
         if proc.returncode != 0 or not proc.stdout.strip():
             return {
                 "ok": False,
                 "failure_class": "verification_infra_error",
                 "detail": f"rc={proc.returncode} stderr={(proc.stderr or '')[:300]}",
+                "ssh_target": self._node_ssh_target(str(node)),
+                "runsc_root": actor_runsc_root(str(actor_uid)),
             }
         try:
             return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -815,7 +826,7 @@ exit 2
             script = f"""set -euo pipefail
 [[ ! -d /var/lib/ate/actors/{uid} ]]
 """
-            phys_probe = ssh_bash(node, script, ssh_user=self.ssh_user)
+            phys_probe = self._ssh_on_node(str(node), script)
             if phys_probe.returncode == 0:
                 result["physically_reclaimed"] = True
                 result["actor_dir_absent"] = True

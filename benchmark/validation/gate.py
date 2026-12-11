@@ -7,7 +7,7 @@ import json
 import subprocess
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Sequence
 
 
 # Platforms currently runnable in benchmark.run.
@@ -53,6 +53,29 @@ def git_head_sha(repo: Path | str | None = None) -> str:
     if proc.returncode != 0:
         return ""
     return (proc.stdout or "").strip()
+
+
+def missing_campaign_provenance(
+    *,
+    git_sha: str,
+    image: str,
+    config_digest: str,
+    environment: Mapping[str, Any],
+) -> List[str]:
+    """Return reasons when campaign provenance required for repeats is incomplete."""
+    reasons: List[str] = []
+    if not str(git_sha or "").strip():
+        reasons.append("git_sha_missing")
+    if not str(image or "").strip():
+        reasons.append("image_missing")
+    elif "sha256:" not in str(image):
+        reasons.append("image_digest_missing")
+    if not str(config_digest or "").strip():
+        reasons.append("config_sha256_missing")
+    for key in ("hostname", "kubeconfig"):
+        if not str(environment.get(key) or "").strip():
+            reasons.append(f"environment_{key}_missing")
+    return reasons
 
 
 def expected_cell_ids(
@@ -166,6 +189,26 @@ def verify_validation_gate(
         reasons.append("validation_gate_not_pass")
     if doc.get("schema") != "scenario_a_validation_gate_v1":
         reasons.append("validation_gate_schema_mismatch")
+
+    # Reject authorizing repeats when either the gate or the current request
+    # lacks required provenance (empty git SHA was observed on CP rsync without .git).
+    reasons.extend(
+        missing_campaign_provenance(
+            git_sha=git_sha,
+            image=image,
+            config_digest=config_digest,
+            environment=environment,
+        )
+    )
+    reasons.extend(
+        missing_campaign_provenance(
+            git_sha=str(doc.get("git_sha") or ""),
+            image=str(doc.get("image") or ""),
+            config_digest=str(doc.get("config_sha256") or ""),
+            environment=doc.get("environment") or {},
+        )
+    )
+
     if str(doc.get("git_sha") or "") != str(git_sha):
         reasons.append(
             f"git_sha_mismatch: gate={doc.get('git_sha')!r} current={git_sha!r}"

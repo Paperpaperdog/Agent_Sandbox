@@ -335,6 +335,7 @@ class MatrixScriptGateTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         env = os.environ.copy()
         env["PYTHONPATH"] = str(root)
+        env["REQUIRE_PRESERVE"] = "0"
         proc = subprocess.run(
             ["bash", str(root / "benchmark/scripts/run_controlled_matrix.sh"), "validation", "2"],
             cwd=str(root),
@@ -354,6 +355,7 @@ class MatrixScriptGateTests(unittest.TestCase):
         env = os.environ.copy()
         env["PYTHONPATH"] = str(root)
         env["APPROVE_REPEATS"] = "1"
+        env["REQUIRE_PRESERVE"] = "0"
         env.pop("VALIDATION_GATE_REPORT", None)
         proc = subprocess.run(
             ["bash", str(root / "benchmark/scripts/run_controlled_matrix.sh"), "pilot", "2"],

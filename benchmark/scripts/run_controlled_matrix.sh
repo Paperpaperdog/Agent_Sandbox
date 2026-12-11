@@ -10,10 +10,12 @@
 # Environment:
 #   CONFIG                   YAML config (default: scenario_a_ghcr_status_api.yaml)
 #   OUT_ROOT                 Campaign output directory
-#   PRESERVE_DIR             Optional early rsync destination
+#   PRESERVE_DIR             Durable off-reservation copy destination (required unless DRY_RUN)
+#   REQUIRE_PRESERVE         1 = refuse to run without PRESERVE_DIR (default 1 when not DRY_RUN)
 #   PLATFORMS                Space-separated platforms
 #   MODES                    Space-separated modes
 #   KUBECONFIG               Passed through to kubectl / adapters
+#   GIT_SHA                  Override git HEAD when the working tree has no .git (required non-empty)
 #   STOP_ON_FAIL             1 for validation (default); 0 to continue after failures
 #   APPROVE_REPEATS          Must be 1 for pilot / repeats>1 AND a matching PASS gate
 #   VALIDATION_GATE_REPORT   Path to validation_gate.json from a prior PASS campaign
@@ -43,6 +45,8 @@ APPROVE_REPEATS=${APPROVE_REPEATS:-0}
 VALIDATION_GATE_REPORT=${VALIDATION_GATE_REPORT:-}
 REQUIRE_TRACE=${REQUIRE_TRACE:-1}
 WORKLOAD_VARIANT=${WORKLOAD_VARIANT:-ghcr_status_api}
+GIT_SHA=${GIT_SHA:-}
+REQUIRE_PRESERVE=${REQUIRE_PRESERVE:-}
 
 if [[ -z "$STOP_ON_FAIL" ]]; then
   if [[ "$PHASE" == "validation" ]]; then
@@ -52,9 +56,22 @@ if [[ -z "$STOP_ON_FAIL" ]]; then
   fi
 fi
 
+if [[ -z "$REQUIRE_PRESERVE" ]]; then
+  if [[ "$DRY_RUN" == "1" ]]; then
+    REQUIRE_PRESERVE=0
+  else
+    REQUIRE_PRESERVE=1
+  fi
+fi
+
 # Prevent bypass: validation mode is always a single session per cell.
 if [[ "$PHASE" == "validation" && "$REPEATS" -gt 1 ]]; then
   echo "REFUSING: validation phase forbids REPEATS>1 (got $REPEATS); use pilot after a PASS gate" >&2
+  exit 2
+fi
+
+if [[ "$REQUIRE_PRESERVE" == "1" && -z "$PRESERVE_DIR" ]]; then
+  echo "REFUSING: PRESERVE_DIR is required so cell artifacts survive reservation expiry" >&2
   exit 2
 fi
 
@@ -81,21 +98,32 @@ from benchmark.validation.gate import (
     FULL_CAMPAIGN_PLATFORMS,
     config_sha256,
     git_head_sha,
+    missing_campaign_provenance,
     verify_validation_gate,
 )
 
 config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {}
 image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
+git_sha = (os.environ.get("GIT_SHA") or "").strip() or git_head_sha(Path("$ROOT"))
 env = {
   "hostname": __import__("platform").node(),
   "kubeconfig": os.environ.get("KUBECONFIG") or "",
 }
+missing = missing_campaign_provenance(
+  git_sha=git_sha,
+  image=image,
+  config_digest=config_sha256(config_path),
+  environment=env,
+)
+if missing:
+  print("REFUSING: incomplete campaign provenance:", "; ".join(missing), file=sys.stderr)
+  raise SystemExit(2)
 # Full repeated campaign authorization always requires the five-platform gate.
 # Partial validation (e.g. Native Pod + Substrate) must not authorize it.
 result = verify_validation_gate(
   "$VALIDATION_GATE_REPORT",
-  git_sha=git_head_sha(Path("$ROOT")),
+  git_sha=git_sha,
   image=image,
   config_path=str(config_path),
   config_digest=config_sha256(config_path),
@@ -132,21 +160,32 @@ done
 mkdir -p "$OUT_ROOT"
 
 python3 - <<PY
-import json, os, platform, subprocess, time
+import json, os, platform, subprocess, sys, time, yaml
 from pathlib import Path
-from benchmark.validation.gate import config_sha256, git_head_sha
+from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
+from benchmark.validation.gate import (
+    config_sha256,
+    git_head_sha,
+    missing_campaign_provenance,
+)
 out = Path("$OUT_ROOT")
 config_path = Path("$CONFIG")
+cfg = yaml.safe_load(config_path.read_text()) or {} if config_path.exists() else {}
+image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
+git_sha = (os.environ.get("GIT_SHA") or "").strip() or git_head_sha(Path("$ROOT"))
+config_digest = config_sha256(config_path) if config_path.exists() else ""
 meta = {
   "phase": "$PHASE",
   "repeats": int("$REPEATS"),
   "config": "$CONFIG",
-  "config_sha256": config_sha256(config_path) if config_path.exists() else None,
-  "git_sha": git_head_sha(Path("$ROOT")),
+  "config_sha256": config_digest or None,
+  "git_sha": git_sha,
+  "image": image,
   "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
   "hostname": platform.node(),
-  "kubeconfig": os.environ.get("KUBECONFIG"),
+  "kubeconfig": os.environ.get("KUBECONFIG") or "",
   "preserve_dir": "$PRESERVE_DIR" or None,
+  "require_preserve": "$REQUIRE_PRESERVE" == "1",
   "platforms": "$PLATFORMS".split(),
   "modes": "$MODES".split(),
   "workload_variant": "$WORKLOAD_VARIANT",
@@ -156,6 +195,28 @@ meta = {
   "validation_gate_report": "$VALIDATION_GATE_REPORT" or None,
   "approve_repeats": "$APPROVE_REPEATS" == "1",
 }
+if "$DRY_RUN" != "1":
+  missing = missing_campaign_provenance(
+    git_sha=git_sha,
+    image=image,
+    config_digest=config_digest,
+    environment={
+      "hostname": meta["hostname"],
+      "kubeconfig": meta["kubeconfig"],
+    },
+  )
+  if missing:
+    print(
+      "REFUSING: campaign metadata provenance incomplete:",
+      "; ".join(missing),
+      file=sys.stderr,
+    )
+    print(
+      "Hint: export GIT_SHA=<full sha> when the tree has no .git; "
+      "set KUBECONFIG; use a digest-pinned image in CONFIG.",
+      file=sys.stderr,
+    )
+    raise SystemExit(2)
 try:
   ver = subprocess.check_output(["kubectl","version","-o","json"], text=True)
   meta["kubectl_version_json"] = ver[:2000]
@@ -167,12 +228,47 @@ PY
 
 preserve_session() {
   local dir=$1
-  [[ -n "$PRESERVE_DIR" ]] || return 0
+  local base dest
+  if [[ -z "$PRESERVE_DIR" ]]; then
+    if [[ "$REQUIRE_PRESERVE" == "1" ]]; then
+      echo "PRESERVE_FAILED: PRESERVE_DIR unset" >&2
+      return 13
+    fi
+    return 0
+  fi
   mkdir -p "$PRESERVE_DIR"
-  rsync -a "$dir" "$dir.console.log" "$dir.exit_code" "$dir.acceptance.json" \
-    "$PRESERVE_DIR/" 2>/dev/null || \
-    cp -a "$dir" "$dir.console.log" "$dir.exit_code" "$dir.acceptance.json" \
-      "$PRESERVE_DIR/" 2>/dev/null || true
+  base=$(basename "$dir")
+  if command -v rsync >/dev/null 2>&1; then
+    if ! rsync -a "$dir" "$dir.console.log" "$dir.exit_code" "$dir.acceptance.json" \
+      "$PRESERVE_DIR/"; then
+      echo "PRESERVE_FAILED: rsync error for $dir" >&2
+      return 13
+    fi
+  else
+    if ! cp -a "$dir" "$dir.console.log" "$dir.exit_code" "$dir.acceptance.json" \
+      "$PRESERVE_DIR/"; then
+      echo "PRESERVE_FAILED: cp error for $dir" >&2
+      return 13
+    fi
+  fi
+  # Verify durable copies exist (directory or file cells).
+  dest="$PRESERVE_DIR/$base"
+  if [[ ! -e "$dest" ]]; then
+    echo "PRESERVE_FAILED: missing dest $dest" >&2
+    return 13
+  fi
+  for suffix in console.log exit_code acceptance.json; do
+    if [[ ! -f "$PRESERVE_DIR/${base}.${suffix}" && ! -f "$dir.${suffix}" ]]; then
+      # Source itself may be absent for some early failures; require dest when source exists.
+      :
+    fi
+    if [[ -e "$dir.${suffix}" && ! -e "$PRESERVE_DIR/${base}.${suffix}" ]]; then
+      echo "PRESERVE_FAILED: missing $PRESERVE_DIR/${base}.${suffix}" >&2
+      return 13
+    fi
+  done
+  echo "PRESERVED $base -> $PRESERVE_DIR"
+  return 0
 }
 
 allocate_dir() {
@@ -254,7 +350,10 @@ PY
   local accept_rc=$?
   set -e
   echo "=== $(date -u +%H:%M:%S)Z END $platform $mode session=$session run_rc=$rc accept_rc=$accept_rc ==="
-  preserve_session "$actual"
+  if ! preserve_session "$actual"; then
+    echo "STOPPING: artifact preservation failed for $actual" >&2
+    return 13
+  fi
 
   if [[ "$accept_rc" -ne 0 ]]; then
     if [[ "$STOP_ON_FAIL" == "1" ]]; then
@@ -332,13 +431,15 @@ meta = json.loads((root / "matrix_meta.json").read_text())
 config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {} if config_path.exists() else {}
 image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
+git_sha = str(meta.get("git_sha") or "").strip() or git_head_sha(Path("$ROOT"))
+config_digest = str(meta.get("config_sha256") or "").strip() or config_sha256(config_path)
 gate_doc = build_validation_gate_document(
   matrix_report=report,
   matrix_meta=meta,
-  git_sha=str(meta.get("git_sha") or git_head_sha(Path("$ROOT"))),
+  git_sha=git_sha,
   image=image,
   config_path=str(config_path),
-  config_digest=str(meta.get("config_sha256") or config_sha256(config_path)),
+  config_digest=config_digest,
   platforms="$PLATFORMS".split(),
   modes="$MODES".split(),
   environment={
@@ -346,14 +447,24 @@ gate_doc = build_validation_gate_document(
     "kubeconfig": meta.get("kubeconfig") or "",
   },
 )
+gate_doc["image"] = image
 (root / "validation_gate.json").write_text(json.dumps(gate_doc, indent=2) + "\n")
 print("Wrote", root / "validation_gate.json", "gate_pass=", gate_doc.get("gate_pass"))
 PY
 
 if [[ -n "$PRESERVE_DIR" ]]; then
   mkdir -p "$PRESERVE_DIR"
-  cp -a "$OUT_ROOT/matrix_meta.json" "$OUT_ROOT/matrix_report.json" \
-    "$OUT_ROOT/validation_gate.json" "$PRESERVE_DIR/" 2>/dev/null || true
+  if ! cp -a "$OUT_ROOT/matrix_meta.json" "$OUT_ROOT/matrix_report.json" \
+    "$OUT_ROOT/validation_gate.json" "$PRESERVE_DIR/"; then
+    echo "PRESERVE_FAILED: could not copy matrix summary artifacts to $PRESERVE_DIR" >&2
+    exit 13
+  fi
+  for f in matrix_meta.json matrix_report.json validation_gate.json; do
+    if [[ ! -f "$PRESERVE_DIR/$f" ]]; then
+      echo "PRESERVE_FAILED: missing $PRESERVE_DIR/$f after copy" >&2
+      exit 13
+    fi
+  done
 fi
 
 if [[ "$GATE_PASS" -ne 1 ]]; then
