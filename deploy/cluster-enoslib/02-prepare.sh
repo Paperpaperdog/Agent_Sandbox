@@ -10,7 +10,12 @@ manage=$(awk NR==1 cp_node_list)
 USER_NAME=$(whoami)
 EPHEMERAL_DIR="$(pwd)/.ephemeral_ssh"
 EPHEMERAL_KEY="$EPHEMERAL_DIR/id_ed25519_reservation"
-SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes"
+# Bootstrap uses the EnOSlib cloud-init key already on the VMs (typically
+# ~/.ssh/id_rsa). Do not copy that private key onto the VMs; only use it from
+# the frontend to install the reservation-scoped ephemeral key.
+BOOTSTRAP_KEY="${BOOTSTRAP_SSH_KEY:-/home/${USER_NAME}/.ssh/id_rsa}"
+SSH_BOOTSTRAP="-i ${BOOTSTRAP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes"
+SSH_EPHEMERAL="-i ${EPHEMERAL_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes"
 
 mkdir -p "$EPHEMERAL_DIR"
 chmod 700 "$EPHEMERAL_DIR"
@@ -20,6 +25,11 @@ if [[ ! -f "$EPHEMERAL_KEY" ]]; then
 fi
 chmod 600 "$EPHEMERAL_KEY"
 PUB=$(cat "${EPHEMERAL_KEY}.pub")
+
+if [[ ! -f "$BOOTSTRAP_KEY" ]]; then
+  echo "ERROR: bootstrap SSH key missing: $BOOTSTRAP_KEY" >&2
+  exit 1
+fi
 
 # Clear stale host keys for this reservation's IPs (frontend known_hosts only).
 if [[ -f "/home/${USER_NAME}/.ssh/known_hosts" ]]; then
@@ -32,15 +42,34 @@ fi
 # Install ephemeral public key on every VM; leave personal authorized_keys intact.
 while read -r host; do
   [[ -n "$host" ]] || continue
-  ssh $SSH_OPTS "root@${host}" "mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && grep -qxF '$PUB' /root/.ssh/authorized_keys || echo '$PUB' >> /root/.ssh/authorized_keys"
+  ssh $SSH_BOOTSTRAP "root@${host}" "mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && grep -qxF '$PUB' /root/.ssh/authorized_keys || echo '$PUB' >> /root/.ssh/authorized_keys"
+done < all_node_list
+
+# Verify ephemeral auth to every node before continuing.
+while read -r host; do
+  [[ -n "$host" ]] || continue
+  if ! ssh $SSH_EPHEMERAL "root@${host}" 'hostname'; then
+    echo "ERROR: ephemeral SSH failed to root@${host}" >&2
+    exit 1
+  fi
 done < all_node_list
 
 # Place only the ephemeral private key on each control-plane for inter-node scp.
 while read -r host; do
   [[ -n "$host" ]] || continue
-  scp $SSH_OPTS "$EPHEMERAL_KEY" "root@${host}:/root/.ssh/id_ed25519"
-  ssh $SSH_OPTS "root@${host}" 'chmod 600 /root/.ssh/id_ed25519; printf "%s\n" "Host *" "  StrictHostKeyChecking no" "  UserKnownHostsFile /dev/null" "  IdentityFile /root/.ssh/id_ed25519" > /root/.ssh/config; chmod 600 /root/.ssh/config'
+  scp $SSH_EPHEMERAL "$EPHEMERAL_KEY" "root@${host}:/root/.ssh/id_ed25519"
+  ssh $SSH_EPHEMERAL "root@${host}" 'chmod 600 /root/.ssh/id_ed25519; printf "%s\n" "Host *" "  StrictHostKeyChecking no" "  UserKnownHostsFile /dev/null" "  IdentityFile /root/.ssh/id_ed25519" > /root/.ssh/config; chmod 600 /root/.ssh/config'
 done < cp_node_list
+
+# Verify CP -> worker SSH with the ephemeral key.
+while read -r worker; do
+  [[ -n "$worker" ]] || continue
+  [[ "$worker" == "$manage" ]] && continue
+  if ! ssh $SSH_EPHEMERAL "root@${manage}" "ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@${worker} hostname"; then
+    echo "ERROR: CP->worker ephemeral SSH failed (${manage} -> ${worker})" >&2
+    exit 1
+  fi
+done < all_node_list
 
 echo "Waiting briefly for SSH/kubeconfig settle..."
 sleep 5
@@ -48,12 +77,12 @@ sleep 5
 i=0
 while read -r j; do
   [[ -n "$j" ]] || continue
-  ssh $SSH_OPTS "root@${j}" "scp $SSH_OPTS /root/.kube/config root@${manage}:/root/.kube/cluster${i}"
+  ssh $SSH_EPHEMERAL "root@${j}" "scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR /root/.kube/config root@${manage}:/root/.kube/cluster${i}"
   i=$((i + 1))
 done < cp_node_list
 
-scp $SSH_OPTS cp_node_list "root@${manage}:/root/cp_node_list"
-scp $SSH_OPTS all_node_list "root@${manage}:/root/all_node_list"
+scp $SSH_EPHEMERAL cp_node_list "root@${manage}:/root/cp_node_list"
+scp $SSH_EPHEMERAL all_node_list "root@${manage}:/root/all_node_list"
 
 # Ignore ephemeral keys in git working tree noise
 grep -qxF '.ephemeral_ssh/' .gitignore 2>/dev/null || echo '.ephemeral_ssh/' >> .gitignore

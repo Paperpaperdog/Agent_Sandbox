@@ -163,6 +163,37 @@ class SubstrateTraceVerifyTests(unittest.TestCase):
         self.assertIn(actor_runsc_root("uid-9"), script)
         self.assertIn("/testbed/edit_file.py", script)
 
+    def test_verify_trace_script_accepts_stdout_despite_runsc_exit_128(self) -> None:
+        """gVisor often exits 128 after printing sha256sum; script must keep stdout."""
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+        handle = self._handle()
+        expected = "c" * 64
+        captured: Dict[str, Any] = {}
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, "10.158.32.2", "")
+
+        def fake_ssh(node: str, script: str, ssh_user: str = "root") -> subprocess.CompletedProcess[str]:
+            captured["script"] = script
+            # After the remote script fix, non-empty CONTENT yields exit 0.
+            return subprocess.CompletedProcess(
+                ["ssh"], 0, f"{expected}  /trace.json\n", ""
+            )
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch("benchmark.adapters.substrate.ssh_bash", side_effect=fake_ssh),
+        ):
+            result = adapter.verify_trace_sha256(handle, expected)
+
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["actual"], expected)
+        script = captured["script"]
+        self.assertIn('if [[ -n "$CONTENT" ]]', script)
+        self.assertIn("sha256sum /trace.json", script)
+        # Must not hard-fail solely on runsc's non-zero rc before checking CONTENT.
+        self.assertLess(script.index('if [[ -n "$CONTENT" ]]'), script.index("runsc_trace_sha_failed"))
+
 
 class MatrixPreserveAndProvenanceTests(unittest.TestCase):
     def test_matrix_refuses_without_preserve_dir(self) -> None:

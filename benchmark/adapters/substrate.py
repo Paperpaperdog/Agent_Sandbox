@@ -488,6 +488,8 @@ class SubstrateAdapter:
                 "runsc_bin": "",
             }
         # Same runsc root/binary + InternalIP SSH target as workspace / validator paths.
+        # runsc exec often exits 128 ("waiting on pid N: sandbox is not running") after
+        # still printing command stdout; accept non-empty CONTENT like _runsc_cat.
         script = f"""set -euo pipefail
 {build_runsc_resolve_bash(uid)}
 ERR=$(mktemp)
@@ -495,13 +497,14 @@ set +e
 CONTENT=$("$RUNSC" --root="$ROOT" exec django sha256sum /trace.json 2>"$ERR")
 rc=$?
 set -e
-if [[ $rc -ne 0 ]]; then
-  echo "runsc_trace_sha_failed rc=$rc err=$(cat "$ERR") root=$ROOT runsc=$RUNSC" >&2
+if [[ -n "$CONTENT" ]]; then
+  printf '%s\\n' "$CONTENT"
   rm -f "$ERR"
-  exit "$rc"
+  exit 0
 fi
+echo "runsc_trace_sha_failed rc=$rc err=$(cat "$ERR") root=$ROOT runsc=$RUNSC" >&2
 rm -f "$ERR"
-printf '%s\\n' "$CONTENT"
+exit "$rc"
 """
         target = self._node_ssh_target(node)
         got = self._ssh_on_node(node, script)
