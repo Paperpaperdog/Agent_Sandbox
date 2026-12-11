@@ -271,6 +271,42 @@ class AcceptanceTests(unittest.TestCase):
                 break
         return window
 
+    def test_explicit_suspend_resume_requires_suspend_events(self) -> None:
+        events = _successful_reference_events()
+        # Insert idle+suspend-shaped gaps without sandbox_* events → fail.
+        head: list[dict] = []
+        tail: list[dict] = []
+        body: list[dict] = []
+        for e in events:
+            if e["name"] in {"workload_success", "release", "run_success"}:
+                tail.append(e)
+            elif e["name"] in {"replay_submit", "replay_terminal", "verify"}:
+                body.append(e)
+            else:
+                head.append(e)
+        cycles = [body[i : i + 3] for i in range(0, len(body), 3)]
+        ordered = list(head)
+        ordered.extend(cycles[0])
+        for cycle_events in cycles[1:]:
+            ordered.extend(self._one_idle_window())
+            ordered.extend(cycle_events)
+        ordered.extend(tail)
+        result = evaluate_events(ordered, mode="explicit_suspend_resume", exit_code=0)
+        self.assertEqual(result.verdict, "FAIL", result.reasons)
+        self.assertTrue(any("sandbox_suspended_count" in r for r in result.reasons))
+
+        # Add matching suspend/resume events before each idle window verify path.
+        with_hooks: list[dict] = list(head)
+        with_hooks.extend(cycles[0])
+        for cycle_events in cycles[1:]:
+            with_hooks.append(_evt("sandbox_suspended", detail={"state": "ACTOR_STATE_SUSPENDED"}))
+            with_hooks.extend(self._one_idle_window())
+            with_hooks.append(_evt("sandbox_resumed", detail={"state": "ACTOR_STATE_RUNNING"}, duration_s=0.5))
+            with_hooks.extend(cycle_events)
+        with_hooks.extend(tail)
+        result = evaluate_events(with_hooks, mode="explicit_suspend_resume", exit_code=0)
+        self.assertEqual(result.verdict, "PASS", result.reasons)
+
     def test_idle_requires_raw_samples_and_latency_metrics(self) -> None:
         events = _successful_reference_events()
         result = evaluate_events(events, mode="idle", exit_code=0)

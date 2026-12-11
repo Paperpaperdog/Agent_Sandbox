@@ -222,8 +222,17 @@ def evaluate_events(
     checks["verify_count"] = len(verifies)
     if mode == "reference" and len(verifies) != 4:
         reasons.append(f"verify_count_reference_expected_4_got_{len(verifies)}")
-    if mode == "idle" and len(verifies) < 7:
+    if mode in {"idle", "explicit_suspend_resume"} and len(verifies) < 7:
         reasons.append(f"verify_count_idle_expected_at_least_7_got_{len(verifies)}")
+    if mode == "explicit_suspend_resume":
+        suspended = [e for e in events if _event_name(e) == "sandbox_suspended"]
+        resumed = [e for e in events if _event_name(e) == "sandbox_resumed"]
+        checks["sandbox_suspended_count"] = len(suspended)
+        checks["sandbox_resumed_count"] = len(resumed)
+        if len(suspended) != 3:
+            reasons.append(f"sandbox_suspended_count_expected_3_got_{len(suspended)}")
+        if len(resumed) != 3:
+            reasons.append(f"sandbox_resumed_count_expected_3_got_{len(resumed)}")
 
     for v in verifies:
         ok, reason = _assertion_results_ok(_payload(v).get("results"))
@@ -260,7 +269,7 @@ def evaluate_events(
         if usable_resource_samples < 1:
             measurement_reasons.append("usable_resource_measurement_missing")
 
-    if mode == "idle":
+    if mode in {"idle", "explicit_suspend_resume"}:
         idle_ends = [e for e in events if _event_name(e) == "idle_end"]
         checks["idle_windows"] = len(idle_ends)
         if len(idle_ends) != 3:

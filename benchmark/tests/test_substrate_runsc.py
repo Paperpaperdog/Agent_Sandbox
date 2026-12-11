@@ -308,6 +308,48 @@ exit 0
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("runsc_trace_sha_failed", proc.stderr)
 
+class SubstrateSandboxCgroupProbeTests(unittest.TestCase):
+    def test_probe_parses_leaf_counters(self) -> None:
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            joined = " ".join(args)
+            if "exec" in joined:
+                return subprocess.CompletedProcess(
+                    args,
+                    0,
+                    "CANDIDATES\n/sys/fs/cgroup/abc-uid-1_sandbox\n"
+                    "LEAF=/sys/fs/cgroup/abc-uid-1_sandbox\n"
+                    "USAGE_USEC=2500000\nMEMORY_CURRENT=1048576\n",
+                    "",
+                )
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with patch.object(adapter, "_kubectl", side_effect=fake_kubectl):
+            got = adapter._probe_actor_sandbox_cgroup(
+                namespace="scenario-a-sweperf",
+                worker_pod="sweperf-xyz",
+                actor_uid="uid-1",
+            )
+        self.assertTrue(got["available"], got)
+        self.assertEqual(got["cpu_usage_seconds"], 2.5)
+        self.assertEqual(got["memory_bytes"], 1048576)
+        self.assertFalse(got["comparable_to_native_pod_workload_cgroup"])
+
+    def test_probe_unavailable_when_exec_fails(self) -> None:
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 1, "", "exec failed")
+
+        with patch.object(adapter, "_kubectl", side_effect=fake_kubectl):
+            got = adapter._probe_actor_sandbox_cgroup(
+                namespace="ns", worker_pod="pod", actor_uid="uid"
+            )
+        self.assertFalse(got["available"])
+        self.assertIn("kubectl_exec_failed", got["reason"])
+
+
 class MatrixPreserveAndProvenanceTests(unittest.TestCase):
     def test_matrix_refuses_without_preserve_dir(self) -> None:
         import os

@@ -798,6 +798,104 @@ exit 2
                 "detail": f"bad_json={(proc.stdout or '')[:300]}",
             }
 
+    def _probe_actor_sandbox_cgroup(
+        self, *, namespace: str, worker_pod: str, actor_uid: str
+    ) -> Dict[str, Any]:
+        """Best-effort sandbox-leaf sample via kubectl exec into the worker pod.
+
+        Upstream ateworker-gvisor accounts CPU/memory at the **sandbox** cgroup
+        leaf inside the worker's private cgroup namespace (sentry+gofer overhead
+        included). That leaf is not visible on the node host kubepods path we
+        use for worker-pod samples. This probe is optional evidence only and
+        must not replace worker-pod accounting in campaign integrals.
+        """
+        if not worker_pod or not actor_uid:
+            return {
+                "available": False,
+                "reason": "missing_worker_or_actor_uid",
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        # Discover leaves whose names contain the actor UID, prefer *_sandbox / _sandbox.
+        script = (
+            "set -euo pipefail; "
+            f"UID={actor_uid}; "
+            "ROOT=/sys/fs/cgroup; "
+            "CAND=$(find \"$ROOT\" -maxdepth 4 -type d -name \"*$UID*\" 2>/dev/null | head -20 || true); "
+            "echo CANDIDATES; printf '%s\\n' \"$CAND\"; "
+            "LEAF=''; "
+            "for d in $CAND; do "
+            "  base=$(basename \"$d\"); "
+            "  case \"$base\" in *_sandbox|_sandbox|*sandbox*) LEAF=$d; break ;; esac; "
+            "done; "
+            "if [[ -z \"$LEAF\" ]]; then "
+            "  for d in $CAND; do "
+            "    if [[ -f \"$d/cpu.stat\" ]]; then LEAF=$d; break; fi; "
+            "  done; "
+            "fi; "
+            "if [[ -z \"$LEAF\" || ! -f \"$LEAF/cpu.stat\" ]]; then "
+            "  echo UNAVAILABLE; exit 0; "
+            "fi; "
+            "echo LEAF=$LEAF; "
+            "usage=$(awk '/usage_usec/ {print $2; exit}' \"$LEAF/cpu.stat\" || true); "
+            "mem=$(cat \"$LEAF/memory.current\" 2>/dev/null || true); "
+            "echo USAGE_USEC=$usage; echo MEMORY_CURRENT=$mem"
+        )
+        proc = self._kubectl(
+            "exec",
+            "-n",
+            namespace,
+            worker_pod,
+            "--",
+            "bash",
+            "-lc",
+            script,
+            check=False,
+        )
+        text = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        if proc.returncode != 0:
+            return {
+                "available": False,
+                "reason": f"kubectl_exec_failed_rc={proc.returncode}",
+                "detail": text.strip()[:400],
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        if "UNAVAILABLE" in text or "LEAF=" not in text:
+            return {
+                "available": False,
+                "reason": "sandbox_cgroup_leaf_not_found",
+                "detail": text.strip()[:400],
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        leaf = ""
+        usage_usec = None
+        mem_bytes = None
+        for line in text.splitlines():
+            if line.startswith("LEAF="):
+                leaf = line.split("=", 1)[1].strip()
+            elif line.startswith("USAGE_USEC="):
+                raw = line.split("=", 1)[1].strip()
+                usage_usec = int(raw) if raw.isdigit() else None
+            elif line.startswith("MEMORY_CURRENT="):
+                raw = line.split("=", 1)[1].strip()
+                mem_bytes = int(raw) if raw.isdigit() else None
+        if usage_usec is None and mem_bytes is None:
+            return {
+                "available": False,
+                "reason": "sandbox_cgroup_counters_unparsed",
+                "leaf": leaf,
+                "detail": text.strip()[:400],
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        return {
+            "available": True,
+            "accounting_boundary": "actor_sandbox_cgroup_sentry_plus_gofer_not_app_isolated",
+            "comparable_to_native_pod_workload_cgroup": False,
+            "leaf": leaf,
+            "cpu_usage_seconds": (usage_usec / 1_000_000.0) if usage_usec is not None else None,
+            "memory_bytes": mem_bytes,
+            "source": "worker_pod_exec_sandbox_cgroup_v2",
+        }
+
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
         actor = handle.meta.get("actor")
         if not actor:
@@ -820,6 +918,8 @@ exit 2
             "worker_pod": worker_pod,
             "assigned_node": status.get("assignedNode"),
             "source": "",
+            # Primary campaign/integral boundary remains the worker pod.
+            "accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
         }
         # Record kubectl-ate top worker (often "metrics unavailable" without Metrics API).
         top = self._ate("top", "worker", "-a", self.atespace, "-o", "json", check=False)
@@ -835,6 +935,22 @@ exit 2
                 out["source"] = "worker_pod_cgroup_v2_ssh"
         if "cpu_usage_seconds" not in out and not out.get("unavailable_reason"):
             out["unavailable_reason"] = "worker_cgroup_unavailable"
+        uid = str(
+            handle.meta.get("actor_uid")
+            or (data.get("metadata") or {}).get("uid")
+            or ""
+        )
+        # Secondary probe only; never overwrite primary worker-pod counters.
+        if w_name and uid:
+            out["actor_sandbox_cgroup"] = self._probe_actor_sandbox_cgroup(
+                namespace=w_ns, worker_pod=w_name, actor_uid=uid
+            )
+        else:
+            out["actor_sandbox_cgroup"] = {
+                "available": False,
+                "reason": "missing_worker_or_uid_for_sandbox_probe",
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
         return out
 
     def release(self, handle: LogicalHandle) -> None:
