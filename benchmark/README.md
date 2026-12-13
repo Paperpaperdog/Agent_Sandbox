@@ -19,6 +19,35 @@ bash benchmark/workloads/sweperf/configure_registry_auth.sh --no-browser
 bash benchmark/workloads/sweperf/inspect_artifact.sh
 ```
 
+`benchmark/requirements.in` lists direct dependencies; `requirements.txt` is
+the exact lock for the tested Python version in `PYTHON_VERSION.txt` (3.14).
+Rebuild the lock only with a reviewed Python version and record the Python
+executable/version in the run metadata.
+
+## Local runtime environment file
+
+Copy the non-secret template and fill only local/live values:
+
+```bash
+cp benchmark/configs/runtime.env.example benchmark/configs/runtime.env
+chmod 600 benchmark/configs/runtime.env
+```
+
+`runtime.env` is ignored by Git. It may contain the OpenSandbox API key,
+server domain, Fast template ID, kubeconfig, Git SHA and preserve directory.
+The runner loads it with `--env-file`:
+
+```bash
+PYTHONPATH=. python3 benchmark/run.py \
+  --platform opensandbox_batch \
+  --mode reference \
+  --config benchmark/configs/scenario_a_ghcr_status_api.yaml \
+  --env-file benchmark/configs/runtime.env
+```
+
+Existing process environment variables take precedence over file values.
+Never place real credentials in `runtime.env.example` or commit `runtime.env`.
+
 The inspect script records pull/inspect/extract evidence under
 `benchmark/workloads/sweperf/.cache/` and updates
 `benchmark/workloads/sweperf/provenance.json`. It does **not** invent trace
@@ -67,6 +96,9 @@ PYTHONPATH=. python3 benchmark/run.py --platform opensandbox_batch \
   --config benchmark/configs/scenario_a_ghcr_status_api.yaml
 ```
 
+The matrix runner accepts `ENV_FILE=benchmark/configs/runtime.env`; it loads
+the file for both shell tools and `benchmark/run.py`.
+
 OpenSandbox Fast requires a prebuilt template from the exact GHCR image and
 status-API entrypoint:
 
@@ -76,6 +108,19 @@ PYTHONPATH=. python3 benchmark/run.py --platform opensandbox_fast \
   --mode reference \
   --config benchmark/configs/scenario_a_ghcr_status_api.yaml
 ```
+
+Build that exact template before a live Fast run:
+
+```bash
+PYTHONPATH=. python3 benchmark/scripts/build_opensandbox_fast_template.py \
+  --env-file benchmark/configs/runtime.env \
+  --config benchmark/configs/scenario_a_ghcr_status_api.yaml
+```
+
+The builder creates a template with the exact image, status-API entrypoint,
+`SWEPERF_DISABLE_INTERNAL_SLEEP=1`, 2 CPU, 4 GiB memory and 2 GiB disk.
+Save the printed `template_id` in `runtime.env` as
+`OPENSANDBOX_FAST_TEMPLATE_ID`.
 
 The Fast template is verified against the configured image, entrypoint,
 `SWEPERF_DISABLE_INTERNAL_SLEEP=1`, and 2 CPU / 4 GiB resource limits before

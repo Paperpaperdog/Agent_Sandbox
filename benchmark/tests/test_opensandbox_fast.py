@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import unittest
 from typing import Any
+from unittest.mock import patch
 
 from benchmark.adapters.base import LogicalHandle
 from benchmark.adapters.opensandbox_base import OpenSandboxSDK
@@ -93,7 +94,7 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
             "image": image,
             "entrypoint": command,
             "env": {"SWEPERF_DISABLE_INTERNAL_SLEEP": "1"},
-            "resourceLimits": {"cpu": "2", "memory": "4Gi"},
+            "resourceLimits": {"cpu": "2", "memory": "4Gi", "disk": "2Gi"},
             "status": {"phase": "Succeeded"},
         }
         adapter = OpenSandboxFastAdapter(
@@ -101,14 +102,15 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
             namespace="opensandbox-dataplane",
             sdk=fake_sdk(),
         )
-        handle = adapter.acquire(
-            {
-                "image": image,
-                "digest_label": "test",
-                "resources": {"cpu": "2", "memory": "4Gi"},
-                "container_command": command,
-            }
-        )
+        with patch.object(adapter, "_capture_deployed_versions"):
+            handle = adapter.acquire(
+                {
+                    "image": image,
+                    "digest_label": "test",
+                    "resources": {"cpu": "2", "memory": "4Gi", "disk": "2Gi"},
+                    "container_command": command,
+                }
+            )
 
         self.assertEqual(handle.identity, "opensandbox-dataplane/sandbox-fast-1")
         self.assertEqual(FakeSandboxSync.created["template_id"], "tpl-1")
@@ -120,7 +122,7 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
             "image": "ghcr.io/example/different@sha256:abc",
             "entrypoint": ["python3", "/status_api_shim.py", "/trace.json"],
             "env": {"SWEPERF_DISABLE_INTERNAL_SLEEP": "1"},
-            "resourceLimits": {"cpu": "2", "memory": "4Gi"},
+            "resourceLimits": {"cpu": "2", "memory": "4Gi", "disk": "2Gi"},
             "status": {"phase": "Succeeded"},
         }
         adapter = OpenSandboxFastAdapter(template_id="tpl-1", sdk=fake_sdk())
@@ -128,7 +130,7 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
             adapter.acquire(
                 {
                     "image": "ghcr.io/example/sweperf@sha256:abc",
-                    "resources": {"cpu": "2", "memory": "4Gi"},
+                    "resources": {"cpu": "2", "memory": "4Gi", "disk": "2Gi"},
                     "container_command": [
                         "python3",
                         "/status_api_shim.py",
@@ -164,7 +166,11 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
 
         self.assertTrue(fake.destroyed)
         self.assertTrue(result["logical_deleted"])
-        self.assertTrue(result["physically_reclaimed"])
+        self.assertIsNone(result["physically_reclaimed"])
+        self.assertEqual(
+            result["unavailable_reason"],
+            "fast_guest_host_cgroup_reclaim_not_probed",
+        )
         self.assertEqual(result["physical_boundary"], "fast_sandbox_cr_only")
 
 

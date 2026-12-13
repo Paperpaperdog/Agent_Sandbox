@@ -5,6 +5,7 @@ set -euo pipefail
 
 WORKDIR="${OPENSANDBOX_WORKDIR:-$HOME/sandbox-platforms/OpenSandbox}"
 REPO_URL="${OPENSANDBOX_REPO_URL:-https://github.com/opensandbox-group/OpenSandbox.git}"
+REPO_REF="${OPENSANDBOX_REPO_REF:-release-1.3.0}"
 SYSTEM_NS="${OPENSANDBOX_SYSTEM_NS:-opensandbox-system}"
 APP_NS="${OPENSANDBOX_APP_NS:-opensandbox}"
 
@@ -29,6 +30,9 @@ else
   echo "Using existing clone at $WORKDIR"
 fi
 cd "$WORKDIR"
+git fetch --depth 1 origin "$REPO_REF"
+git checkout --detach FETCH_HEAD
+echo "OpenSandbox source: $(git rev-parse HEAD) (requested $REPO_REF)"
 
 kubectl get ns "$SYSTEM_NS" >/dev/null 2>&1 || kubectl create namespace "$SYSTEM_NS"
 kubectl get ns "$APP_NS" >/dev/null 2>&1 || kubectl create namespace "$APP_NS"

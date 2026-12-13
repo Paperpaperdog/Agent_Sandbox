@@ -30,6 +30,7 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
         poll_interval_s: float = 0.5,
         reclaim_timeout_s: float = 120.0,
         use_server_proxy: bool = False,
+        system_namespace: str = "opensandbox-system",
         kubeconfig: Optional[str] = None,
         context: Optional[str] = None,
         idle_policy: Optional[Mapping[str, Any]] = None,
@@ -44,6 +45,7 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             poll_interval_s=poll_interval_s,
             reclaim_timeout_s=reclaim_timeout_s,
             use_server_proxy=use_server_proxy,
+            system_namespace=system_namespace,
             kubeconfig=kubeconfig,
             context=context,
             sdk=sdk,
@@ -62,6 +64,7 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
         command: list[str],
         cpu: str,
         memory: str,
+        disk: str,
     ) -> Dict[str, Any]:
         sdk = self._load_sdk()
         manager = sdk.SandboxManagerSync.create(self._connection_config())
@@ -103,10 +106,14 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
                 "Fast template is missing SWEPERF_DISABLE_INTERNAL_SLEEP=1"
             )
         limits = data.get("resource_limits") or data.get("resourceLimits") or {}
-        if str(limits.get("cpu") or "") != cpu or str(limits.get("memory") or "") != memory:
+        if (
+            str(limits.get("cpu") or "") != cpu
+            or str(limits.get("memory") or "") != memory
+            or str(limits.get("disk") or "") != disk
+        ):
             raise RuntimeError(
                 "Fast template resource mismatch: "
-                f"expected cpu={cpu} memory={memory} actual={limits}"
+                f"expected cpu={cpu} memory={memory} disk={disk} actual={limits}"
             )
         data["resource_limits"] = limits
         return data
@@ -125,6 +132,12 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
                 "OPENSANDBOX_FAST_TEMPLATE_ID"
             )
         cpu, memory = resolve_cpu_memory(config)
+        resources = config.get("resources") or {}
+        disk = str(
+            config.get("disk")
+            or (resources.get("disk") if isinstance(resources, Mapping) else "")
+            or "2Gi"
+        )
         command = self._container_command(config)
         template = self._verify_template(
             template_id=template_id,
@@ -132,6 +145,7 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             command=command,
             cpu=cpu,
             memory=memory,
+            disk=disk,
         )
         idle_policy = None
         idle_cfg = config.get("idle_policy") or self.idle_policy
@@ -188,8 +202,13 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             memory=memory,
             extra={
                 "resource_accounting_boundary": "opensandbox_sdk_guest_metrics",
-                "resource_limits": {"cpu": cpu, "memory": memory},
+                "resource_limits": {"cpu": cpu, "memory": memory, "disk": disk},
             },
+        )
+        self._capture_deployed_versions(
+            handle,
+            deployments=("opensandbox-server", "fast-sandbox-controller"),
+            daemonsets=("firecracker-runtime",),
         )
         return handle
 
@@ -215,7 +234,8 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             )
             if kubectl_not_found(got):
                 result["logical_deleted"] = True
-                result["physically_reclaimed"] = True
+                result["physically_reclaimed"] = None
+                result["unavailable_reason"] = "fast_guest_host_cgroup_reclaim_not_probed"
                 return result
             if got.returncode != 0:
                 last_error = (got.stderr or got.stdout or "").strip()[:500]

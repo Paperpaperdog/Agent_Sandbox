@@ -6,6 +6,7 @@ import json
 import subprocess
 import unittest
 from typing import Any
+from unittest.mock import patch
 
 from benchmark.adapters.base import JobHandle, LogicalHandle
 from benchmark.adapters.opensandbox_base import OpenSandboxSDK
@@ -135,18 +136,26 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
             raise AssertionError(args)
 
         adapter._kubectl = fake_kubectl  # type: ignore[method-assign]
-        handle = adapter.acquire(
-            {
-                "image": "ghcr.io/example/sweperf@sha256:abc",
-                "digest_label": "test",
-                "resources": {"cpu": "2", "memory": "4Gi"},
-                "container_command": [
-                    "python3",
-                    "/status_api_shim.py",
-                    "/trace.json",
-                ],
-            }
-        )
+        with patch(
+            "benchmark.adapters.opensandbox_batch.resolve_pod_placement",
+            return_value={
+                "uid": "pod-uid-1",
+                "node_ip": "10.0.0.1",
+                "node_name": "node-1",
+            },
+        ), patch.object(adapter, "_capture_deployed_versions"):
+            handle = adapter.acquire(
+                {
+                    "image": "ghcr.io/example/sweperf@sha256:abc",
+                    "digest_label": "test",
+                    "resources": {"cpu": "2", "memory": "4Gi"},
+                    "container_command": [
+                        "python3",
+                        "/status_api_shim.py",
+                        "/trace.json",
+                    ],
+                }
+            )
 
         self.assertEqual(handle.identity, "opensandbox/sandbox-batch-1")
         self.assertEqual(
@@ -207,7 +216,14 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
             )
 
         adapter._kubectl = fake_kubectl  # type: ignore[method-assign]
-        result = adapter.release_with_reclaim(handle)
+        with patch(
+            "benchmark.adapters.opensandbox_batch.probe_pod_cgroup_reclaim",
+            return_value={
+                "physically_reclaimed": True,
+                "cgroup_present": False,
+            },
+        ):
+            result = adapter.release_with_reclaim(handle)
 
         self.assertTrue(fake.destroyed)
         self.assertTrue(result["logical_deleted"])

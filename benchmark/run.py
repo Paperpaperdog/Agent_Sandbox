@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import sys
 import uuid
 from pathlib import Path
@@ -27,6 +28,7 @@ from benchmark.adapters.workload_launch import (
     resolve_container_command,
 )
 from benchmark.metrics.recorder import EventRecorder
+from benchmark.runtime_env import load_environment_file
 from benchmark.scenarios.scenario_a import (
     EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
     EXPERIMENT_NATIVE_IDLE,
@@ -92,6 +94,12 @@ def main() -> int:
     )
     parser.add_argument("--run-dir", type=Path, default=None)
     parser.add_argument("--config", type=Path, default=None, help="YAML config (pinned or regen)")
+    parser.add_argument(
+        "--env-file",
+        type=Path,
+        default=None,
+        help="Local KEY=VALUE runtime file (secrets and live IDs; never commit)",
+    )
     parser.add_argument("--image", default=None, help="Override workload image reference")
     parser.add_argument(
         "--require-replay-exit-status",
@@ -118,6 +126,9 @@ def main() -> int:
         help="Skip in-sandbox Django ASCIIUsernameValidator checks",
     )
     args = parser.parse_args()
+
+    if args.env_file is not None:
+        load_environment_file(args.env_file)
 
     if args.mode == "explicit_suspend_resume" and args.platform != "substrate":
         print("REFUSING: explicit_suspend_resume is Substrate-only", file=sys.stderr)
@@ -312,6 +323,8 @@ def main() -> int:
         status_api_shim_command=STATUS_API_SHIM_COMMAND,
         resources_requested=resources_cfg,
         kubeconfig=args.kubeconfig,
+        python_executable=sys.executable,
+        python_version=platform.python_version(),
         note=(
             "Regenerated/GHCR status-API success is not digest equivalence with the AR pin"
         ),

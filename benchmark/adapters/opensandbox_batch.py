@@ -12,6 +12,10 @@ from benchmark.adapters.workload_launch import (
     kubectl_not_found,
     resolve_cpu_memory,
 )
+from benchmark.metrics.cgroup_sample import (
+    probe_pod_cgroup_reclaim,
+    resolve_pod_placement,
+)
 
 
 class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
@@ -29,8 +33,10 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         poll_interval_s: float = 0.5,
         reclaim_timeout_s: float = 120.0,
         use_server_proxy: bool = False,
+        system_namespace: str = "opensandbox-system",
         kubeconfig: Optional[str] = None,
         context: Optional[str] = None,
+        ssh_user: str = "root",
         sdk: Any = None,
     ) -> None:
         super().__init__(
@@ -42,6 +48,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             poll_interval_s=poll_interval_s,
             reclaim_timeout_s=reclaim_timeout_s,
             use_server_proxy=use_server_proxy,
+            system_namespace=system_namespace,
             kubeconfig=kubeconfig,
             context=context,
             sdk=sdk,
@@ -49,6 +56,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         if not namespace.strip():
             raise ValueError("namespace must not be empty")
         self.namespace = namespace
+        self.ssh_user = ssh_user
 
     def _capture_batch_resources(self, handle: LogicalHandle) -> None:
         sandbox_id = str(handle.meta["sandbox_id"])
@@ -88,6 +96,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             check=False,
         )
         names = []
+        placements = {}
         if pods.returncode == 0:
             try:
                 pod_data = json.loads(pods.stdout)
@@ -99,7 +108,11 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                     name = str((item.get("metadata") or {}).get("name") or "")
                     if name:
                         names.append(name)
+                        placements[name] = resolve_pod_placement(
+                            self._kubectl_base(), self.namespace, name
+                        )
         handle.meta["batchsandbox_pod_names"] = names
+        handle.meta["batchsandbox_pod_placements"] = placements
         handle.meta["batchsandbox_resource_probe"] = {
             "available": bool(uid and names),
             "uid": uid,
@@ -169,12 +182,17 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             },
         )
         self._capture_batch_resources(handle)
+        self._capture_deployed_versions(
+            handle,
+            deployments=("opensandbox-server", "opensandbox-controller-manager"),
+        )
         return handle
 
     def _probe_physical_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
         sandbox_id = str(handle.meta["sandbox_id"])
         namespace = str(handle.meta.get("namespace", self.namespace))
         pod_names = list(handle.meta.get("batchsandbox_pod_names") or [])
+        placements = dict(handle.meta.get("batchsandbox_pod_placements") or {})
         result: Dict[str, Any] = {
             "logical_deleted": False,
             "physically_reclaimed": None,
@@ -234,4 +252,22 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         result["physically_reclaimed"] = all_pods_gone
         if not all_pods_gone:
             result["error"] = last_error or "batchsandbox pod still present"
+            return result
+        probes = []
+        for pod in pod_names:
+            place = placements.get(pod) or {}
+            probe = probe_pod_cgroup_reclaim(
+                str(place.get("node_ip") or place.get("node_name") or ""),
+                str(place.get("uid") or ""),
+                ssh_user=self.ssh_user,
+            )
+            probes.append({"pod": pod, **probe})
+        result["pod_cgroup_probes"] = probes
+        if any(p.get("physically_reclaimed") is None for p in probes):
+            result["physically_reclaimed"] = None
+            result["unavailable_reason"] = "pod_cgroup_probe_unavailable"
+        elif any(p.get("physically_reclaimed") is False for p in probes):
+            result["physically_reclaimed"] = False
+        else:
+            result["physically_reclaimed"] = True
         return result

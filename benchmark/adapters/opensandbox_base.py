@@ -73,6 +73,7 @@ class OpenSandboxAdapterBase:
         poll_interval_s: float = 0.5,
         reclaim_timeout_s: float = 120.0,
         use_server_proxy: bool = False,
+        system_namespace: str = "opensandbox-system",
         kubeconfig: Optional[str] = None,
         context: Optional[str] = None,
         sdk: Optional[OpenSandboxSDK] = None,
@@ -87,6 +88,7 @@ class OpenSandboxAdapterBase:
         self.poll_interval_s = poll_interval_s
         self.reclaim_timeout_s = reclaim_timeout_s
         self.use_server_proxy = use_server_proxy
+        self.system_namespace = system_namespace
         self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
         self.context = context
         self._sdk = sdk
@@ -608,3 +610,84 @@ class OpenSandboxAdapterBase:
             memory=memory,
             extra=extra,
         )
+
+    def _capture_deployed_versions(
+        self,
+        handle: LogicalHandle,
+        *,
+        deployments: Sequence[str],
+        daemonsets: Sequence[str] = (),
+    ) -> None:
+        """Record deployed OpenSandbox images; never infer version from SDK only."""
+        versions: Dict[str, Any] = {
+            "sdk": str(
+                (handle.meta.get("platform_versions") or {}).get("sdk") or ""
+            ),
+            "system_namespace": self.system_namespace,
+        }
+        for name in deployments:
+            proc = self._kubectl(
+                "get",
+                "deployment",
+                name,
+                "-n",
+                self.system_namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+            if proc.returncode != 0:
+                versions[f"{name}_image"] = None
+                versions[f"{name}_probe_error"] = (
+                    proc.stderr or proc.stdout or ""
+                )[:300]
+                continue
+            try:
+                data = json.loads(proc.stdout)
+            except json.JSONDecodeError:
+                versions[f"{name}_image"] = None
+                versions[f"{name}_probe_error"] = "invalid_json"
+                continue
+            containers = (
+                (((data.get("spec") or {}).get("template") or {}).get("spec") or {})
+                .get("containers")
+                or []
+            )
+            versions[f"{name}_image"] = (
+                containers[0].get("image") if containers else None
+            )
+        for name in daemonsets:
+            proc = self._kubectl(
+                "get",
+                "daemonset",
+                name,
+                "-n",
+                self.system_namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+            if proc.returncode != 0:
+                versions[f"{name}_image"] = None
+                versions[f"{name}_probe_error"] = (
+                    proc.stderr or proc.stdout or ""
+                )[:300]
+                continue
+            try:
+                data = json.loads(proc.stdout)
+            except json.JSONDecodeError:
+                versions[f"{name}_image"] = None
+                versions[f"{name}_probe_error"] = "invalid_json"
+                continue
+            containers = (
+                (((data.get("spec") or {}).get("template") or {}).get("spec") or {})
+                .get("containers")
+                or []
+            )
+            versions[f"{name}_image"] = (
+                containers[0].get("image") if containers else None
+            )
+        handle.meta["platform_versions"] = {
+            **dict(handle.meta.get("platform_versions") or {}),
+            **versions,
+        }
