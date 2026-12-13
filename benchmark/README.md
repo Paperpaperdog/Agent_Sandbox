@@ -11,6 +11,7 @@ images are separately labeled and must not be described as digest-equivalent.
 
 ```bash
 cd ~/Agent_Sandbox
+python3 -m pip install -r benchmark/requirements.txt
 # 1) Registry auth (needs your GCP login or SA key) — see workloads/sweperf/AUTH.md
 export PATH="$HOME/tools/google-cloud-sdk/bin:$PATH"
 bash benchmark/workloads/sweperf/configure_registry_auth.sh --no-browser
@@ -31,10 +32,10 @@ PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
 ```
 
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
-`metrics/recorder.py`, and adapters for Native Pod, Substrate, and Agent
-Sandbox. Native Pod and Substrate have recorded pilots with the historical
-`261fcc3…` regenerated image. The Agent Sandbox adapter has offline tests but
-still needs a live run through this shared driver.
+`metrics/recorder.py`, and adapters for Native Pod, Substrate, Agent Sandbox,
+OpenSandbox Batch, and OpenSandbox Fast. Native Pod and Substrate have live
+reference/idle PASS cells with the pinned GHCR status-API derivative. Agent
+Sandbox and both OpenSandbox adapters still need live validation.
 
 ```bash
 # Live attempt only on a Ready cluster with image access:
@@ -56,6 +57,32 @@ enable strict per-job exit-status checking. For the new shared campaign, use
 the status-API derivative config below; it pins one image and requires
 `exit_code=0` plus expected step progress for all adapters.
 
+OpenSandbox Batch uses the same pinned config and the OpenSandbox SDK:
+
+```bash
+export OPEN_SANDBOX_API_KEY=...
+export OPEN_SANDBOX_DOMAIN=localhost:8080
+PYTHONPATH=. python3 benchmark/run.py --platform opensandbox_batch \
+  --mode reference \
+  --config benchmark/configs/scenario_a_ghcr_status_api.yaml
+```
+
+OpenSandbox Fast requires a prebuilt template from the exact GHCR image and
+status-API entrypoint:
+
+```bash
+export OPENSANDBOX_FAST_TEMPLATE_ID=tpl_...
+PYTHONPATH=. python3 benchmark/run.py --platform opensandbox_fast \
+  --mode reference \
+  --config benchmark/configs/scenario_a_ghcr_status_api.yaml
+```
+
+The Fast template is verified against the configured image, entrypoint,
+`SWEPERF_DISABLE_INTERNAL_SLEEP=1`, and 2 CPU / 4 GiB resource limits before
+the timed sandbox acquisition. Template creation remains a separate setup
+step. Fast live validation requires the bare-metal KVM/Firecracker/XFS stratum;
+do not pool those measurements with EnOSlib VM cells as one matched dataset.
+
 ### GHCR artifact and strict replay results
 
 `scenario_a_ghcr_patched.yaml` preserves Natyn's original cleaned-trace image
@@ -68,10 +95,11 @@ the status-API derivative config below; it pins one image and requires
 
 The derivative adds per-job result fields to `/status`; it does not change the
 trace. Both GHCR images are regenerated artifacts, not equivalent to the
-inaccessible canonical Artifact Registry image. The full 15-step campaign and
-all checkpoints on the cluster remain pending.
+inaccessible canonical Artifact Registry image. Native Pod and Substrate
+four-cycle reference/idle cells have live PASS evidence; Agent Sandbox and
+OpenSandbox live validation remain pending.
 
-Run all platforms from `bingrui/` using the same pinned config:
+Run all platforms from the repository root using the same pinned config:
 
 ```bash
 PYTHONPATH=. python benchmark/run.py --platform native_pod --mode reference \
@@ -80,7 +108,8 @@ PYTHONPATH=. python benchmark/run.py --platform native_pod --mode idle \
   --config benchmark/configs/scenario_a_ghcr_status_api.yaml
 ```
 
-Repeat with `--platform substrate` and `--platform agent_sandbox`. The config
+Repeat with `--platform substrate`, `--platform agent_sandbox`,
+`--platform opensandbox_batch`, and `--platform opensandbox_fast`. The config
 enables strict replay-status checking; the driver rejects unpinned images,
 missing result fields, nonzero command exits, and incomplete ranges uniformly.
 

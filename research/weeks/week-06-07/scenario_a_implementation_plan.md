@@ -19,6 +19,14 @@
 > [benchmark README](../../../benchmark/README.md) and
 > [pinned config](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml)
 > before following the older dated checklist below.
+>
+> **Current-status addendum (13 December 2026):** Native Pod and Substrate
+> reference/idle cells have live PASS evidence on OAR `4381822` using the
+> pinned GHCR status-API derivative. The shared framework now also contains
+> Agent Sandbox, OpenSandbox Batch, and OpenSandbox Fast adapters. Agent
+> Sandbox and both OpenSandbox adapters still require live validation; the
+> full ten-cell gate is open. OpenSandbox Fast requires a prebuilt template
+> and a separate bare-metal KVM/Firecracker/XFS environment stratum.
 
 ## 1. Context and objective
 
@@ -461,11 +469,14 @@ Parallelize independent work but do not split the main experiment into two separ
 - [x] T7 — Idle results copied off CP into `artifacts/sweperf-regen-20261207/results/` before walltime.
 - [x] Agent Sandbox adapter added to the shared Scenario A driver; focused offline tests pass.
 - [x] GHCR status-API derivative published at `sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b`; local one-step smoke passed (`COMPLETED`, exit 0, step 1); trace SHA recorded in the pinned config.
-- [ ] Restore/validate the Grid'5000 cluster, then run one `reference` validation session per platform with the same pinned image/config. Verify four ranges, cumulative checkpoints, exit code/progress, observations and cleanup.
-- [ ] Run one `idle` validation session per platform with three 243 s gaps; review metrics and lifecycle evidence before starting repeated trials.
-- [ ] After validation gates pass, run five independent sessions per platform/mode; preserve every success and failure with unique result directories.
+- [x] Native Pod and Substrate live reference/idle cells passed with the pinned GHCR status-API derivative on OAR `4381822`; evidence is preserved under `research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/`.
+- [x] OpenSandbox Batch and Fast adapters wired into `benchmark/run.py`, the pinned config, matrix registration, and offline test files.
+- [ ] Run Agent Sandbox one `reference` and one `idle` validation session with the same pinned image/config; verify four ranges, cumulative checkpoints, exit code/progress, observations and cleanup.
+- [ ] Run OpenSandbox Batch one `reference` and one `idle` validation session; verify SDK transport, exact image/entrypoint, CR/Pod cleanup and resource accounting.
+- [ ] Build and verify the exact Fast template, then run one `reference` and one `idle` validation session on bare-metal KVM/Firecracker/XFS.
+- [ ] After all ten cells pass, run five independent sessions per platform/mode; preserve every success and failure with unique result directories.
 - [ ] Update the canonical research protocol if the campaign formally adopts the regenerated GHCR derivative in place of the inaccessible Artifact Registry image; do not present it as digest-equivalent.
-- [ ] Keep OpenSandbox Batch/Fast adapters and Scenarios B/C deferred until Scenario A is validated across the three current adapters.
+- [ ] Keep Scenarios B/C deferred until Scenario A is validated across all five configurations.
 
 ### Initial Cursor task (historical; superseded by completed implementation)
 

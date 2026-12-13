@@ -14,6 +14,8 @@ import yaml
 
 from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
 from benchmark.adapters.native_pod import NativePodAdapter
+from benchmark.adapters.opensandbox_batch import OpenSandboxBatchAdapter
+from benchmark.adapters.opensandbox_fast import OpenSandboxFastAdapter
 from benchmark.adapters.substrate import SubstrateAdapter
 from benchmark.adapters.workload_launch import (
     GHCR_STATUS_API_IMAGE,
@@ -46,9 +48,13 @@ PINNED_IMAGE = (
     "sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea"
 )
 
-KNOWN_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
-# Reserved for Natalia's future adapters; accepted by the matrix runner once registered.
-FUTURE_PLATFORMS = ("opensandbox_batch", "opensandbox_fast")
+KNOWN_PLATFORMS = (
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch",
+    "opensandbox_fast",
+)
 
 
 def _load_config(path: Path | None) -> dict[str, Any]:
@@ -242,12 +248,24 @@ def main() -> int:
             digest_label=digest_label,
             allow_auto_resume_sandbox=(experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME),
         )
-    else:
+    elif args.platform == "agent_sandbox":
         platform_cfg = dict((cfg.get("platform") or {}).get("agent_sandbox") or {})
         if args.kubeconfig:
             platform_cfg["kubeconfig"] = args.kubeconfig
         platform_cfg.pop("image", None)
         adapter = AgentSandboxAdapter(**platform_cfg)
+    elif args.platform == "opensandbox_batch":
+        platform_cfg = dict((cfg.get("platform") or {}).get("opensandbox_batch") or {})
+        if args.kubeconfig:
+            platform_cfg["kubeconfig"] = args.kubeconfig
+        platform_cfg.pop("image", None)
+        adapter = OpenSandboxBatchAdapter(**platform_cfg)
+    else:
+        platform_cfg = dict((cfg.get("platform") or {}).get("opensandbox_fast") or {})
+        if args.kubeconfig:
+            platform_cfg["kubeconfig"] = args.kubeconfig
+        platform_cfg.pop("image", None)
+        adapter = OpenSandboxFastAdapter(**platform_cfg)
 
     idle_seconds = args.idle_seconds
     if idle_seconds is None:

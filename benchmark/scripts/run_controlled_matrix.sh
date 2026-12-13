@@ -139,19 +139,12 @@ if not result.ok:
 PY
 fi
 
-KNOWN_NOW="native_pod substrate agent_sandbox"
-FUTURE="opensandbox_batch opensandbox_fast"
+KNOWN_NOW="native_pod substrate agent_sandbox opensandbox_batch opensandbox_fast"
 for p in $PLATFORMS; do
-  case " $KNOWN_NOW $FUTURE " in
+  case " $KNOWN_NOW " in
     *" $p "*) ;;
     *)
       echo "REFUSING: unknown platform '$p'" >&2
-      exit 2
-      ;;
-  esac
-  case " $FUTURE " in
-    *" $p "*)
-      echo "REFUSING: platform '$p' is reserved but not registered in benchmark.run yet" >&2
       exit 2
       ;;
   esac

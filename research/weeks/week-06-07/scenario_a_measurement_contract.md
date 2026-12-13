@@ -1,7 +1,7 @@
 # Scenario A measurement contract (controlled experiments)
 
 **Original scope:** Path C regen django-11099, label `not_digest_verified`.  
-**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Full cluster validation with that derivative is pending.
+**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation; Agent Sandbox and both OpenSandbox adapters remain pending.
 
 ## Experiment kinds
 
@@ -52,7 +52,14 @@ Same pinned image/config and matched cluster; **no platform overlap**:
 4. Substrate idle
 5. SIGs Agent Sandbox reference
 6. SIGs Agent Sandbox idle
+7. OpenSandbox Batch reference
+8. OpenSandbox Batch idle
+9. OpenSandbox Fast reference
+10. OpenSandbox Fast idle
 
-Run one validation session per cell first. After all gates pass, use five
-independent sessions per cell for the planned initial campaign. Keep
-`explicit_suspend_resume` as a separate Substrate experiment.
+Run one validation session per cell first. Fast uses the bare-metal
+KVM/Firecracker/XFS stratum and must not be pooled with the EnOSlib VM
+three-platform cells without an explicit environment-stratum disclosure.
+After all gates pass, use five independent sessions per cell for the planned
+initial campaign. Keep `explicit_suspend_resume` as a separate Substrate
+experiment.
