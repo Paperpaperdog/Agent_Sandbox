@@ -11,11 +11,12 @@ Historical evidence on tip `ea1e753` / OAR `4385937` remains
 
 | Item | Value |
 | --- | --- |
-| **Proposed campaign Git SHA** | `6bfa2f6d0efc5a1f7f1c7b15deddb275da9a9e53` |
+| **Proposed campaign Git SHA** | `d0a80727b2b386a50c427a5b75a6a69b4cf92ba4` |
+| Hardening ancestor | `6bfa2f6d0efc5a1f7f1c7b15deddb275da9a9e53` |
 | Branch | `feat/scenario-a-five-platform-integration-2026-12-14` |
-| Why this tip | runtime.env hardening + worker placement pin + Batch template overlay + credential/placement preflight (149 offline tests) |
+| Why this tip | `6bfa2f6` hardening + prep tooling (worker schedulable check, Batch overlay verification, `--probe-auth`, smoke QoS inspect). Offline **154 OK**. Workload contract unchanged. |
 
-**Ask Natalia:** Confirm `6bfa2f6` (or a fast-forward descendant that does **not**
+**Ask Natalia:** Confirm `d0a8072` (or a further fast-forward that does **not**
 change the workload contract below) as the shared tip before any authorized
 live eight-cell. Prefer merging Fast host-probe work **on top of** this tip
 without touching image / trace / idle / steps, so VM stratum does not need
@@ -48,6 +49,6 @@ Batch on CP `virtual-158-28-1` (Burstable) vs NP/Sub/AS on worker
 
 ## Decision pending Natalia ack
 
-- Shared tip: **`6bfa2f6`** (or agreed fast-forward with identical workload contract)
+- Shared tip: **`d0a8072`** (or agreed fast-forward with identical workload contract)
 - No new OAR / no live matrix / no `APPROVE_REPEATS` until explicitly authorized
 - Preserve all historical artifacts and `PASS_WITH_BATCH_RETRY`

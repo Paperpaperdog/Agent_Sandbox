@@ -1,6 +1,7 @@
 # Scenario A — Final unbroken eight-cell VM validation (prep)
 
-**Branch tip (proposed shared SHA):** `6bfa2f6d0efc5a1f7f1c7b15deddb275da9a9e53`  
+**Branch tip (proposed shared SHA):** `d0a80727b2b386a50c427a5b75a6a69b4cf92ba4`  
+(hardening at `6bfa2f6`; prep tooling fast-forward)  
 **Natalia freeze:** [`NATALIA_SHARED_BENCHMARK_FREEZE.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md)
 
 **Do not create a new OAR reservation without explicit authorization.**  
@@ -24,7 +25,7 @@ Frozen contract: GHCR `6103c724…`, trace `67e2693…`, 15 steps / 4 cycles, id
 
 ## Coordination with Natalia (before live)
 
-1. Confirm shared campaign SHA **`6bfa2f6`** (or a fast-forward that does not
+1. Confirm shared campaign SHA **`d0a8072`** (or a fast-forward that does not
    change the workload contract) so Fast integration can merge afterward
    without forcing a second VM eight-cell.
 2. Keep Fast host probes on the bare-metal stratum only.
@@ -36,7 +37,7 @@ Export once (clean tree; `GIT_SHA` must equal `git rev-parse HEAD`):
 
 ```bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
-export GIT_SHA=$(git rev-parse HEAD)   # expect 6bfa2f6… or agreed tip
+export GIT_SHA=$(git rev-parse HEAD)   # expect d0a8072… or agreed tip
 export STRATUM_HOST_CLASS=vm
 export PRESERVE_DIR=/path/to/nfs/preserve_vm_eight_cell_$(date -u +%Y%m%dT%H%M%SZ)
 export ENV_FILE=benchmark/configs/runtime.env
