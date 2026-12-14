@@ -1,7 +1,7 @@
 # Scenario A — Final five-platform campaign plan (prep)
 
-**Integration tip base:** Natalia `fd001a9` (Fast host probes + bare-metal PASS evidence)
-plus docs `9a1378d`, plus this prep commit on
+**Proposed shared Git SHA:** `471a021b216d394c5c9e05c3c0eb2a0307c435b2`  
+**Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs `9a1378d` + this prep on
 `feat/scenario-a-five-platform-integration-2026-12-14`.
 
 **Natalia freeze:**
