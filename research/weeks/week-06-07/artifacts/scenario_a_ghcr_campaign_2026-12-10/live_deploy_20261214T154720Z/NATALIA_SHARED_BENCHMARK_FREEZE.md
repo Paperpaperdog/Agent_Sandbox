@@ -8,10 +8,9 @@ evidence is preserved; do not rewrite gates.
 
 | Item | Frozen value |
 | --- | --- |
-| **Shared Git SHA** | `55a10e0cddec365694a1b29a03ebe07370225184` |
+| **Shared Git SHA (content tip)** | `44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8` |
+| Prior content tip (superseded) | `55a10e0cddec365694a1b29a03ebe07370225184` |
 | Integration ancestor (Natalia Fast) | `fd001a9af8959451aed17bfdee5a7fd5bdb3286d` |
-| Docs ancestor | `9a1378dd813aa5e67627a8291f032545f69b2fe9` |
-| Prior content tip (superseded) | `471a021b216d394c5c9e05c3c0eb2a0307c435b2` / branch `b588198…` |
 | **Workload image** | `ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52` |
 | linux/amd64 platform manifest | `sha256:18471e60e5192850545f43c0d6c9ed260b1164c37bcf8e56601d1c1469dcd05e` |
 | Parent image (historical VM pin) | `…@sha256:6103c724…` (preserved; Dockerfile `FROM` only adds `netcat-openbsd`) |
@@ -26,11 +25,31 @@ evidence is preserved; do not rewrite gates.
 | Python | CPython **3.14.11** |
 | Dependency lock | `benchmark/requirements.txt` SHA-256 `2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9` |
 | `opensandbox` | **1.3.0** (pinned; all 18 lock pins match `.venv-py314`) |
-| Offline suite | `artifacts/.../offline_unittest_final_freeze_20261214T172122Z.log` (**175 OK**, incl. Fast/Batch proxy freeze regression) |
+| Offline suite | **176 OK** on CPython 3.14.11 (prior 175 + WorkerPool manifest regression) |
 | `APPROVE_REPEATS` | **0** |
 
 Image verification (registry inspect vs live):
 [`scenario_a_final_campaign_image_verification_2026-12-14.md`](../../../scenario_a_final_campaign_image_verification_2026-12-14.md).
+
+## Freeze bump — Substrate WorkerPool schema (authorized 2026-12-14)
+
+Live VM smokes on OAR `4386406` at `55a10e0` rejected WorkerPool apply:
+
+```text
+strict decoding error: unknown field "spec.template.spec"
+```
+
+CRD `workerpools.ate.dev` v1 exposes scheduling on `spec.template` directly
+(`nodeSelector`, `resources`, `tolerations`, …). Content tip `44228aa…` maps
+the worker pin to `spec.template.nodeSelector` and adds a unit regression for
+the exact manifest shape. Workload image, YAML, config SHA, resources, trace,
+idle protocol, and acceptance criteria are **unchanged**.
+
+Server-side dry-run (`--dry-run=server --validate=strict`) on the live cluster:
+`nodeSelector` on template → OK; nested `template.spec` → rejected.
+
+**Campaign SHA for live matrices:** use content tip `44228aa…`, not a later
+docs-only HEAD.
 
 ## Provenance label (coordinate with Natalia)
 
@@ -46,7 +65,7 @@ traffic. Adapter handling:
 - YAML `platform.opensandbox_fast.use_server_proxy` is passed through `run.py` →
   `OpenSandboxFastAdapter(**platform_cfg)`.
 - Env `OPEN_SANDBOX_USE_SERVER_PROXY` overrides when set to 0/1/true/false.
-- Shared final YAML now sets **`use_server_proxy: true`** so port-forward Fast
+- Shared final YAML sets **`use_server_proxy: true`** so port-forward Fast
   cells do not depend on an untracked env override.
 - `opensandbox_batch.use_server_proxy` stays **`false`** (VM Batch evidence did
   not require the proxy path).
@@ -57,6 +76,7 @@ traffic. Adapter handling:
 | --- | --- |
 | `benchmark/configs/scenario_a_ghcr_status_api.yaml` (`ed498424…`, image `6103c724…`) | Prior VM freeze; keep |
 | Config SHA `2f6afb3e…` | Pre-proxy-YAML image unify; superseded by `9d490e45…` |
+| Content tip `55a10e0` | Fast proxy YAML freeze; Substrate smoke blocked on WorkerPool shape |
 | VM eight-cell tip `ea1e753` | **`PASS_WITH_BATCH_RETRY`**; original `vm_stratum_gate` false |
 | Fast bare-metal `preserve_fast_bm_20261214T164926Z` | 2/2 PASS; `bare_metal_stratum_gate` true; recorded `git_sha=ea1e753` (pre-commit) + temp config path |
 
@@ -71,23 +91,27 @@ Aggregate gate (`scenario_a_aggregate_campaign_gate_v1`) requires **identical**
 committed `git_sha`, image digest, `config_sha256`, trace, idle, and verification
 semantics across both stratum gates. Do **not** relax aggregate requirements to
 accept historical `6103c724…` VM cells vs `12fbe34d…` Fast cells, or pre-commit
-`ea1e753` Fast SHA.
+`ea1e753` Fast SHA. Do **not** rewrite historical Fast gates.
 
-## Natalia confirmation
+## Natalia confirmation / next
 
 Natalia confirmed the shared final configuration (unified `12fbe34d…` image,
 provenance `ghcr_public_rebuilt_status_api_fast_nc_v1`, Fast
-`use_server_proxy: true`, Batch `false`, CPython 3.14.11 + lock, one Git SHA).
-Remaining coordinated work after this freeze tip:
+`use_server_proxy: true`, Batch `false`, CPython 3.14.11 + lock). Freeze bump
+`44228aa…` is Substrate-adapter-only.
 
-1. Clean-SHA bare-metal Fast 2-cell on this tip/config (historical PASS used
-   pre-commit `ea1e753`).
-2. Unbroken VM eight-cell on this tip/config (worker-pinned).
+Remaining coordinated work:
+
+1. Clean-SHA bare-metal Fast 2-cell on content tip `44228aa…` / config
+   `9d490e45…` (historical PASS used pre-commit `ea1e753`).
+2. Unbroken VM eight-cell on `44228aa…` (authorized on existing OAR `4386406`
+   after Substrate smoke + preflight).
 3. Keep Fast host accounting boundary
    `opensandbox_fast_host_firecracker_process` — do not pool with VM pod cgroups.
 4. Do not change campaign source without coordinating both strata.
 
-## Authorization hold
+## Authorization notes
 
-- No new OAR / no live matrix / no `APPROVE_REPEATS` until explicitly authorized.
+- VM eight-cell resume on OAR `4386406` authorized with this freeze bump.
+- `APPROVE_REPEATS=0`; no formal repeats / no Fast under the VM authorization.
 - Preserve all PASS / FAIL / `PASS_WITH_BATCH_RETRY` evidence.

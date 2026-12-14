@@ -1,8 +1,10 @@
 # Scenario A — Final five-platform campaign plan (freeze)
 
-**Shared Git SHA:** `55a10e0cddec365694a1b29a03ebe07370225184`  
-**Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs `9a1378d` +
-final configuration freeze on `feat/scenario-a-five-platform-integration-2026-12-14`.
+**Shared Git SHA (content tip):** `44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8`  
+**Prior tip:** `55a10e0…` (Fast proxy YAML freeze; Substrate WorkerPool bump).  
+**Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs +
+final configuration freeze + WorkerPool `template.nodeSelector` fix on
+`feat/scenario-a-five-platform-integration-2026-12-14`.
 
 **Natalia freeze:**
 [`NATALIA_SHARED_BENCHMARK_FREEZE.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md)  
