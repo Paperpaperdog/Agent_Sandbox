@@ -69,12 +69,15 @@ PYTHONPATH=. python3.14 -m unittest discover -s benchmark/tests -v
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
 `metrics/recorder.py`, `validation/{acceptance,gate,capacity_preflight,extract_cell_metrics}.py`,
 and adapters for Native Pod, Substrate, Agent Sandbox, OpenSandbox Batch, and
-OpenSandbox Fast. All four VM-stratum platforms have live `reference`/`idle`
-PASS evidence with `6103c724…` (OAR `4381822` / `4385057` / `4385937`), and
-OpenSandbox Fast has live bare-metal `reference`/`idle` PASS evidence (OAR
-`4386202`, commit `fd001a9`) using the minimal `+netcat-openbsd` derivative
-`12fbe34d…` (see `workloads/sweperf/Dockerfile.status-api-fast-nc`). Clean-SHA
-cross-stratum digest alignment and repeated runs remain pending.
+OpenSandbox Fast (175/175 offline tests on CPython `3.14.11`). The shared
+campaign freeze is commit `55a10e0cddec365694a1b29a03ebe07370225184` with
+`configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` (`config_sha256: 9d490e45…`,
+unified `+netcat-openbsd` image `12fbe34d…`, Fast `use_server_proxy: true`).
+OpenSandbox Fast has passed clean-SHA bare-metal validation on `55a10e0` (OAR
+`4386453`, `bare_metal_stratum_gate.json` `gate_pass=true`); all four
+VM-stratum platforms have historical live PASS evidence on `6103c724…` (OAR
+`4381822` / `4385057` / `4385937`) and await the final unbroken 8-cell VM
+matrix on `55a10e0` before `aggregate_campaign_gate_v1` and repeated runs.
 
 ```bash
 # Live attempt only on a Ready cluster with image access:
@@ -135,13 +138,15 @@ Save the printed `template_id` in `runtime.env` as
 The Fast template is verified against the configured image, entrypoint,
 `SWEPERF_DISABLE_INTERNAL_SLEEP=1`, and 2 CPU / 4 GiB / 2 GiB resource limits
 before the timed sandbox acquisition. Template creation remains a separate setup
-step. Fast live validation requires the bare-metal KVM/Firecracker/XFS stratum
-(set `OPEN_SANDBOX_USE_SERVER_PROXY=1` when connecting via `port-forward` to
-`svc/opensandbox-server`); do not pool those measurements with EnOSlib VM cells
-as one matched dataset. Note that `fsb-sandboxtemplate-builder:release-1.2.0`
-requires `netcat-openbsd` (`nc`) inside the OCI image (`SANDBOX_STARTUP_FAILED nc_missing`
-on `6103c724…`), captured in `workloads/sweperf/Dockerfile.status-api-fast-nc`
-(`12fbe34d…`).
+step. Fast live validation requires the bare-metal KVM/Firecracker/XFS stratum;
+the frozen unified config `configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml`
+encodes `platform.opensandbox_fast.use_server_proxy: true` directly (so no
+`OPEN_SANDBOX_USE_SERVER_PROXY` env override is required when connecting via
+`port-forward` to `svc/opensandbox-server`) and pins the `+netcat-openbsd`
+derivative `12fbe34d…` (`workloads/sweperf/Dockerfile.status-api-fast-nc`),
+required by `fsb-sandboxtemplate-builder:release-1.2.0` (`SANDBOX_STARTUP_FAILED nc_missing`
+on `6103c724…`). Do not pool bare-metal Firecracker measurements with EnOSlib VM
+cells as one matched dataset.
 
 ### GHCR artifact and strict replay results
 
@@ -154,12 +159,14 @@ on `6103c724…`), captured in `workloads/sweperf/Dockerfile.status-api-fast-nc`
 - Local one-step smoke: passed with `COMPLETED`, `exit_code=0`, `completed_step=1`
 
 The derivative adds per-job result fields to `/status`; it does not change the
-trace. Both GHCR images (and the Fast `+netcat-openbsd` derivative `12fbe34d…`)
-are regenerated artifacts, not equivalent to the inaccessible canonical Artifact
-Registry image. All five platforms now have live `reference`/`idle` validation
-PASS evidence across their respective strata (VM: NP, Substrate, AS, Batch;
-bare-metal: Fast); clean-SHA cross-stratum digest alignment and formal repeats
-(`APPROVE_REPEATS`) remain pending.
+trace. Both GHCR images (historical `6103c724…` and unified `+netcat-openbsd`
+derivative `12fbe34d…` pinned in `configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml`,
+`config_sha256: 9d490e45…`) are regenerated artifacts, not equivalent to the
+inaccessible canonical Artifact Registry image. OpenSandbox Fast has completed
+its clean-SHA frozen bare-metal stratum gate on `55a10e0` (OAR `4386453`,
+`gate_pass=true`); the frozen 8-cell VM stratum gate on `55a10e0`,
+`aggregate_campaign_gate_v1`, and formal repeats (`APPROVE_REPEATS`) remain
+pending.
 
 Run all platforms from the repository root using the same pinned config:
 

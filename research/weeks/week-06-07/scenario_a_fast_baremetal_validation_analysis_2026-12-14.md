@@ -3,7 +3,33 @@
 **Classification:** `phase=validation`, `repeats=1`, `stratum=bare_metal`. **Not** formal repeated experiments.
 Do **not** pool these bare-metal Firecracker measurements with EnOSlib VM stratum cells (Native Pod, Substrate, Agent Sandbox, OpenSandbox Batch), and do **not** enable `APPROVE_REPEATS` until a clean-SHA cross-stratum aggregate gate is authorized.
 
-## Run provenance
+## Clean-SHA frozen bare-metal validation PASS (`55a10e0`, OAR `4386453`)
+
+Following cross-stratum freeze alignment on commit **`55a10e0cddec365694a1b29a03ebe07370225184`** (`benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml`, `use_server_proxy: true` encoded in YAML, CPython `3.14.11` + locked `benchmark/requirements.txt`), a clean-SHA bare-metal 2-cell matrix (`reference` + `idle`) passed **2/2 PASS** with exact frozen provenance:
+
+| Item | Frozen bare-metal run (`…T180803Z`) |
+| --- | --- |
+| OAR reservation / node | `4386453` (`-t deploy`, `paradoxe-41.rennes.grid5000.fr`, `172.16.101.41`, single-node untainted CP) |
+| Git SHA recorded | `55a10e0cddec365694a1b29a03ebe07370225184` (exact frozen content commit, exported via `git archive`) |
+| Config / Config SHA-256 | `benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` / `9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6` |
+| Workload image / label | `ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52` (`ghcr_public_rebuilt_status_api_fast_nc_v1`) |
+| Trace SHA-256 | `67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a` |
+| Python / SDK / stack | CPython **`3.14.11`**, `opensandbox==1.3.0` (18 locked deps, `requirements.txt` `2c6f964f…`), coherent `release-1.2.0` (`62a64f0b…`), `use_server_proxy: true` from YAML (no env override) |
+| Scenario A template | `tpl-01177be3-0bef-44e5-80cf-7d7d81809c48` (`phase=Succeeded`, `2 CPU / 4Gi / 2Gi`, `manifestRef=s3://sandbox-images/publish/0a65ea9ab49a815e/manifest.json`) |
+| Durable preserve (frontend) | `frennes:~/preserve_fast_bm/fast_bm_frozen_20261214T180803Z/` |
+| Research mirror | [`artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/) |
+| Stratum gate | [`bare_metal_stratum_gate.json`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json) (`gate_pass: true`, `stratum: bare_metal`, `stratum_complete: true`, `duplicate_cells: []`) |
+
+| Frozen cell (`55a10e0`) | Node / PID | Acquire (s) | First exec (s) | Cleanup (s) | Replay cycles 1–4 (s) | Verify cycles 1–4 (s) | Idle CPU∫ (3 × 243 s) | Idle mem GiB·s (3 × 243 s) | Reclaim |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- | --- | --- |
+| `opensandbox_fast_reference_s1` | `paradoxe-41` / `19633` | 32.991 | 2.141 | 4.984 | 1.489 / 2.826 / 1.369 / 11.560 | 0.446 / 0.707 / 0.718 / 0.726 | n/a | n/a | `logical_deleted=true`, `physically_reclaimed=true`, `process_present=false` |
+| `opensandbox_fast_idle_s1` | `paradoxe-41` / `25810` | 2.165 | 3.248 | 4.952 | 2.574 / 2.111 / 1.364 / 2.076 | 0.448 / 0.713 / 0.724 / 0.717 | 0.520 / 0.500 / 0.470 core-s | 38.11 / 53.64 / 53.78 | `logical_deleted=true`, `physically_reclaimed=true`, `process_present=false` |
+
+In `opensandbox_fast_idle_s1`, passive lifecycle recorded `139` `lifecycle_observe` snapshots (`state=Ready`, 0 SDK reconnects), `3 × 243.4 s` idle windows at `1.0 / 1.0` CPU/memory coverage (`46` host `opensandbox_fast_firecracker_proc_ssh` samples/window, `integrals_valid=true`), post-idle transport `0.242 / 0.247 / 0.244 s`, and post-idle checkpoint verification `0.687 / 0.952 / 0.963 s`.
+
+---
+
+## Initial bare-metal run provenance (historical pre-freeze `ea1e753` / `fd001a9`, OAR `4386202`)
 
 | Item | Value |
 | --- | --- |
@@ -96,11 +122,10 @@ Every issue hit during the live deployment was fixed and verified:
 5. **`benchmark/scripts/build_opensandbox_fast_template.py`:** Honor `resources.disk`, insert repo root into `sys.path`, and truncate `trace_sha256` metadata label to 32 chars (≤63-char K8s label limit).
 6. **`benchmark/adapters/opensandbox_fast.py` & `benchmark/tests/test_opensandbox_fast.py`:** Implemented passive CR+host lifecycle, host Firecracker CPU/memory sampling, tri-state physical reclaim, `sandbox.fast.io/assignment` + `cr_uid[:32]` discovery, `testbed` conda Python for in-sandbox Django verification, DNS-label-safe metadata, and `OPEN_SANDBOX_DOMAIN` / `OPEN_SANDBOX_USE_SERVER_PROXY` env overrides (**20/20 offline unit tests passing**).
 
-## Coordination needed before aggregate campaign gate
+## Status before aggregate campaign gate
 
 To authorize `scenario_a_aggregate_campaign_gate_v1` (and later `APPROVE_REPEATS`):
 
-1. **Digest alignment (`6103c724…` vs `12fbe34d…`):** `verify_aggregate_campaign_gate` requires identical `image`, `config_sha256`, and committed `git_sha` across VM and bare-metal strata. Coordinate with Bingrui to either:
-   - **(Recommended)** Update `benchmark/configs/scenario_a_ghcr_status_api.yaml` to `12fbe34d…` (`+netcat-openbsd`, identical trace/shim) so all five platforms run the exact same OCI image digest on one clean committed SHA (`fd001a9`+docs), then run one clean-SHA VM 8-cell matrix and one clean-SHA bare-metal 2-cell matrix; or
-   - Keep `6103c724…` for VM and explicitly record `nc_missing` as a documented Fast OCI compatibility exception.
-2. **Clean-SHA bare-metal gate:** Re-run the 2-cell bare-metal matrix (`reference` + `idle`) from a clean committed `GIT_SHA` (not pre-commit `ea1e753`) using the agreed final config before building `aggregate_campaign_gate.json`. Keep `APPROVE_REPEATS=0` until authorized.
+1. **Shared freeze & digest alignment — DONE (`55a10e0`):** Both strata unified on `12fbe34d…` (`+netcat-openbsd`, `FROM 6103c724…`) via [`benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml) (`config_sha256: 9d490e45…`, Fast `use_server_proxy: true`, Batch `false`, CPython `3.14.11` + `opensandbox==1.3.0`), preserving historical `scenario_a_ghcr_status_api.yaml` (`6103c724…`).
+2. **Clean-SHA bare-metal stratum gate — DONE (`preserve_fast_bm_frozen_20261214T180803Z`):** [`bare_metal_stratum_gate.json`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json) passed (`gate_pass: true`, `stratum_complete: true`) on exact commit `55a10e0` with `config_sha256: 9d490e45…` and CPython `3.14.11`.
+3. **Remaining before `aggregate_campaign_gate.json`:** Complete the unbroken 8-cell VM stratum matrix (`vm_stratum_gate.json`, `gate_pass: true`) on the same frozen commit `55a10e0` + `9d490e45…` + `12fbe34d…`. Keep `APPROVE_REPEATS=0` until the aggregate gate passes and explicit authorization is given.

@@ -77,6 +77,7 @@ traffic. Adapter handling:
 | `benchmark/configs/scenario_a_ghcr_status_api.yaml` (`ed498424…`, image `6103c724…`) | Prior VM freeze; keep |
 | Config SHA `2f6afb3e…` | Pre-proxy-YAML image unify; superseded by `9d490e45…` |
 | Content tip `55a10e0` | Fast proxy YAML freeze; Substrate smoke blocked on WorkerPool shape |
+| Fast clean-SHA `preserve_fast_bm_frozen_20261214T180803Z` | 2/2 PASS on `55a10e0`; `bare_metal_stratum_gate` true (do not rewrite) |
 | VM eight-cell tip `ea1e753` | **`PASS_WITH_BATCH_RETRY`**; original `vm_stratum_gate` false |
 | Fast bare-metal `preserve_fast_bm_20261214T164926Z` | 2/2 PASS; `bare_metal_stratum_gate` true; recorded `git_sha=ea1e753` (pre-commit) + temp config path |
 
@@ -102,10 +103,16 @@ provenance `ghcr_public_rebuilt_status_api_fast_nc_v1`, Fast
 
 Remaining coordinated work:
 
-1. Clean-SHA bare-metal Fast 2-cell on content tip `44228aa…` / config
-   `9d490e45…` (historical PASS used pre-commit `ea1e753`).
-2. Unbroken VM eight-cell on `44228aa…` (authorized on existing OAR `4386406`
-   after Substrate smoke + preflight).
+1. ~~Clean-SHA bare-metal Fast 2-cell on `55a10e0` / config `9d490e45…`~~ **DONE
+   (2026-12-14, OAR `4386453`, `paradoxe-41`):** **2/2 PASS** with
+   `12fbe34d…`, CPython `3.14.11`, `opensandbox==1.3.0`, YAML
+   `use_server_proxy: true`. Preserved at
+   [`../preserve_fast_bm_frozen_20261214T180803Z/`](../preserve_fast_bm_frozen_20261214T180803Z/)
+   (`bare_metal_stratum_gate.json`: `gate_pass: true`). Do **not** rewrite that
+   gate. Aggregate still needs matching `git_sha` with the VM tip — coordinate
+   whether Fast re-runs on `44228aa…` or aggregate waits on a dual-SHA plan.
+2. Unbroken VM eight-cell on content tip `44228aa…` (authorized on existing OAR
+   `4386406` after Substrate smoke + preflight).
 3. Keep Fast host accounting boundary
    `opensandbox_fast_host_firecracker_process` — do not pool with VM pod cgroups.
 4. Do not change campaign source without coordinating both strata.

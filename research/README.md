@@ -12,14 +12,22 @@ This directory places the **full research plan next to its Grid'5000 deployment 
 [**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) is the detailed, dated plan based on the Week 5 protocol. For current five-platform status, use [`scenario_a_platform_readiness_2026-12-11.md`](weeks/week-06-07/scenario_a_platform_readiness_2026-12-11.md) and the Dec 14 validation analyses ([AS + Batch](weeks/week-06-07/scenario_a_as_batch_validation_analysis_2026-12-14.md), [Fast bare-metal](weeks/week-06-07/scenario_a_fast_baremetal_validation_analysis_2026-12-14.md)).
 
 The shared driver, cumulative verifier, event/resource recorder, stratum gates,
-and all five platform adapters are implemented in `benchmark/` and now have
-live `reference` + `idle` validation PASS evidence:
-- **VM stratum:** Native Pod, Substrate, Agent Sandbox, and OpenSandbox Batch (`6103c724…`, OAR `4381822` / `4385057` / `4385937`).
-- **Bare-metal stratum:** OpenSandbox Fast (`release-1.2.0`, OAR `4386202`, commit `fd001a9`, `bare_metal_stratum_gate.json` `gate_pass=true`) using the minimal `+netcat-openbsd` derivative `12fbe34d…` (`6103c724…` failed Fast guest init with `SANDBOX_STARTUP_FAILED nc_missing`).
+and all five platform adapters are implemented in `benchmark/` under the shared
+freeze commit `55a10e0cddec365694a1b29a03ebe07370225184` (`scenario_a_ghcr_status_api_fast_nc_v1.yaml`,
+`config_sha256: 9d490e45…`, unified image `12fbe34d…`, CPython `3.14.11`,
+`opensandbox==1.3.0`, 175/175 offline tests):
+- **Bare-metal stratum (frozen gate PASS):** OpenSandbox Fast (`release-1.2.0`,
+  OAR `4386453`, `paradoxe-41`, exact `git_sha=55a10e0…`,
+  `preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json`
+  `gate_pass=true`), following initial bare-metal PASS on OAR `4386202` (`fd001a9`).
+- **VM stratum:** Native Pod, Substrate, Agent Sandbox, and OpenSandbox Batch
+  have live validation PASS evidence on `6103c724…` (OAR `4381822` / `4385057` /
+  `4385937`); final unbroken 8-cell VM re-validation on frozen `55a10e0` +
+  `12fbe34d…` is pending.
 
-The canonical Artifact Registry image remains blocked by IAM. Clean-SHA
-cross-stratum digest alignment, the aggregate campaign gate, formal repeats
-(`APPROVE_REPEATS`), and Scenarios B/C remain open.
+The canonical Artifact Registry image remains blocked by IAM. The frozen 8-cell
+VM stratum gate, `aggregate_campaign_gate_v1`, formal repeats (`APPROVE_REPEATS`),
+and Scenarios B/C remain open.
 
 The sections below preserve the **historical Week 4 snapshot**: its earlier Scenario A two-turn design and initial adapter ordering are superseded for this implementation phase; Scenario B and optional C are unchanged.
 
