@@ -68,10 +68,10 @@ while NP/Sub/AS ran on worker `virtual-158-28-2`. Cause: default BatchSandbox
 template `tolerations: [{operator: Exists}]`. Worker pin + Batch template overlay remain required for VM stratum. Proposed
 **unified** image for aggregate is `12fbe34d…` (+netcat; `FROM 6103c724…`) via
 `benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` (config SHA
-`2f6afb3e…`, matches Fast live temp config). Historical `6103c724…` config
-preserved. Fast live PASS on `fd001a9` used pre-commit `ea1e753` — clean-SHA
-bare-metal re-validation still needed for aggregate. Freeze note:
-`live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md`.
+`9d490e45…`; Fast `use_server_proxy: true` for port-forward). Historical
+`6103c724…` config preserved. Fast live PASS on `fd001a9` used pre-commit
+`ea1e753` — clean-SHA bare-metal re-validation still needed for aggregate.
+Freeze note: `live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md`.
 
 ## Integration tests to keep green
 

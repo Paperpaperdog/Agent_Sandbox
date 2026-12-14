@@ -1,8 +1,8 @@
-# Scenario A — Final five-platform campaign plan (prep)
+# Scenario A — Final five-platform campaign plan (freeze)
 
-**Proposed shared Git SHA:** `471a021b216d394c5c9e05c3c0eb2a0307c435b2`  
-**Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs `9a1378d` + this prep on
-`feat/scenario-a-five-platform-integration-2026-12-14`.
+**Shared Git SHA:** `9a66f28f60c66d5df3cd63767d7286fb4a4700a7`  
+**Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs `9a1378d` +
+final configuration freeze on `feat/scenario-a-five-platform-integration-2026-12-14`.
 
 **Natalia freeze:**
 [`NATALIA_SHARED_BENCHMARK_FREEZE.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md)  
@@ -17,30 +17,28 @@ have individual live validation evidence.
 Preserve historical PASS / FAIL / **`PASS_WITH_BATCH_RETRY`** evidence. Do not
 retroactively mark the failed `…T150902Z` `vm_stratum_gate` as PASS.
 
-## Proposed unified workload (subject to Natalia ack)
+## Frozen unified workload
 
 | Field | Value |
 | --- | --- |
 | Image | `ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d…` (+netcat; `FROM 6103c724…`) |
+| Provenance label | `ghcr_public_rebuilt_status_api_fast_nc_v1` |
 | Config | `benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` |
-| Config SHA-256 | `2f6afb3ee7b5f3ce241b7e431bb51a8c1aa523d77f049872ecfe46bf7f34e8a6` |
+| Config SHA-256 | `9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6` |
+| Fast `use_server_proxy` | `true` (Batch `false`) |
 | Trace / steps / idle / resources | `67e2693…` / 15 / 243 s / `2`+`4Gi`+`2Gi` (unchanged) |
 | Prior config preserved | `scenario_a_ghcr_status_api.yaml` (`ed498424…`, image `6103c724…`) |
-| Python | CPython **3.14.11** + `benchmark/requirements.txt` |
-
-Offline suite (this prep): **171 OK** under CPython 3.14.11 — see
-`artifacts/.../offline_unittest_final_campaign_prep_*.log`.
+| Python | CPython **3.14.11** + `benchmark/requirements.txt` (`2c6f964f…`, `opensandbox==1.3.0`) |
 
 ## Why aggregate is not ready yet (blockers)
 
-1. **Image digest mismatch across historical strata:** VM evidence used `6103c724…`;
-   Fast live used `12fbe34d…`. Aggregate gate requires one image digest.
-2. **Fast bare-metal gate recorded pre-commit `git_sha=ea1e753`:** not a clean
-   post-`fd001a9` tip. Need one clean-SHA bare-metal 2-cell on the shared tip.
-3. **VM eight-cell on `12fbe34d…` not yet run:** prior unbroken plan targeted
+1. **VM eight-cell on `12fbe34d…` not yet run:** prior unbroken plan / evidence used
    `6103c724…` / `PASS_WITH_BATCH_RETRY`. Need one unbroken 8-cell on the unified
    image+config+tip (worker-pinned).
-4. **Natalia ack pending** on unified image/config/Git SHA.
+2. **Fast bare-metal gate recorded pre-commit `git_sha=ea1e753`:** not a clean
+   post-freeze tip. Need one clean-SHA bare-metal 2-cell on the shared tip.
+3. Historical VM vs Fast digest mismatch is resolved **in config** by unifying on
+   `12fbe34d…`; live strata still need clean-SHA re-validation.
 
 Do **not** relax aggregate gate requirements to mix historical configs.
 
@@ -55,7 +53,7 @@ Do **not** relax aggregate gate requirements to mix historical configs.
 
 ```bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
-export GIT_SHA=$(git rev-parse HEAD)   # must equal clean agreed tip
+export GIT_SHA=$(git rev-parse HEAD)   # must equal frozen shared tip
 export STRATUM_HOST_CLASS=vm
 export SCENARIO_A_WORKLOAD_NODE  # set to Ready non-CP worker, or leave unset to auto-pick
 export PRESERVE_DIR=/path/to/nfs/preserve_vm_eight_cell_$(date -u +%Y%m%dT%H%M%SZ)
@@ -107,7 +105,7 @@ worker; durable preserve.
 - Preserve failure; FAIL/BLOCKED under `STOP_ON_FAIL=1`
 - Mixing strata or enabling `APPROVE_REPEATS` without aggregate PASS + authorization
 
-## Later (not authorized by this prep)
+## Later (not authorized by this freeze)
 
 - Clean-SHA bare-metal Fast 2-cell on the same tip/config/image
 - Build `aggregate_campaign_gate.json` only after both stratum gates PASS with
