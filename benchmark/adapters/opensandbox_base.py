@@ -96,6 +96,8 @@ class OpenSandboxAdapterBase:
         self._sleeper = sleeper
         self._sandbox: Any = None
         self._transport_up = False
+        # When True, idle monitoring must not reconnect the SDK transport.
+        self._transport_paused = False
         self._resource_state: Dict[str, Any] = {}
 
     def _load_sdk(self) -> OpenSandboxSDK:
@@ -151,6 +153,10 @@ class OpenSandboxAdapterBase:
         sandbox = self._sandbox
         if sandbox is not None:
             return sandbox
+        if self._transport_paused:
+            raise RuntimeError(
+                "opensandbox_transport_paused: refusing SDK reconnect during native idle"
+            )
         sdk = self._load_sdk()
         sandbox = sdk.SandboxSync.connect(
             str(handle.meta["sandbox_id"]),
@@ -159,6 +165,7 @@ class OpenSandboxAdapterBase:
             health_check_polling_interval=timedelta(milliseconds=self.poll_interval_s * 1000),
         )
         self._set_sandbox(sandbox)
+        self._transport_paused = False
         return sandbox
 
     def pause_transport(self) -> None:
@@ -169,9 +176,11 @@ class OpenSandboxAdapterBase:
             finally:
                 self._sandbox = None
                 self._transport_up = False
+        self._transport_paused = True
 
     def ensure_transport(self, handle: LogicalHandle) -> Dict[str, Any]:
         """Reconnect lazily and verify the application /health endpoint."""
+        self._transport_paused = False
         t0 = self._clock()
         already_up = self._sandbox is not None and self._transport_up
         if not already_up:
@@ -411,6 +420,17 @@ class OpenSandboxAdapterBase:
             }
 
     def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
+        if self._transport_paused and self._sandbox is None:
+            # Passive idle must stay passive: no SDK reconnect / health polling.
+            return {
+                "exists": True,
+                "sandbox_id": handle.meta.get("sandbox_id"),
+                "state": "TRANSPORT_PAUSED_PASSIVE",
+                "reason": "sdk_transport_paused_no_reconnect",
+                "passive": True,
+                "origin": handle.meta.get("origin"),
+                "native_idle_policy": handle.meta.get("native_idle_policy"),
+            }
         try:
             info = self._current_sandbox(handle).get_info()
         except Exception as exc:  # noqa: BLE001
@@ -437,6 +457,17 @@ class OpenSandboxAdapterBase:
         }
 
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
+        if self._transport_paused and self._sandbox is None:
+            return {
+                "unavailable_reason": "opensandbox_transport_paused_no_sdk_metrics",
+                "source": "opensandbox_passive_idle",
+                "accounting_boundary": "opensandbox_sdk_guest_metrics_unavailable_while_paused",
+                "cpu_usage_seconds_estimate": True,
+                "note": (
+                    "Passive idle: refusing SDK reconnect. Prefer host/pod-cgroup "
+                    "sampling (Batch) or host Firecracker observations (Fast)."
+                ),
+            }
         try:
             metrics = self._current_sandbox(handle).get_metrics()
         except Exception as exc:  # noqa: BLE001

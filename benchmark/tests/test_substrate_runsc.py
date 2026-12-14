@@ -309,12 +309,59 @@ exit 0
         self.assertIn("runsc_trace_sha_failed", proc.stderr)
 
 class SubstrateSandboxCgroupProbeTests(unittest.TestCase):
-    def test_probe_parses_leaf_counters(self) -> None:
+    def test_probe_defaults_disabled_and_skips_exec(self) -> None:
         adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+        self.assertFalse(adapter.probe_actor_sandbox_cgroup)
+        handle = LogicalHandle(
+            platform="substrate",
+            identity="a/b",
+            meta={"actor": "django-x", "actor_uid": "uid-1"},
+        )
+
+        def boom(*_a: object, **_k: object) -> subprocess.CompletedProcess[str]:
+            raise AssertionError("kubectl must not run when probe disabled")
+
+        with (
+            patch.object(
+                adapter,
+                "_actor_json",
+                return_value={
+                    "metadata": {"uid": "uid-1"},
+                    "status": {
+                        "state": "ACTOR_STATE_RUNNING",
+                        "workerAssignment": {"workerPod": "ns/worker"},
+                        "assignedNode": "node-1",
+                    },
+                },
+            ),
+            patch.object(adapter, "_ate", return_value=subprocess.CompletedProcess([], 0, "", "")),
+            patch(
+                "benchmark.adapters.substrate.sample_native_pod_resources",
+                return_value={
+                    "cpu_usage_seconds": 1.0,
+                    "memory_bytes": 2,
+                    "source": "cgroup_v2_ssh",
+                },
+            ),
+            patch.object(adapter, "_kubectl", side_effect=boom),
+            patch.object(adapter, "_probe_actor_sandbox_cgroup", side_effect=boom),
+        ):
+            out = adapter.sample_resources(handle)
+        self.assertEqual(out["source"], "worker_pod_cgroup_v2_ssh")
+        self.assertEqual(
+            out["actor_sandbox_cgroup"]["reason"], "actor_sandbox_cgroup_probe_disabled"
+        )
+
+    def test_probe_parses_leaf_counters_via_sh(self) -> None:
+        adapter = SubstrateAdapter(
+            kubeconfig="/tmp/fake.kube", probe_actor_sandbox_cgroup=True
+        )
 
         def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
             joined = " ".join(args)
             if "exec" in joined:
+                self.assertIn("/bin/sh", args)
+                self.assertNotIn("bash", args)
                 return subprocess.CompletedProcess(
                     args,
                     0,
@@ -335,12 +382,35 @@ class SubstrateSandboxCgroupProbeTests(unittest.TestCase):
         self.assertEqual(got["cpu_usage_seconds"], 2.5)
         self.assertEqual(got["memory_bytes"], 1048576)
         self.assertFalse(got["comparable_to_native_pod_workload_cgroup"])
+        self.assertEqual(got["source"], "worker_pod_exec_sandbox_cgroup_v2_sh")
 
-    def test_probe_unavailable_when_exec_fails(self) -> None:
-        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+    def test_probe_reports_missing_shell(self) -> None:
+        adapter = SubstrateAdapter(
+            kubeconfig="/tmp/fake.kube", probe_actor_sandbox_cgroup=True
+        )
 
         def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
-            return subprocess.CompletedProcess(args, 1, "", "exec failed")
+            return subprocess.CompletedProcess(
+                args,
+                1,
+                "",
+                'OCI runtime exec failed: exec: "/bin/sh": executable file not found',
+            )
+
+        with patch.object(adapter, "_kubectl", side_effect=fake_kubectl):
+            got = adapter._probe_actor_sandbox_cgroup(
+                namespace="ns", worker_pod="pod", actor_uid="uid"
+            )
+        self.assertFalse(got["available"])
+        self.assertEqual(got["reason"], "worker_container_shell_missing")
+
+    def test_probe_unavailable_when_exec_fails(self) -> None:
+        adapter = SubstrateAdapter(
+            kubeconfig="/tmp/fake.kube", probe_actor_sandbox_cgroup=True
+        )
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 1, "", "exec failed: transport")
 
         with patch.object(adapter, "_kubectl", side_effect=fake_kubectl):
             got = adapter._probe_actor_sandbox_cgroup(
@@ -349,6 +419,48 @@ class SubstrateSandboxCgroupProbeTests(unittest.TestCase):
         self.assertFalse(got["available"])
         self.assertIn("kubectl_exec_failed", got["reason"])
 
+    def test_probe_permission_denied(self) -> None:
+        adapter = SubstrateAdapter(
+            kubeconfig="/tmp/fake.kube", probe_actor_sandbox_cgroup=True
+        )
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, "PERMISSION_DENIED\n", "")
+
+        with patch.object(adapter, "_kubectl", side_effect=fake_kubectl):
+            got = adapter._probe_actor_sandbox_cgroup(
+                namespace="ns", worker_pod="pod", actor_uid="uid"
+            )
+        self.assertFalse(got["available"])
+        self.assertEqual(got["reason"], "permission_denied")
+
+    def test_probe_host_path_success_skips_exec(self) -> None:
+        adapter = SubstrateAdapter(
+            kubeconfig="/tmp/fake.kube", probe_actor_sandbox_cgroup=True
+        )
+
+        def boom_kubectl(*_a: object, **_k: object) -> subprocess.CompletedProcess[str]:
+            raise AssertionError("kubectl exec must not run when host probe succeeds")
+
+        host = subprocess.CompletedProcess(
+            ["ssh"],
+            0,
+            "LEAF=/sys/fs/cgroup/x_sandbox\nUSAGE_USEC=1000000\nMEMORY_CURRENT=2\n",
+            "",
+        )
+        with (
+            patch.object(adapter, "_kubectl", side_effect=boom_kubectl),
+            patch("benchmark.adapters.substrate.ssh_bash", return_value=host),
+        ):
+            got = adapter._probe_actor_sandbox_cgroup(
+                namespace="ns",
+                worker_pod="pod",
+                actor_uid="uid",
+                node_ip="10.0.0.1",
+            )
+        self.assertTrue(got["available"], got)
+        self.assertEqual(got["source"], "host_ssh_sandbox_cgroup_v2")
+        self.assertEqual(got["cpu_usage_seconds"], 1.0)
 
 class MatrixPreserveAndProvenanceTests(unittest.TestCase):
     def test_matrix_refuses_without_preserve_dir(self) -> None:

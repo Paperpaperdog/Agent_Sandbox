@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import timedelta
 from typing import Any, Dict, Mapping, Optional
@@ -201,7 +202,9 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             cpu=cpu,
             memory=memory,
             extra={
-                "resource_accounting_boundary": "opensandbox_sdk_guest_metrics",
+                "resource_accounting_boundary": (
+                    "opensandbox_fast_host_observation_preferred_sdk_guest_secondary"
+                ),
                 "resource_limits": {"cpu": cpu, "memory": memory, "disk": disk},
             },
         )
@@ -210,16 +213,115 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             deployments=("opensandbox-server", "fast-sandbox-controller"),
             daemonsets=("firecracker-runtime",),
         )
+        self._capture_fast_host_reclaim_identities(handle)
         return handle
+
+    def release_with_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
+        # Capture host identities before SDK destroy removes the CR.
+        if not handle.meta.get("fast_host_reclaim_identities"):
+            self._capture_fast_host_reclaim_identities(handle)
+        return super().release_with_reclaim(handle)
+
+    def _capture_fast_host_reclaim_identities(self, handle: LogicalHandle) -> Dict[str, Any]:
+        """Record host/Firecracker identities before destroy for reclaim proof.
+
+        Coordination point for Natalia's host-side probe: capture whatever is
+        discoverable offline (CR uid / node hints). Do not invent PIDs or
+        cgroup paths; missing fields stay explicit so acceptance stays BLOCKED
+        until a real host absence check is wired.
+        """
+        sandbox_id = str(handle.meta.get("sandbox_id") or "")
+        namespace = str(handle.meta.get("namespace", self.namespace))
+        probe: Dict[str, Any] = {
+            "sandbox_id": sandbox_id,
+            "namespace": namespace,
+            "physical_boundary": "fast_firecracker_guest_process_or_cgroup",
+            "probe_status": "identities_incomplete",
+        }
+        try:
+            got = self._kubectl(
+                "get",
+                "sandboxes.sandbox.fast.io",
+                sandbox_id,
+                "-n",
+                namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+        except (OSError, FileNotFoundError) as exc:
+            probe["cr_get_error"] = f"kubectl_unavailable:{exc}"[:400]
+            handle.meta["fast_host_reclaim_identities"] = probe
+            return probe
+        if got.returncode != 0:
+            probe["cr_get_error"] = (got.stderr or got.stdout or "")[:400]
+            handle.meta["fast_host_reclaim_identities"] = probe
+            return probe
+        try:
+            data = json.loads(got.stdout)
+        except json.JSONDecodeError as exc:
+            probe["cr_parse_error"] = str(exc)[:200]
+            handle.meta["fast_host_reclaim_identities"] = probe
+            return probe
+        meta = data.get("metadata") or {}
+        status = data.get("status") or {}
+        probe["cr_uid"] = str(meta.get("uid") or "")
+        probe["node_name"] = str(
+            status.get("nodeName")
+            or ((data.get("spec") or {}).get("nodeName"))
+            or ""
+        )
+        # Optional annotations/status fields if the controller exposes them.
+        for key in ("firecrackerPid", "vmId", "cgroupPath", "jailerPid"):
+            if key in status:
+                probe[key] = status.get(key)
+        ann = meta.get("annotations") or {}
+        for key, value in ann.items():
+            if any(tok in str(key).lower() for tok in ("pid", "cgroup", "firecracker", "vm")):
+                probe[f"annotation:{key}"] = value
+        if probe.get("cr_uid"):
+            probe["probe_status"] = "cr_uid_captured_host_probe_pending"
+        handle.meta["fast_host_reclaim_identities"] = probe
+        return probe
+
+    def _probe_fast_host_physical_reclaim(
+        self, handle: LogicalHandle, identities: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Host-side Firecracker reclaim check (Natalia interface).
+
+        Returns physically_reclaimed True/False only with concrete evidence.
+        Until the host probe is implemented, returns None (acceptance BLOCKED).
+        """
+        _ = handle
+        return {
+            "physically_reclaimed": None,
+            "cgroup_present": None,
+            "process_present": None,
+            "unavailable_reason": "fast_host_firecracker_reclaim_probe_not_implemented",
+            "identities": {
+                k: identities.get(k)
+                for k in ("sandbox_id", "cr_uid", "node_name", "probe_status")
+            },
+            "required_interface": (
+                "Given pre-delete identities (cr_uid, node, optional pid/cgroup), "
+                "SSH/host-observe the Firecracker guest process and/or cgroup and "
+                "return physically_reclaimed True only when both are absent; "
+                "False if still present; None on transport/permission failure."
+            ),
+        }
 
     def _probe_physical_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
         sandbox_id = str(handle.meta["sandbox_id"])
         namespace = str(handle.meta.get("namespace", self.namespace))
+        identities = handle.meta.get("fast_host_reclaim_identities") or (
+            self._capture_fast_host_reclaim_identities(handle)
+        )
         result: Dict[str, Any] = {
             "logical_deleted": False,
             "physically_reclaimed": None,
-            "probe": "fast_sandbox_cr_notfound",
-            "physical_boundary": "fast_sandbox_cr_only",
+            "probe": "fast_sandbox_cr_notfound_plus_host_pending",
+            "physical_boundary": "fast_firecracker_guest_process_or_cgroup",
+            "host_identities": identities,
         }
         deadline = self._clock() + self.reclaim_timeout_s
         last_error = ""
@@ -234,8 +336,13 @@ class OpenSandboxFastAdapter(OpenSandboxAdapterBase):
             )
             if kubectl_not_found(got):
                 result["logical_deleted"] = True
-                result["physically_reclaimed"] = None
-                result["unavailable_reason"] = "fast_guest_host_cgroup_reclaim_not_probed"
+                host = self._probe_fast_host_physical_reclaim(handle, identities)
+                result["host_reclaim_probe"] = host
+                # Do not fabricate reclaim: CR Gone alone is insufficient.
+                result["physically_reclaimed"] = host.get("physically_reclaimed")
+                result["unavailable_reason"] = host.get("unavailable_reason") or (
+                    "fast_guest_host_cgroup_reclaim_not_probed"
+                )
                 return result
             if got.returncode != 0:
                 last_error = (got.stderr or got.stdout or "").strip()[:500]

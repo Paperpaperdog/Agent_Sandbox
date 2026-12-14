@@ -133,6 +133,7 @@ class SubstrateAdapter:
         ssh_user: str = "root",
         allow_auto_resume_sandbox: bool = False,
         reclaim_timeout_s: float = 180.0,
+        probe_actor_sandbox_cgroup: Optional[bool] = None,
     ) -> None:
         self.atespace = atespace
         self.template_name = template_name
@@ -146,6 +147,12 @@ class SubstrateAdapter:
         # Native-idle experiments must not silently resume actors during verify.
         self.allow_auto_resume_sandbox = allow_auto_resume_sandbox
         self.reclaim_timeout_s = reclaim_timeout_s
+        # Opt-in only: actor-leaf cgroup is diagnostic and must not perturb
+        # native-idle worker-pod campaign integrals (Dec 13: 138 bash-less fails).
+        if probe_actor_sandbox_cgroup is None:
+            env_flag = (os.environ.get("SUBSTRATE_ACTOR_CGROUP_PROBE") or "").strip().lower()
+            probe_actor_sandbox_cgroup = env_flag in {"1", "true", "yes", "on"}
+        self.probe_actor_sandbox_cgroup = bool(probe_actor_sandbox_cgroup)
         self._proxy: Optional[subprocess.Popen[str]] = None
         self._actor_name = ""
         self._clock = time.monotonic
@@ -208,8 +215,38 @@ class SubstrateAdapter:
                 out["kubernetes_client"] = data.get("clientVersion", {}).get("gitVersion", "")
             except json.JSONDecodeError:
                 out["kubernetes_raw"] = ver.stdout[:500]
-        ate = self._ate("version", check=False)
-        out["kubectl_ate"] = (ate.stdout or ate.stderr or "").strip()[:300]
+        # Prefer the actual Substrate source pin. Do not call unsupported
+        # `kubectl-ate version` (it is not a reliable provenance source).
+        pin = (
+            (os.environ.get("SUBSTRATE_EXPECTED_COMMIT") or "").strip()
+            or (os.environ.get("SUBSTRATE_PIN") or "").strip()
+        )
+        commit_file = (os.environ.get("SUBSTRATE_COMMIT_FILE") or "").strip()
+        if not commit_file:
+            repo_root = (os.environ.get("SUBSTRATE_REPO_ROOT") or "").strip()
+            if repo_root:
+                commit_file = str(
+                    Path(repo_root) / "deploy" / "substrate" / ".state" / "substrate-commit.txt"
+                )
+        if commit_file:
+            try:
+                text = Path(commit_file).read_text().strip()
+                if text:
+                    out["substrate_source_commit"] = text.splitlines()[0].strip()
+            except OSError as exc:
+                out["substrate_commit_file_error"] = str(exc)[:200]
+        if pin:
+            out["substrate_expected_commit"] = pin
+            if "substrate_source_commit" not in out:
+                out["substrate_source_commit"] = pin
+        which = subprocess.run(
+            ["bash", "-lc", f"command -v {self.kubectl_ate}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if which.returncode == 0:
+            out["kubectl_ate_path"] = (which.stdout or "").strip()[:300]
         return out
 
     def _ensure_pool_and_template(
@@ -798,64 +835,13 @@ exit 2
                 "detail": f"bad_json={(proc.stdout or '')[:300]}",
             }
 
-    def _probe_actor_sandbox_cgroup(
-        self, *, namespace: str, worker_pod: str, actor_uid: str
-    ) -> Dict[str, Any]:
-        """Best-effort sandbox-leaf sample via kubectl exec into the worker pod.
-
-        Upstream ateworker-gvisor accounts CPU/memory at the **sandbox** cgroup
-        leaf inside the worker's private cgroup namespace (sentry+gofer overhead
-        included). That leaf is not visible on the node host kubepods path we
-        use for worker-pod samples. This probe is optional evidence only and
-        must not replace worker-pod accounting in campaign integrals.
-        """
-        if not worker_pod or not actor_uid:
+    @staticmethod
+    def _parse_sandbox_cgroup_probe_text(text: str) -> Dict[str, Any]:
+        """Parse LEAF=/USAGE_USEC=/MEMORY_CURRENT= lines from a probe script."""
+        if "PERMISSION_DENIED" in text:
             return {
                 "available": False,
-                "reason": "missing_worker_or_actor_uid",
-                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
-            }
-        # Discover leaves whose names contain the actor UID, prefer *_sandbox / _sandbox.
-        script = (
-            "set -euo pipefail; "
-            f"UID={actor_uid}; "
-            "ROOT=/sys/fs/cgroup; "
-            "CAND=$(find \"$ROOT\" -maxdepth 4 -type d -name \"*$UID*\" 2>/dev/null | head -20 || true); "
-            "echo CANDIDATES; printf '%s\\n' \"$CAND\"; "
-            "LEAF=''; "
-            "for d in $CAND; do "
-            "  base=$(basename \"$d\"); "
-            "  case \"$base\" in *_sandbox|_sandbox|*sandbox*) LEAF=$d; break ;; esac; "
-            "done; "
-            "if [[ -z \"$LEAF\" ]]; then "
-            "  for d in $CAND; do "
-            "    if [[ -f \"$d/cpu.stat\" ]]; then LEAF=$d; break; fi; "
-            "  done; "
-            "fi; "
-            "if [[ -z \"$LEAF\" || ! -f \"$LEAF/cpu.stat\" ]]; then "
-            "  echo UNAVAILABLE; exit 0; "
-            "fi; "
-            "echo LEAF=$LEAF; "
-            "usage=$(awk '/usage_usec/ {print $2; exit}' \"$LEAF/cpu.stat\" || true); "
-            "mem=$(cat \"$LEAF/memory.current\" 2>/dev/null || true); "
-            "echo USAGE_USEC=$usage; echo MEMORY_CURRENT=$mem"
-        )
-        proc = self._kubectl(
-            "exec",
-            "-n",
-            namespace,
-            worker_pod,
-            "--",
-            "bash",
-            "-lc",
-            script,
-            check=False,
-        )
-        text = (proc.stdout or "") + "\n" + (proc.stderr or "")
-        if proc.returncode != 0:
-            return {
-                "available": False,
-                "reason": f"kubectl_exec_failed_rc={proc.returncode}",
+                "reason": "permission_denied",
                 "detail": text.strip()[:400],
                 "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
             }
@@ -893,7 +879,152 @@ exit 2
             "leaf": leaf,
             "cpu_usage_seconds": (usage_usec / 1_000_000.0) if usage_usec is not None else None,
             "memory_bytes": mem_bytes,
-            "source": "worker_pod_exec_sandbox_cgroup_v2",
+        }
+
+    @staticmethod
+    def _actor_sandbox_cgroup_discover_script(actor_uid: str) -> str:
+        """POSIX sh script: locate actor UID cgroup leaf and print counters.
+
+        Avoid bashisms — Dec 13 worker images have ``sh`` but not ``bash``.
+        """
+        return (
+            "set -eu; "
+            f"UID={actor_uid}; "
+            "ROOT=/sys/fs/cgroup; "
+            "CAND=$(find \"$ROOT\" -maxdepth 6 -type d -name \"*$UID*\" 2>/dev/null | head -20 || true); "
+            "echo CANDIDATES; printf '%s\\n' \"$CAND\"; "
+            "LEAF=; "
+            "for d in $CAND; do "
+            "  base=$(basename \"$d\"); "
+            "  case \"$base\" in *_sandbox|_sandbox|*sandbox*) LEAF=$d; break ;; esac; "
+            "done; "
+            "if [ -z \"${LEAF:-}\" ]; then "
+            "  for d in $CAND; do "
+            "    if [ -f \"$d/cpu.stat\" ]; then LEAF=$d; break; fi; "
+            "  done; "
+            "fi; "
+            "if [ -z \"${LEAF:-}\" ] || [ ! -f \"$LEAF/cpu.stat\" ]; then "
+            "  echo UNAVAILABLE; exit 0; "
+            "fi; "
+            "if [ ! -r \"$LEAF/cpu.stat\" ]; then echo PERMISSION_DENIED; exit 0; fi; "
+            "echo LEAF=$LEAF; "
+            "usage=$(awk '/usage_usec/ {print $2; exit}' \"$LEAF/cpu.stat\" || true); "
+            "mem=$(cat \"$LEAF/memory.current\" 2>/dev/null || true); "
+            "echo USAGE_USEC=$usage; echo MEMORY_CURRENT=$mem"
+        )
+
+    def _probe_actor_sandbox_cgroup_on_host(
+        self, *, node_ip: str, actor_uid: str
+    ) -> Dict[str, Any]:
+        """Passive host-side attempt (node SSH). Often unavailable for private ns."""
+        if not node_ip or not actor_uid:
+            return {
+                "available": False,
+                "reason": "missing_node_or_actor_uid",
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        script = self._actor_sandbox_cgroup_discover_script(actor_uid)
+        try:
+            proc = ssh_bash(node_ip, script, ssh_user=self.ssh_user)
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "available": False,
+                "reason": "host_ssh_transport_failure",
+                "detail": str(exc)[:400],
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        text = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        if proc.returncode != 0:
+            return {
+                "available": False,
+                "reason": f"host_ssh_failed_rc={proc.returncode}",
+                "detail": text.strip()[:400],
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        parsed = self._parse_sandbox_cgroup_probe_text(text)
+        if parsed.get("available"):
+            parsed["source"] = "host_ssh_sandbox_cgroup_v2"
+        return parsed
+
+    def _probe_actor_sandbox_cgroup(
+        self,
+        *,
+        namespace: str,
+        worker_pod: str,
+        actor_uid: str,
+        node_ip: str = "",
+    ) -> Dict[str, Any]:
+        """Opt-in sandbox-leaf sample; never replaces worker-pod campaign metrics.
+
+        Prefer passive host SSH when the leaf is visible. Otherwise kubectl-exec
+        with POSIX ``sh`` (worker images often lack ``bash`` — Dec 13 failure).
+        Missing shells/paths/permissions stay explicitly unavailable.
+        """
+        if not worker_pod or not actor_uid:
+            return {
+                "available": False,
+                "reason": "missing_worker_or_actor_uid",
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        if node_ip:
+            host = self._probe_actor_sandbox_cgroup_on_host(
+                node_ip=node_ip, actor_uid=actor_uid
+            )
+            if host.get("available"):
+                return host
+            host_reason = str(host.get("reason") or "host_unavailable")
+        else:
+            host_reason = "host_node_ip_unknown"
+
+        script = self._actor_sandbox_cgroup_discover_script(actor_uid)
+        # Prefer /bin/sh then sh — never require bash.
+        last_text = ""
+        last_rc = None
+        for shell in ("/bin/sh", "sh"):
+            proc = self._kubectl(
+                "exec",
+                "-n",
+                namespace,
+                worker_pod,
+                "--",
+                shell,
+                "-c",
+                script,
+                check=False,
+            )
+            text = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            last_text, last_rc = text, proc.returncode
+            combined = text.lower()
+            if proc.returncode != 0 and (
+                'exec: "bash"' in combined
+                or f'exec: "{shell}"' in combined
+                or "executable file not found" in combined
+                or "no such file or directory" in combined
+            ):
+                continue
+            if proc.returncode != 0:
+                return {
+                    "available": False,
+                    "reason": f"kubectl_exec_failed_rc={proc.returncode}",
+                    "detail": text.strip()[:400],
+                    "host_attempt_reason": host_reason,
+                    "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+                }
+            parsed = self._parse_sandbox_cgroup_probe_text(text)
+            if parsed.get("available"):
+                parsed["source"] = "worker_pod_exec_sandbox_cgroup_v2_sh"
+                parsed["host_attempt_reason"] = host_reason
+            else:
+                parsed["host_attempt_reason"] = host_reason
+            return parsed
+
+        return {
+            "available": False,
+            "reason": "worker_container_shell_missing",
+            "detail": (last_text or "").strip()[:400],
+            "kubectl_rc": last_rc,
+            "host_attempt_reason": host_reason,
+            "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
         }
 
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
@@ -940,10 +1071,38 @@ exit 2
             or (data.get("metadata") or {}).get("uid")
             or ""
         )
-        # Secondary probe only; never overwrite primary worker-pod counters.
-        if w_name and uid:
+        # Secondary opt-in diagnostic only; never overwrite primary worker-pod counters.
+        if not self.probe_actor_sandbox_cgroup:
+            out["actor_sandbox_cgroup"] = {
+                "available": False,
+                "reason": "actor_sandbox_cgroup_probe_disabled",
+                "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns",
+            }
+        elif w_name and uid:
+            node_ip = str(
+                handle.meta.get("node_ip")
+                or handle.meta.get("assigned_node_ip")
+                or ""
+            )
+            if not node_ip:
+                # Prefer InternalIP of assignedNode when present.
+                node_name = str(status.get("assignedNode") or handle.meta.get("assigned_node") or "")
+                if node_name:
+                    nd = self._kubectl("get", "node", node_name, "-o", "json", check=False)
+                    if nd.returncode == 0 and nd.stdout:
+                        try:
+                            ndoc = json.loads(nd.stdout)
+                            for addr in ((ndoc.get("status") or {}).get("addresses") or []):
+                                if addr.get("type") == "InternalIP":
+                                    node_ip = str(addr.get("address") or "")
+                                    break
+                        except json.JSONDecodeError:
+                            node_ip = ""
             out["actor_sandbox_cgroup"] = self._probe_actor_sandbox_cgroup(
-                namespace=w_ns, worker_pod=w_name, actor_uid=uid
+                namespace=w_ns,
+                worker_pod=w_name,
+                actor_uid=uid,
+                node_ip=node_ip,
             )
         else:
             out["actor_sandbox_cgroup"] = {

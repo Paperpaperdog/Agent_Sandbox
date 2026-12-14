@@ -1,7 +1,16 @@
 # Scenario A measurement contract (controlled experiments)
 
 **Original scope:** Path C regen django-11099, label `not_digest_verified`.  
-**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation; Agent Sandbox and both OpenSandbox adapters remain pending.
+**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation (Dec 11 / Dec 13); Agent Sandbox and both OpenSandbox adapters remain pending live validation.
+
+## Frozen workload contract (do not change for this campaign)
+
+| Field | Value |
+| --- | --- |
+| Image | `ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b` |
+| Trace SHA-256 | `67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a` |
+| Replay | 15 steps, four-cycle ranges 1–4 / 5–8 / 9–12 / 13–15 |
+| Idle gap | 243 s (native idle policy; transport pause only) |
 
 ## Experiment kinds
 
@@ -17,6 +26,19 @@ Native-idle must not call `resume_transport` before the first post-idle interact
 - `post_idle_followup_total`: work duration for transport ensure plus checkpoint verification.
 - `post_idle_to_next_replay_completion`: composite from idle end through that verification and completion of the next replay.
 
+Do **not** mix explicit suspend/resume with native-idle measurements.
+
+## Environment strata (do not pool)
+
+| Stratum | Platforms | Gate |
+| --- | --- | --- |
+| VM (EnOSlib paradoxe VMs) | Native Pod, Substrate, Agent Sandbox, OpenSandbox Batch | 8 reference/idle PASS cells |
+| Bare-metal (KVM/Firecracker/XFS) | OpenSandbox Fast | 2 reference/idle PASS cells |
+
+**Aggregate campaign gate** requires both stratum gates with identical committed Git SHA, image digest, config SHA-256, trace SHA-256, idle duration, verification semantics, valid environment provenance (`stratum_host_class`), complete unique cells, PASS verdicts, and durable primary artifact preservation. Reject incomplete, duplicated, stale, mismatched, FAIL, BLOCKED, or missing-evidence gates. Do not enable `APPROVE_REPEATS` until the aggregate gate passes.
+
+Schemas: `scenario_a_stratum_validation_gate_v1`, `scenario_a_aggregate_campaign_gate_v1`.
+
 ## Clocks
 
 - All elapsed durations (`measured_seconds`, phase `duration_s`, follow-up components) use **`time.monotonic`**.
@@ -27,8 +49,18 @@ Native-idle must not call `resume_transport` before the first post-idle interact
 During each idle window the driver passively records:
 
 - Lifecycle snapshots (`observe_lifecycle`): Pod/Actor state, UIDs, worker bindings, native policy flags
-- Resource samples from **cgroup v2** on the node (CPU `usage_usec`, `memory.current`), integrated to **CPU-seconds** and **memory GiB-seconds**
-- No workload HTTP/status polls
+- Resource samples from **host-side** counters where available (CPU `usage_usec`, `memory.current`), integrated to **CPU-seconds** and **memory GiB-seconds**
+- No workload HTTP/status polls; OpenSandbox must not reconnect SDK transport while paused
+
+### Accounting boundaries (not interchangeable)
+
+| Platform | Primary campaign boundary | Notes |
+| --- | --- | --- |
+| Native Pod | pod cgroup (`cgroup_v2_ssh`) | Guaranteed QoS workload pod |
+| Substrate | worker-pod cgroup (`worker_pod_cgroup_v2_ssh`) | Not actor-isolated; actor-leaf probe is **opt-in** (`SUBSTRATE_ACTOR_CGROUP_PROBE`) diagnostic only |
+| Agent Sandbox | sandbox/pod cgroup (adapter-defined) | Pending live validation |
+| OpenSandbox Batch | Batch pod cgroup preferred | SDK guest `%` integral is estimate-only |
+| OpenSandbox Fast | host Firecracker observation preferred | SDK guest estimate secondary; reclaim host probe pending |
 
 `kubectl top` / Metrics API absence is recorded as `unavailable_reason`; Substrate uses `kubectl-ate top worker` for status plus worker-pod cgroup counters.
 
@@ -40,26 +72,28 @@ During each idle window the driver passively records:
 
 ## Cleanup
 
-`release_with_reclaim` records logical deletion and physical reclaim evidence (Pod Gone + cgroup absent; Actor Gone + actor dir absent). Primary failures are preserved if cleanup also fails. Each CLI invocation uses a **unique** result directory (refuses overwrite).
+`release_with_reclaim` records logical deletion and physical reclaim evidence (Pod Gone + cgroup absent; Actor Gone + actor dir absent; Batch CR+pods+cgroup; Fast CR Gone **plus** host Firecracker reclaim — Fast remains BLOCKED until host probe lands). Primary failures are preserved if cleanup also fails. Each CLI invocation uses a **unique** result directory (refuses overwrite). Failed preserve must exit non-zero and must not authorize repeats.
+
+## Provenance
+
+- Record committed Git SHA with a clean tree for live campaign code.
+- Record Substrate source pin via `SUBSTRATE_EXPECTED_COMMIT` / `.state/substrate-commit.txt` (not `kubectl-ate version`).
+- Keep `benchmark/configs/runtime.env` local and gitignored.
+- Python lock: `benchmark/PYTHON_VERSION.txt` + `benchmark/requirements.txt`.
 
 ## Controlled run matrix (P1; current shared campaign)
 
-Same pinned image/config and matched cluster; **no platform overlap**:
+Same pinned image/config; **stratum-aware**; **no platform overlap**:
 
-1. Native Pod reference  
-2. Native Pod idle  
-3. Substrate reference  
-4. Substrate idle
-5. SIGs Agent Sandbox reference
-6. SIGs Agent Sandbox idle
-7. OpenSandbox Batch reference
-8. OpenSandbox Batch idle
-9. OpenSandbox Fast reference
-10. OpenSandbox Fast idle
+**VM stratum**
 
-Run one validation session per cell first. Fast uses the bare-metal
-KVM/Firecracker/XFS stratum and must not be pooled with the EnOSlib VM
-three-platform cells without an explicit environment-stratum disclosure.
-After all gates pass, use five independent sessions per cell for the planned
-initial campaign. Keep `explicit_suspend_resume` as a separate Substrate
-experiment.
+1. Native Pod reference / idle  
+2. Substrate reference / idle  
+3. SIGs Agent Sandbox reference / idle  
+4. OpenSandbox Batch reference / idle  
+
+**Bare-metal stratum**
+
+5. OpenSandbox Fast reference / idle  
+
+After both stratum gates and the aggregate gate pass, use five independent sessions per cell for the planned initial campaign. Keep `explicit_suspend_resume` as a separate Substrate mechanism experiment. Defer Scenarios B and C.

@@ -18,6 +18,18 @@ REGISTERED_PLATFORMS = (
     "opensandbox_batch",
     "opensandbox_fast",
 )
+# Environment strata: VM vs bare-metal must not be pooled as one homogeneous env.
+VM_STRATUM_PLATFORMS = (
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch",
+)
+BARE_METAL_STRATUM_PLATFORMS = ("opensandbox_fast",)
+STRATUM_PLATFORMS = {
+    "vm": VM_STRATUM_PLATFORMS,
+    "bare_metal": BARE_METAL_STRATUM_PLATFORMS,
+}
 # Full five-platform campaign required before authorizing repeated experiments.
 FULL_CAMPAIGN_PLATFORMS = (
     "native_pod",
@@ -29,6 +41,8 @@ FULL_CAMPAIGN_PLATFORMS = (
 FULL_CAMPAIGN_MODES = ("reference", "idle")
 DEFAULT_PLATFORMS = REGISTERED_PLATFORMS
 DEFAULT_MODES = FULL_CAMPAIGN_MODES
+AGGREGATE_GATE_SCHEMA = "scenario_a_aggregate_campaign_gate_v1"
+STRATUM_GATE_SCHEMA = "scenario_a_stratum_validation_gate_v1"
 
 
 @dataclass
@@ -284,4 +298,327 @@ def verify_validation_gate(
             "gate_platforms": gate_platforms,
             "gate_modes": gate_modes,
         },
+    )
+
+
+def stratum_platforms(stratum: str) -> List[str]:
+    key = str(stratum or "").strip().lower().replace("-", "_")
+    if key not in STRATUM_PLATFORMS:
+        raise ValueError(f"unknown_stratum:{stratum!r}")
+    return list(STRATUM_PLATFORMS[key])
+
+
+def build_stratum_gate_document(
+    *,
+    stratum: str,
+    matrix_report: Mapping[str, Any],
+    matrix_meta: Mapping[str, Any],
+    git_sha: str,
+    image: str,
+    config_path: str,
+    config_digest: str,
+    modes: Sequence[str],
+    environment: Mapping[str, Any],
+    trace_sha256: str = "",
+    idle_duration_s: float | int | None = None,
+    platform_runtime: Mapping[str, Any] | None = None,
+) -> Dict[str, Any]:
+    """Build a stratum-scoped validation gate (VM 8-cell or bare-metal 2-cell)."""
+    platforms = stratum_platforms(stratum)
+    base = build_validation_gate_document(
+        matrix_report=matrix_report,
+        matrix_meta=matrix_meta,
+        git_sha=git_sha,
+        image=image,
+        config_path=config_path,
+        config_digest=config_digest,
+        platforms=platforms,
+        modes=modes,
+        environment=environment,
+    )
+    expected = expected_cell_ids(platforms, modes)
+    observed = [str(c.get("cell") or "") for c in (base.get("cells") or [])]
+    # Reject duplicates / unexpected cells in the report.
+    unique_ok = len(observed) == len(set(observed))
+    complete = set(expected).issubset(set(observed)) and unique_ok
+    gate_pass = bool(base.get("gate_pass")) and complete and not (
+        set(observed) - set(expected)
+    )
+    return {
+        **base,
+        "schema": STRATUM_GATE_SCHEMA,
+        "stratum": "bare_metal" if stratum.replace("-", "_").lower() == "bare_metal" else "vm",
+        "gate_pass": gate_pass,
+        "full_campaign_gate": False,
+        "expected_cells": expected,
+        "trace_sha256": str(trace_sha256 or ""),
+        "idle_duration_s": idle_duration_s,
+        "platform_runtime": dict(platform_runtime or {}),
+        "stratum_complete": complete,
+        "duplicate_cells": sorted({c for c in observed if observed.count(c) > 1}),
+    }
+
+
+def verify_stratum_gate(
+    gate_path: Path | str,
+    *,
+    stratum: str,
+    git_sha: str,
+    image: str,
+    config_path: str,
+    config_digest: str,
+    modes: Sequence[str],
+    environment: Mapping[str, Any],
+    trace_sha256: str = "",
+    idle_duration_s: float | int | None = None,
+    require_session: int = 1,
+) -> GateCheckResult:
+    """Verify a VM (8-cell) or bare-metal (2-cell) stratum gate."""
+    platforms = stratum_platforms(stratum)
+    path = Path(gate_path)
+    expected = expected_cell_ids(platforms, modes, session=require_session)
+    if not path.exists():
+        return GateCheckResult(
+            ok=False,
+            reasons=["stratum_gate_report_missing"],
+            expected_cells=expected,
+        )
+    try:
+        doc = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return GateCheckResult(
+            ok=False,
+            reasons=["stratum_gate_report_invalid_json"],
+            expected_cells=expected,
+        )
+
+    reasons: List[str] = []
+    if doc.get("schema") != STRATUM_GATE_SCHEMA:
+        reasons.append("stratum_gate_schema_mismatch")
+    want_stratum = (
+        "bare_metal"
+        if str(stratum).replace("-", "_").lower() == "bare_metal"
+        else "vm"
+    )
+    if str(doc.get("stratum") or "") != want_stratum:
+        reasons.append(
+            f"stratum_mismatch: gate={doc.get('stratum')!r} expected={want_stratum!r}"
+        )
+    if not doc.get("gate_pass"):
+        reasons.append("stratum_gate_not_pass")
+
+    # Reuse provenance / cell PASS checks via the base verifier semantics.
+    base = verify_validation_gate(
+        path,
+        git_sha=git_sha,
+        image=image,
+        config_path=config_path,
+        config_digest=config_digest,
+        platforms=platforms,
+        modes=modes,
+        environment=environment,
+        require_session=require_session,
+        require_full_campaign=False,
+    )
+    # Base schema check expects v1; strip that reason and keep the rest.
+    for reason in base.reasons:
+        if reason == "validation_gate_schema_mismatch":
+            continue
+        reasons.append(reason)
+
+    if list(doc.get("platforms") or []) != platforms:
+        reasons.append(
+            f"stratum_platforms_mismatch: gate={doc.get('platforms')} expected={platforms}"
+        )
+    if int(doc.get("expected_cell_count") or 0) != len(expected):
+        reasons.append("stratum_expected_cell_count_mismatch")
+
+    observed = [str(c.get("cell") or "") for c in (doc.get("cells") or [])]
+    if len(observed) != len(set(observed)):
+        reasons.append("stratum_duplicate_cells")
+    extras = sorted(set(observed) - set(expected))
+    if extras:
+        reasons.append(f"stratum_unexpected_cells:{extras}")
+
+    if trace_sha256 and str(doc.get("trace_sha256") or "") != str(trace_sha256):
+        reasons.append("trace_sha256_mismatch")
+    if idle_duration_s is not None and doc.get("idle_duration_s") not in (
+        idle_duration_s,
+        float(idle_duration_s),
+    ):
+        # Allow int/float equality.
+        try:
+            if float(doc.get("idle_duration_s")) != float(idle_duration_s):
+                reasons.append("idle_duration_mismatch")
+        except (TypeError, ValueError):
+            reasons.append("idle_duration_mismatch")
+
+    env = doc.get("environment") or {}
+    for key in ("hostname", "kubeconfig", "stratum_host_class"):
+        # stratum_host_class is required on stratum gates for provenance.
+        if key == "stratum_host_class":
+            if not str(env.get(key) or environment.get(key) or "").strip():
+                reasons.append("environment_stratum_host_class_missing")
+            elif str(env.get(key) or "") != str(environment.get(key) or env.get(key) or ""):
+                if str(environment.get(key) or ""):
+                    if str(env.get(key) or "") != str(environment.get(key) or ""):
+                        reasons.append("environment_stratum_host_class_mismatch")
+            continue
+
+    return GateCheckResult(
+        ok=not reasons,
+        reasons=sorted(set(reasons)),
+        expected_cells=expected,
+        observed_cells=observed,
+        details={
+            "gate_path": str(path),
+            "stratum": want_stratum,
+            "gate_git_sha": doc.get("git_sha"),
+            "gate_image": doc.get("image"),
+            "gate_config_sha256": doc.get("config_sha256"),
+        },
+    )
+
+
+def build_aggregate_campaign_gate_document(
+    *,
+    vm_gate: Mapping[str, Any],
+    bare_metal_gate: Mapping[str, Any],
+    git_sha: str,
+    image: str,
+    config_digest: str,
+    trace_sha256: str,
+    idle_duration_s: float | int,
+) -> Dict[str, Any]:
+    """Aggregate gate requiring both complete stratum gates with matching provenance."""
+    reasons: List[str] = []
+    for label, doc in (("vm", vm_gate), ("bare_metal", bare_metal_gate)):
+        if doc.get("schema") != STRATUM_GATE_SCHEMA:
+            reasons.append(f"{label}_schema_mismatch")
+        if not doc.get("gate_pass"):
+            reasons.append(f"{label}_gate_not_pass")
+        if str(doc.get("git_sha") or "") != str(git_sha):
+            reasons.append(f"{label}_git_sha_mismatch")
+        if str(doc.get("image") or "") != str(image):
+            reasons.append(f"{label}_image_mismatch")
+        if str(doc.get("config_sha256") or "") != str(config_digest):
+            reasons.append(f"{label}_config_sha256_mismatch")
+        if str(doc.get("trace_sha256") or "") != str(trace_sha256):
+            reasons.append(f"{label}_trace_sha256_mismatch")
+        try:
+            if float(doc.get("idle_duration_s")) != float(idle_duration_s):
+                reasons.append(f"{label}_idle_duration_mismatch")
+        except (TypeError, ValueError):
+            reasons.append(f"{label}_idle_duration_mismatch")
+
+    if str(vm_gate.get("stratum") or "") != "vm":
+        reasons.append("vm_stratum_field_mismatch")
+    if str(bare_metal_gate.get("stratum") or "") != "bare_metal":
+        reasons.append("bare_metal_stratum_field_mismatch")
+    if list(vm_gate.get("platforms") or []) != list(VM_STRATUM_PLATFORMS):
+        reasons.append("vm_platforms_incomplete")
+    if list(bare_metal_gate.get("platforms") or []) != list(BARE_METAL_STRATUM_PLATFORMS):
+        reasons.append("bare_metal_platforms_incomplete")
+
+    # Shared frozen contract must match across strata.
+    for key in ("image", "config_sha256", "trace_sha256", "git_sha"):
+        if str(vm_gate.get(key) or "") != str(bare_metal_gate.get(key) or ""):
+            reasons.append(f"cross_stratum_{key}_mismatch")
+
+    return {
+        "schema": AGGREGATE_GATE_SCHEMA,
+        "gate_pass": not reasons,
+        "full_campaign_gate": not reasons,
+        "git_sha": git_sha,
+        "image": image,
+        "config_sha256": config_digest,
+        "trace_sha256": trace_sha256,
+        "idle_duration_s": idle_duration_s,
+        "vm_stratum": {
+            "gate_pass": bool(vm_gate.get("gate_pass")),
+            "platforms": list(vm_gate.get("platforms") or []),
+            "expected_cell_count": vm_gate.get("expected_cell_count"),
+        },
+        "bare_metal_stratum": {
+            "gate_pass": bool(bare_metal_gate.get("gate_pass")),
+            "platforms": list(bare_metal_gate.get("platforms") or []),
+            "expected_cell_count": bare_metal_gate.get("expected_cell_count"),
+        },
+        "reasons": reasons,
+    }
+
+
+def verify_aggregate_campaign_gate(
+    gate_path: Path | str,
+    *,
+    git_sha: str,
+    image: str,
+    config_digest: str,
+    trace_sha256: str,
+    idle_duration_s: float | int,
+) -> GateCheckResult:
+    """Authorize five-platform repeats only when both strata PASS with matching contract."""
+    path = Path(gate_path)
+    expected = expected_cell_ids(FULL_CAMPAIGN_PLATFORMS, FULL_CAMPAIGN_MODES)
+    if not path.exists():
+        return GateCheckResult(
+            ok=False,
+            reasons=["aggregate_gate_report_missing"],
+            expected_cells=expected,
+        )
+    try:
+        doc = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return GateCheckResult(
+            ok=False,
+            reasons=["aggregate_gate_report_invalid_json"],
+            expected_cells=expected,
+        )
+    reasons: List[str] = []
+    if doc.get("schema") != AGGREGATE_GATE_SCHEMA:
+        reasons.append("aggregate_gate_schema_mismatch")
+    if not doc.get("gate_pass"):
+        reasons.append("aggregate_gate_not_pass")
+    if not doc.get("full_campaign_gate"):
+        reasons.append("full_campaign_gate_flag_not_set")
+    reasons.extend(
+        missing_campaign_provenance(
+            git_sha=git_sha,
+            image=image,
+            config_digest=config_digest,
+            environment={"hostname": "aggregate", "kubeconfig": "aggregate"},
+        )
+    )
+    # Drop hostname/kubeconfig aggregate placeholders from provenance helper.
+    reasons = [
+        r
+        for r in reasons
+        if r not in {"environment_hostname_missing", "environment_kubeconfig_missing"}
+    ]
+    if str(doc.get("git_sha") or "") != str(git_sha):
+        reasons.append("git_sha_mismatch")
+    if str(doc.get("image") or "") != str(image):
+        reasons.append("image_digest_mismatch")
+    if str(doc.get("config_sha256") or "") != str(config_digest):
+        reasons.append("config_sha256_mismatch")
+    if str(doc.get("trace_sha256") or "") != str(trace_sha256):
+        reasons.append("trace_sha256_mismatch")
+    try:
+        if float(doc.get("idle_duration_s")) != float(idle_duration_s):
+            reasons.append("idle_duration_mismatch")
+    except (TypeError, ValueError):
+        reasons.append("idle_duration_mismatch")
+    for r in doc.get("reasons") or []:
+        reasons.append(f"embedded:{r}")
+    # Reject FAIL/BLOCKED/incomplete embedded strata summaries.
+    for label in ("vm_stratum", "bare_metal_stratum"):
+        block = doc.get(label) or {}
+        if not block.get("gate_pass"):
+            reasons.append(f"{label}_not_pass")
+    return GateCheckResult(
+        ok=not reasons,
+        reasons=sorted(set(reasons)),
+        expected_cells=expected,
+        observed_cells=[],
+        details={"gate_path": str(path), "schema": doc.get("schema")},
     )

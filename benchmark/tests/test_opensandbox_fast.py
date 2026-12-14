@@ -102,7 +102,14 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
             namespace="opensandbox-dataplane",
             sdk=fake_sdk(),
         )
-        with patch.object(adapter, "_capture_deployed_versions"):
+        with (
+            patch.object(adapter, "_capture_deployed_versions"),
+            patch.object(
+                adapter,
+                "_capture_fast_host_reclaim_identities",
+                return_value={"probe_status": "test_stub"},
+            ),
+        ):
             handle = adapter.acquire(
                 {
                     "image": image,
@@ -167,11 +174,17 @@ class OpenSandboxFastAdapterTests(unittest.TestCase):
         self.assertTrue(fake.destroyed)
         self.assertTrue(result["logical_deleted"])
         self.assertIsNone(result["physically_reclaimed"])
-        self.assertEqual(
+        self.assertIn(
             result["unavailable_reason"],
-            "fast_guest_host_cgroup_reclaim_not_probed",
+            {
+                "fast_host_firecracker_reclaim_probe_not_implemented",
+                "fast_guest_host_cgroup_reclaim_not_probed",
+            },
         )
-        self.assertEqual(result["physical_boundary"], "fast_sandbox_cr_only")
+        self.assertEqual(
+            result["physical_boundary"],
+            "fast_firecracker_guest_process_or_cgroup",
+        )
 
 
 if __name__ == "__main__":

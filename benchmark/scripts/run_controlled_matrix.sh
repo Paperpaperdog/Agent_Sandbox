@@ -19,9 +19,11 @@
 #   GIT_SHA                  Override git HEAD when the working tree has no .git (required non-empty)
 #   STOP_ON_FAIL             1 for validation (default); 0 to continue after failures
 #   APPROVE_REPEATS          Must be 1 for pilot / repeats>1 AND a matching PASS gate
-#   VALIDATION_GATE_REPORT   Path to validation_gate.json from a prior PASS campaign
+#   VALIDATION_GATE_REPORT   Path to aggregate_campaign_gate.json (preferred) or
+#                            a full five-platform validation_gate.json
 #   DRY_RUN                  1 = print planned cells without executing
 #   REQUIRE_TRACE            1 = acceptance requires trace_sha256_verify (default 1)
+#   STRATUM_HOST_CLASS       vm | bare_metal (recorded into stratum gates)
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -99,19 +101,21 @@ if [[ "$needs_gate" -eq 1 ]]; then
     exit 2
   fi
   if [[ -z "$VALIDATION_GATE_REPORT" ]]; then
-    echo "REFUSING: set VALIDATION_GATE_REPORT to a full five-platform PASS validation_gate.json" >&2
+    echo "REFUSING: set VALIDATION_GATE_REPORT to aggregate_campaign_gate.json (preferred) or a full five-platform PASS validation_gate.json" >&2
     exit 2
   fi
   python3 - <<PY
-import os, sys, yaml
+import json, os, platform, sys, yaml
 from pathlib import Path
 from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
 from benchmark.validation.gate import (
+    AGGREGATE_GATE_SCHEMA,
     FULL_CAMPAIGN_MODES,
     FULL_CAMPAIGN_PLATFORMS,
     config_sha256,
     git_head_sha,
     missing_campaign_provenance,
+    verify_aggregate_campaign_gate,
     verify_validation_gate,
 )
 
@@ -119,8 +123,16 @@ config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {}
 image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
 git_sha = (os.environ.get("GIT_SHA") or "").strip() or git_head_sha(Path("$ROOT"))
+wl = cfg.get("workload") or {}
+trace = str(wl.get("trace_sha256") or "")
+idle = (
+  (cfg.get("idle") or {}).get("duration_s")
+  or (cfg.get("experiment") or {}).get("idle_duration_s")
+  or wl.get("idle_gap_seconds")
+  or 243
+)
 env = {
-  "hostname": __import__("platform").node(),
+  "hostname": platform.node(),
   "kubeconfig": os.environ.get("KUBECONFIG") or "",
   "python_executable": sys.executable,
   "python_version": platform.python_version(),
@@ -134,22 +146,33 @@ missing = missing_campaign_provenance(
 if missing:
   print("REFUSING: incomplete campaign provenance:", "; ".join(missing), file=sys.stderr)
   raise SystemExit(2)
-# Full repeated campaign authorization always requires the five-platform gate.
-# Partial validation (e.g. Native Pod + Substrate) must not authorize it.
-result = verify_validation_gate(
-  "$VALIDATION_GATE_REPORT",
-  git_sha=git_sha,
-  image=image,
-  config_path=str(config_path),
-  config_digest=config_sha256(config_path),
-  platforms=FULL_CAMPAIGN_PLATFORMS,
-  modes=FULL_CAMPAIGN_MODES,
-  environment=env,
-  require_full_campaign=True,
-)
+gate_path = Path("$VALIDATION_GATE_REPORT")
+doc = json.loads(gate_path.read_text())
+if doc.get("schema") == AGGREGATE_GATE_SCHEMA:
+  result = verify_aggregate_campaign_gate(
+    gate_path,
+    git_sha=git_sha,
+    image=image,
+    config_digest=config_sha256(config_path),
+    trace_sha256=trace,
+    idle_duration_s=idle,
+  )
+else:
+  # Legacy full five-platform gate still accepted; partial gates must not authorize.
+  result = verify_validation_gate(
+    gate_path,
+    git_sha=git_sha,
+    image=image,
+    config_path=str(config_path),
+    config_digest=config_sha256(config_path),
+    platforms=FULL_CAMPAIGN_PLATFORMS,
+    modes=FULL_CAMPAIGN_MODES,
+    environment=env,
+    require_full_campaign=True,
+  )
 print(result.to_dict())
 if not result.ok:
-  print("REFUSING: full-campaign validation gate check failed:", "; ".join(result.reasons), file=sys.stderr)
+  print("REFUSING: campaign validation gate check failed:", "; ".join(result.reasons), file=sys.stderr)
   raise SystemExit(2)
 PY
 fi
@@ -396,10 +419,14 @@ for ((s=1; s<=REPEATS; s++)); do
 done
 
 python3 - <<PY
-import json, time, yaml
+import json, os, time, yaml
 from pathlib import Path
 from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
 from benchmark.validation.gate import (
+    BARE_METAL_STRATUM_PLATFORMS,
+    VM_STRATUM_PLATFORMS,
+    build_aggregate_campaign_gate_document,
+    build_stratum_gate_document,
     build_validation_gate_document,
     config_sha256,
     git_head_sha,
@@ -439,9 +466,30 @@ print(json.dumps(report, indent=2))
 meta = json.loads((root / "matrix_meta.json").read_text())
 config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {} if config_path.exists() else {}
-image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
+workload = cfg.get("workload") or {}
+image = str(workload.get("image") or GHCR_STATUS_API_IMAGE)
+trace = str(workload.get("trace_sha256") or "")
+idle = (
+  (cfg.get("idle") or {}).get("duration_s")
+  or (cfg.get("experiment") or {}).get("idle_duration_s")
+  or workload.get("idle_gap_seconds")
+  or 243
+)
 git_sha = str(meta.get("git_sha") or "").strip() or git_head_sha(Path("$ROOT"))
 config_digest = str(meta.get("config_sha256") or "").strip() or config_sha256(config_path)
+platforms = "$PLATFORMS".split()
+modes = "$MODES".split()
+stratum_host = (os.environ.get("STRATUM_HOST_CLASS") or "").strip()
+if not stratum_host:
+  if set(platforms) <= set(VM_STRATUM_PLATFORMS):
+    stratum_host = "vm"
+  elif set(platforms) <= set(BARE_METAL_STRATUM_PLATFORMS):
+    stratum_host = "bare_metal"
+environment = {
+  "hostname": meta.get("hostname"),
+  "kubeconfig": meta.get("kubeconfig") or "",
+  "stratum_host_class": stratum_host,
+}
 gate_doc = build_validation_gate_document(
   matrix_report=report,
   matrix_meta=meta,
@@ -449,25 +497,72 @@ gate_doc = build_validation_gate_document(
   image=image,
   config_path=str(config_path),
   config_digest=config_digest,
-  platforms="$PLATFORMS".split(),
-  modes="$MODES".split(),
-  environment={
-    "hostname": meta.get("hostname"),
-    "kubeconfig": meta.get("kubeconfig") or "",
-  },
+  platforms=platforms,
+  modes=modes,
+  environment=environment,
 )
 gate_doc["image"] = image
+gate_doc["trace_sha256"] = trace
+gate_doc["idle_duration_s"] = idle
 (root / "validation_gate.json").write_text(json.dumps(gate_doc, indent=2) + "\n")
 print("Wrote", root / "validation_gate.json", "gate_pass=", gate_doc.get("gate_pass"))
+
+# Stratum-scoped gate when the platform set matches a stratum exactly.
+if set(platforms) == set(VM_STRATUM_PLATFORMS):
+  stratum_doc = build_stratum_gate_document(
+    stratum="vm",
+    matrix_report=report,
+    matrix_meta=meta,
+    git_sha=git_sha,
+    image=image,
+    config_path=str(config_path),
+    config_digest=config_digest,
+    modes=modes,
+    environment=environment,
+    trace_sha256=trace,
+    idle_duration_s=idle,
+  )
+  (root / "vm_stratum_gate.json").write_text(json.dumps(stratum_doc, indent=2) + "\n")
+  print("Wrote", root / "vm_stratum_gate.json", "gate_pass=", stratum_doc.get("gate_pass"))
+elif set(platforms) == set(BARE_METAL_STRATUM_PLATFORMS):
+  stratum_doc = build_stratum_gate_document(
+    stratum="bare_metal",
+    matrix_report=report,
+    matrix_meta=meta,
+    git_sha=git_sha,
+    image=image,
+    config_path=str(config_path),
+    config_digest=config_digest,
+    modes=modes,
+    environment=environment,
+    trace_sha256=trace,
+    idle_duration_s=idle,
+  )
+  (root / "bare_metal_stratum_gate.json").write_text(
+    json.dumps(stratum_doc, indent=2) + "\n"
+  )
+  print(
+    "Wrote",
+    root / "bare_metal_stratum_gate.json",
+    "gate_pass=",
+    stratum_doc.get("gate_pass"),
+  )
 PY
 
 if [[ -n "$PRESERVE_DIR" ]]; then
   mkdir -p "$PRESERVE_DIR"
-  if ! cp -a "$OUT_ROOT/matrix_meta.json" "$OUT_ROOT/matrix_report.json" \
-    "$OUT_ROOT/validation_gate.json" "$PRESERVE_DIR/"; then
-    echo "PRESERVE_FAILED: could not copy matrix summary artifacts to $PRESERVE_DIR" >&2
-    exit 13
-  fi
+  preserve_files=(matrix_meta.json matrix_report.json validation_gate.json)
+  for extra in vm_stratum_gate.json bare_metal_stratum_gate.json aggregate_campaign_gate.json; do
+    if [[ -f "$OUT_ROOT/$extra" ]]; then
+      preserve_files+=("$extra")
+    fi
+  done
+  for f in "${preserve_files[@]}"; do
+    if ! cp -a "$OUT_ROOT/$f" "$PRESERVE_DIR/"; then
+      echo "PRESERVE_FAILED: could not copy $f to $PRESERVE_DIR" >&2
+      exit 13
+    fi
+  done
   for f in matrix_meta.json matrix_report.json validation_gate.json; do
     if [[ ! -f "$PRESERVE_DIR/$f" ]]; then
       echo "PRESERVE_FAILED: missing $PRESERVE_DIR/$f after copy" >&2

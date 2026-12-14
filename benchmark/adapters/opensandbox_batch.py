@@ -14,6 +14,7 @@ from benchmark.adapters.workload_launch import (
 )
 from benchmark.metrics.cgroup_sample import (
     probe_pod_cgroup_reclaim,
+    read_pod_cgroup_counters,
     resolve_pod_placement,
 )
 
@@ -177,7 +178,8 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             cpu=cpu,
             memory=memory,
             extra={
-                "resource_accounting_boundary": "opensandbox_sdk_guest_metrics",
+                # Prefer host-side Batch pod cgroup; SDK guest metrics are secondary.
+                "resource_accounting_boundary": "opensandbox_batch_pod_cgroup_preferred",
                 "resource_limits": {"cpu": cpu, "memory": memory},
             },
         )
@@ -187,6 +189,65 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             deployments=("opensandbox-server", "opensandbox-controller-manager"),
         )
         return handle
+
+    def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
+        """Prefer passive Batch pod-cgroup samples over SDK guest estimates.
+
+        During native idle (`pause_transport`), never reconnect the SDK transport.
+        Guest percentage integrals remain available only when transport is up and
+        are explicitly labeled as estimates — not interchangeable with host cgroup.
+        """
+        pod_names = list(handle.meta.get("batchsandbox_pod_names") or [])
+        placements = dict(handle.meta.get("batchsandbox_pod_placements") or {})
+        if pod_names:
+            pod = str(pod_names[0])
+            place = dict(placements.get(pod) or {})
+            if not place.get("uid") or not (place.get("node_ip") or place.get("node_name")):
+                place = resolve_pod_placement(
+                    self._kubectl_base(),
+                    str(handle.meta.get("namespace", self.namespace)),
+                    pod,
+                )
+                placements[pod] = place
+                handle.meta["batchsandbox_pod_placements"] = placements
+            node = str(place.get("node_ip") or place.get("node_name") or "")
+            uid = str(place.get("uid") or "")
+            counters = read_pod_cgroup_counters(
+                node=node, pod_uid=uid, ssh_user=self.ssh_user
+            )
+            out: Dict[str, Any] = {
+                **place,
+                **counters,
+                "accounting_boundary": "opensandbox_batch_pod_cgroup",
+                "cpu_usage_seconds_estimate": False,
+            }
+            if "cpu_usage_seconds" in counters:
+                out["source"] = "opensandbox_batch_pod_cgroup_v2_ssh"
+                return out
+            # Pod cgroup unavailable: keep explicit reason; do not wake SDK while paused.
+            if self._transport_paused and self._sandbox is None:
+                out["unavailable_reason"] = counters.get("unavailable_reason") or (
+                    "opensandbox_batch_pod_cgroup_unavailable_transport_paused"
+                )
+                out["source"] = "opensandbox_batch_passive_idle"
+                return out
+            guest = super().sample_resources(handle)
+            return {
+                **guest,
+                "pod_cgroup_unavailable_reason": counters.get("unavailable_reason"),
+                "note": (
+                    "Batch pod-cgroup unavailable; falling back to labeled SDK guest "
+                    "estimate (not equivalent to host cumulative cgroup counters)."
+                ),
+            }
+        if self._transport_paused and self._sandbox is None:
+            return {
+                "unavailable_reason": "opensandbox_batch_pod_names_missing_transport_paused",
+                "source": "opensandbox_batch_passive_idle",
+                "accounting_boundary": "opensandbox_batch_pod_cgroup",
+                "cpu_usage_seconds_estimate": False,
+            }
+        return super().sample_resources(handle)
 
     def _probe_physical_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:
         sandbox_id = str(handle.meta["sandbox_id"])

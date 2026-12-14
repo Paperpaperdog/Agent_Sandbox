@@ -229,6 +229,79 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
         self.assertTrue(result["logical_deleted"])
         self.assertTrue(result["physically_reclaimed"])
 
+    def test_pause_transport_blocks_sdk_reconnect_during_idle(self) -> None:
+        adapter = OpenSandboxBatchAdapter(sdk=fake_sdk())
+        fake = FakeSandbox()
+        adapter._sandbox = fake
+        adapter._transport_up = True
+        handle = LogicalHandle(
+            platform="opensandbox_batch",
+            identity="opensandbox/sandbox-batch-1",
+            meta={
+                "sandbox_id": "sandbox-batch-1",
+                "namespace": "opensandbox",
+                "batchsandbox_pod_names": [],
+            },
+        )
+        adapter.pause_transport()
+        self.assertTrue(fake.closed)
+        self.assertIsNone(adapter._sandbox)
+        self.assertTrue(adapter._transport_paused)
+
+        life = adapter.observe_lifecycle(handle)
+        self.assertTrue(life.get("passive"))
+        self.assertEqual(life.get("state"), "TRANSPORT_PAUSED_PASSIVE")
+
+        sample = adapter.sample_resources(handle)
+        self.assertEqual(
+            sample.get("unavailable_reason"),
+            "opensandbox_batch_pod_names_missing_transport_paused",
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "opensandbox_transport_paused"):
+            adapter._current_sandbox(handle)
+
+        # ensure_transport clears the pause and reconnects.
+        with patch.object(adapter, "health", return_value={"ok": True}):
+            out = adapter.ensure_transport(handle)
+        self.assertFalse(adapter._transport_paused)
+        self.assertIn("proxy_establish_s", out)
+
+    def test_batch_sample_resources_prefers_pod_cgroup_while_paused(self) -> None:
+        adapter = OpenSandboxBatchAdapter(sdk=fake_sdk(), ssh_user="root")
+        handle = LogicalHandle(
+            platform="opensandbox_batch",
+            identity="opensandbox/sandbox-batch-1",
+            meta={
+                "sandbox_id": "sandbox-batch-1",
+                "namespace": "opensandbox",
+                "batchsandbox_pod_names": ["batch-pod-1"],
+                "batchsandbox_pod_placements": {
+                    "batch-pod-1": {
+                        "uid": "pod-uid-1",
+                        "node_ip": "10.0.0.1",
+                        "node_name": "node-1",
+                    }
+                },
+            },
+        )
+        adapter._transport_paused = True
+        adapter._sandbox = None
+        with patch(
+            "benchmark.adapters.opensandbox_batch.read_pod_cgroup_counters",
+            return_value={
+                "cpu_usage_seconds": 1.25,
+                "memory_bytes": 4096,
+                "source": "cgroup_v2_ssh",
+            },
+        ) as counters:
+            out = adapter.sample_resources(handle)
+        counters.assert_called_once()
+        self.assertEqual(out["cpu_usage_seconds"], 1.25)
+        self.assertEqual(out["source"], "opensandbox_batch_pod_cgroup_v2_ssh")
+        self.assertFalse(out["cpu_usage_seconds_estimate"])
+        self.assertEqual(out["accounting_boundary"], "opensandbox_batch_pod_cgroup")
+
 
 if __name__ == "__main__":
     unittest.main()
