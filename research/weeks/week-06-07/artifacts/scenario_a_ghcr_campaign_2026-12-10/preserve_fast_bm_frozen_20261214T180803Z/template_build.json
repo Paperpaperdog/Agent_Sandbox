@@ -1,0 +1,21 @@
+{
+  "template_id": "tpl-01177be3-0bef-44e5-80cf-7d7d81809c48",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+  "entrypoint": [
+    "python3",
+    "/status_api_shim.py",
+    "/trace.json"
+  ],
+  "env": {
+    "SWEPERF_DISABLE_INTERNAL_SLEEP": "1"
+  },
+  "resource_limits": {
+    "cpu": "2",
+    "memory": "4Gi",
+    "disk": "2Gi"
+  },
+  "phase": "Succeeded",
+  "manifest_ref": "s3://sandbox-images/publish/0a65ea9ab49a815e/manifest.json",
+  "config": "benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml",
+  "publish": "s3://sandbox-images/publish"
+}
