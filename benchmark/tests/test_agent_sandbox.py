@@ -33,6 +33,10 @@ class AgentSandboxAdapterTests(unittest.TestCase):
                     "node_ip": "10.0.0.1",
                 },
             ),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="node-1",
+            ),
         ):
             handle = adapter.acquire(
                 {

@@ -58,6 +58,30 @@ All PASS cells: physical reclaim **true**, idle coverage 1.0 where idle ran.
 | Substrate | `worker_pod_cgroup_v2_ssh` (not actor-isolated) |
 | OpenSandbox Batch | `opensandbox_batch_pod_cgroup_v2_ssh` |
 
+## Placement asymmetry (do not ignore)
+
+Raw Dec 14 idle observations:
+
+| Platform | Node | Role | QoS (observed) |
+| --- | --- | --- | --- |
+| Native Pod / Substrate / Agent Sandbox | `virtual-158-28-2` | worker | Guaranteed (NP/AS) |
+| OpenSandbox Batch (retry) | `virtual-158-28-1` | control-plane | Burstable |
+
+Batch landed on the CP because the chart default BatchSandbox template includes
+`tolerations: [{operator: Exists}]`, so pods tolerate the control-plane
+NoSchedule taint. NP/AS lacked that toleration and stayed on the worker.
+Batch create also omitted matching `resource_requests`, yielding Burstable QoS
+while NP/AS used equal requests/limits (Guaranteed).
+
+**Impact:** CP vs worker placement and Burstable vs Guaranteed can change
+scheduling latency, cgroup reclaim paths, and idle CPU/memory integrals.
+Treat Dec 14 Batch latency/resource numbers as **not directly comparable** to
+worker-placed NP/AS/Substrate cells. Follow-up unbroken eight-cell runs must
+pin all four platforms to the same worker and verify placement before PASS.
+
+Classification remains **`PASS_WITH_BATCH_RETRY`**. The failed
+`…T150902Z` `vm_stratum_gate` stays false.
+
 ## vs Dec 11 / 13 NP+Substrate (validation only)
 
 | Dimension | D11/D13 | D14 eight-cell |

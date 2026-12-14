@@ -15,7 +15,9 @@
 #   PLATFORMS                Space-separated platforms
 #   MODES                    Space-separated modes
 #   KUBECONFIG               Passed through to kubectl / adapters
-#   ENV_FILE                 Local runtime.env with secrets/live IDs (not committed)
+#   ENV_FILE                 Local runtime.env with secrets/live IDs (not committed).
+#                            Must not contain GIT_SHA / APPROVE_REPEATS / other
+#                            orchestration controls; process env always wins.
 #   GIT_SHA                  Override git HEAD when the working tree has no .git (required non-empty)
 #   STOP_ON_FAIL             1 for validation (default); 0 to continue after failures
 #   APPROVE_REPEATS          Must be 1 for pilot / repeats>1 AND a matching PASS gate
@@ -24,6 +26,7 @@
 #   DRY_RUN                  1 = print planned cells without executing
 #   REQUIRE_TRACE            1 = acceptance requires trace_sha256_verify (default 1)
 #   STRATUM_HOST_CLASS       vm | bare_metal (recorded into stratum gates)
+#   SCENARIO_A_WORKLOAD_NODE Intended worker hostname for all four VM platforms
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -52,16 +55,49 @@ GIT_SHA=${GIT_SHA:-}
 REQUIRE_PRESERVE=${REQUIRE_PRESERVE:-}
 ENV_FILE=${ENV_FILE:-}
 
+# Load runtime.env via Python so orchestration controls cannot be clobbered
+# (``set -a; source`` previously overwrote GIT_SHA / APPROVE_REPEATS, including
+# empty OPEN_SANDBOX_API_KEY= after a scrub).
 if [[ -n "$ENV_FILE" ]]; then
   if [[ ! -f "$ENV_FILE" ]]; then
     echo "REFUSING: ENV_FILE does not exist: $ENV_FILE" >&2
     exit 2
   fi
-  set -a
-  # shellcheck disable=SC1090
-  source "$ENV_FILE"
-  set +a
+  _env_exports="$(
+    ENV_FILE_PATH="$ENV_FILE" \
+    GIT_SHA="$GIT_SHA" APPROVE_REPEATS="$APPROVE_REPEATS" \
+    PRESERVE_DIR="$PRESERVE_DIR" KUBECONFIG="${KUBECONFIG:-}" \
+    OPEN_SANDBOX_API_KEY="${OPEN_SANDBOX_API_KEY:-}" \
+    OPEN_SANDBOX_DOMAIN="${OPEN_SANDBOX_DOMAIN:-}" \
+    OPENSANDBOX_FAST_TEMPLATE_ID="${OPENSANDBOX_FAST_TEMPLATE_ID:-}" \
+    SCENARIO_A_WORKLOAD_NODE="${SCENARIO_A_WORKLOAD_NODE:-}" \
+    python3 - <<'PY'
+import os, sys
+from pathlib import Path
+from benchmark.runtime_env import shell_exports_for_missing
+try:
+    print(shell_exports_for_missing(Path(os.environ["ENV_FILE_PATH"]), environ=os.environ))
+except Exception as exc:
+    print(f"REFUSING: ENV_FILE: {exc}", file=sys.stderr)
+    raise SystemExit(2)
+PY
+  )" || exit 2
+  # shellcheck disable=SC2086
+  eval "$_env_exports"
+  unset _env_exports
 fi
+
+# Fail closed before any cell when OpenSandbox platforms need credentials.
+python3 - <<PY
+import os, sys
+from benchmark.runtime_env import require_opensandbox_credentials
+platforms = """$PLATFORMS""".split()
+try:
+    require_opensandbox_credentials(platforms)
+except ValueError as exc:
+    print(f"REFUSING: {exc}", file=sys.stderr)
+    raise SystemExit(2)
+PY
 
 if [[ -z "$STOP_ON_FAIL" ]]; then
   if [[ "$PHASE" == "validation" ]]; then

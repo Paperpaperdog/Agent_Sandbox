@@ -143,7 +143,10 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
                 "node_ip": "10.0.0.1",
                 "node_name": "node-1",
             },
-        ), patch.object(adapter, "_capture_deployed_versions"):
+        ), patch.object(adapter, "_capture_deployed_versions"), patch(
+            "benchmark.adapters.placement.resolve_workload_node",
+            return_value="node-1",
+        ):
             handle = adapter.acquire(
                 {
                     "image": "ghcr.io/example/sweperf@sha256:abc",
@@ -165,7 +168,12 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
         self.assertEqual(
             FakeSandboxSync.created["resource"], {"cpu": "2", "memory": "4Gi"}
         )
+        self.assertEqual(
+            FakeSandboxSync.created["resource_requests"],
+            {"cpu": "2", "memory": "4Gi"},
+        )
         self.assertEqual(handle.meta["batchsandbox_pod_names"], ["batch-pod-1"])
+        self.assertEqual(handle.meta["node_name"], "node-1")
 
     def test_status_requires_structured_terminal_fields(self) -> None:
         fake = FakeSandbox(

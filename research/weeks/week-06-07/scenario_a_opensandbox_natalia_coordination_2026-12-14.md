@@ -61,6 +61,15 @@ for the bare-metal stratum / aggregate gate. Do not weaken acceptance.
    - `sample_resources` host Firecracker/cgroup counters while transport paused
    - Wire (2) to real host SSH/process/cgroup absence checks
 
+## D. VM-stratum placement (post Dec 14 eight-cell)
+
+Dec 14 Batch idle/ref ran on control-plane `virtual-158-28-1` (Burstable)
+while NP/Sub/AS ran on worker `virtual-158-28-2`. Cause: default BatchSandbox
+template `tolerations: [{operator: Exists}]`. Next shared tip overlays a
+worker-pinned template (`placement_preflight --apply-batch-template`) and
+sets Batch `resource_requests` = limits. Freeze note:
+`live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md`.
+
 ## Integration tests to keep green
 
 - Batch pause/reconnect refusal
@@ -68,3 +77,5 @@ for the bare-metal stratum / aggregate gate. Do not weaken acceptance.
 - Batch pod-cgroup preference while paused
 - Fast reclaim returns `physically_reclaimed is None` with explicit reason until host probe lands
 - Acceptance still BLOCKED when physical reclaim is `None`
+- runtime.env rejects `GIT_SHA` / `APPROVE_REPEATS`; empty OS credentials fail closed
+- placement helpers + offline placement_preflight fixtures

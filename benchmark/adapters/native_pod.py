@@ -207,6 +207,18 @@ class NativePodAdapter:
                 "initialDelaySeconds": 3,
                 "periodSeconds": 2,
             }
+        from benchmark.adapters.placement import (
+            apply_node_selector,
+            resolve_workload_node,
+            verify_placement,
+        )
+
+        pod_spec: Dict[str, Any] = {
+            "restartPolicy": "Never",
+            "containers": [container],
+        }
+        expected_node = resolve_workload_node(kubectl_cmd=self._cmd())
+        apply_node_selector(pod_spec, expected_node)
         pod = {
             "apiVersion": "v1",
             "kind": "Pod",
@@ -218,7 +230,7 @@ class NativePodAdapter:
                     "scenario-a.digest-label": self.digest_label,
                 },
             },
-            "spec": {"restartPolicy": "Never", "containers": [container]},
+            "spec": pod_spec,
         }
         apply = subprocess.run(
             self._cmd("apply", "-f", "-"),
@@ -248,6 +260,9 @@ class NativePodAdapter:
         node = self._kubectl(
             "get", "pod", name, "-n", namespace, "-o", "jsonpath={.spec.nodeName}", check=False
         ).stdout.strip()
+        verify_placement(
+            actual_node=node, expected_node=expected_node, platform=self.name
+        )
 
         timing = self._start_port_forward(namespace, name)
         base = f"http://127.0.0.1:{self.local_port}"
@@ -259,6 +274,7 @@ class NativePodAdapter:
                 "pod": name,
                 "pod_uid": uid,
                 "node_name": node,
+                "expected_node": expected_node,
                 "base_url": base,
                 "transport": "kubectl_port_forward",
                 "digest_label": self.digest_label,

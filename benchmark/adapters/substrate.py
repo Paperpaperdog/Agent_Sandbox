@@ -273,6 +273,17 @@ class SubstrateAdapter:
         if not worker_img:
             raise RuntimeError("ateworker image not found on ate-demo-counter/counter WorkerPool")
 
+        from benchmark.adapters.placement import (
+            apply_node_selector,
+            resolve_workload_node,
+        )
+
+        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_cmd())
+        self._expected_workload_node = expected_node
+        # Substrate WorkerPool maps template.resources onto the worker container;
+        # pod-level scheduling fields live under template.spec (PodSpec shape).
+        worker_pod_spec: dict[str, Any] = {}
+        apply_node_selector(worker_pod_spec, expected_node)
         self._kubectl_apply(
             {
                 "apiVersion": "ate.dev/v1",
@@ -289,7 +300,8 @@ class SubstrateAdapter:
                         "resources": {
                             "limits": {"cpu": "3", "memory": "6Gi"},
                             "requests": {"cpu": cpu, "memory": memory},
-                        }
+                        },
+                        "spec": worker_pod_spec,
                     },
                     "workerImage": worker_img,
                 },
@@ -506,6 +518,16 @@ class SubstrateAdapter:
         base = f"http://127.0.0.1:{self.local_port}"
         data = self._actor_json(actor)
         assign = data.get("status", {}).get("workerAssignment", {}) or {}
+        from benchmark.adapters.placement import verify_placement
+
+        assigned = str(data.get("status", {}).get("assignedNode", "") or "")
+        expected_node = str(getattr(self, "_expected_workload_node", "") or "")
+        if expected_node:
+            verify_placement(
+                actual_node=assigned,
+                expected_node=expected_node,
+                platform=self.name,
+            )
         handle = LogicalHandle(
             platform=self.name,
             identity=f"{self.atespace}/{actor}",
@@ -517,7 +539,8 @@ class SubstrateAdapter:
                 "transport": "kubectl_ate_proxy",
                 "digest_label": self.digest_label,
                 "platform_versions": self.platform_versions(),
-                "assigned_node": data.get("status", {}).get("assignedNode", ""),
+                "assigned_node": assigned,
+                "expected_node": expected_node,
                 "worker_pod": assign.get("workerPod"),
                 "resource_accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
                 "native_idle_policy": {

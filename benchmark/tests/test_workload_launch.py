@@ -82,6 +82,10 @@ class NativePodLaunchTests(unittest.TestCase):
             patch("benchmark.adapters.native_pod.subprocess.run", side_effect=fake_run),
             patch.object(adapter, "_start_port_forward", return_value={"proxy_establish_s": 0.1}),
             patch("benchmark.adapters.native_pod.health", return_value={"status": "UP"}),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="node-1",
+            ),
         ):
             handle = adapter.acquire(
                 {
@@ -96,6 +100,10 @@ class NativePodLaunchTests(unittest.TestCase):
         self.assertEqual(handle.meta["effective_container_command"], STATUS_API_SHIM_COMMAND)
         self.assertEqual(handle.meta["resource_limits"]["cpu"], "2")
         self.assertIn(GHCR_STATUS_API_DIGEST, handle.meta["image"])
+        self.assertEqual(
+            applied["pod"]["spec"]["nodeSelector"]["kubernetes.io/hostname"],
+            "node-1",
+        )
 
     def test_acquire_preserves_historical_replay_command(self) -> None:
         adapter = NativePodAdapter(kubeconfig="/tmp/fake.kube")
@@ -120,6 +128,10 @@ class NativePodLaunchTests(unittest.TestCase):
             patch("benchmark.adapters.native_pod.subprocess.run", side_effect=fake_run),
             patch.object(adapter, "_start_port_forward", return_value={}),
             patch("benchmark.adapters.native_pod.health", return_value={"status": "UP"}),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="node-1",
+            ),
         ):
             adapter.acquire(
                 {
@@ -255,6 +267,10 @@ class SubstrateTemplateTests(unittest.TestCase):
             patch.object(adapter, "_ate", side_effect=fake_ate),
             patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
             patch.object(adapter, "_kubectl_apply"),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="node-1",
+            ),
         ):
             adapter._ensure_pool_and_template(
                 GHCR_STATUS_API_IMAGE, STATUS_API_SHIM_COMMAND, cpu="2", memory="4Gi"
@@ -280,6 +296,10 @@ class AgentSandboxLaunchTests(unittest.TestCase):
                 "benchmark.adapters.agent_sandbox.resolve_pod_placement",
                 return_value={"uid": "uid-1", "node_name": "n1", "node_ip": "10.0.0.1"},
             ),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="n1",
+            ),
         ):
             handle = adapter.acquire(
                 {
@@ -293,6 +313,12 @@ class AgentSandboxLaunchTests(unittest.TestCase):
         self.assertNotIn("command", container)
         self.assertTrue(handle.meta["uses_image_entrypoint"])
         self.assertEqual(container["env"], [{"name": "SWEPERF_DISABLE_INTERNAL_SLEEP", "value": "1"}])
+        self.assertEqual(
+            manifest["spec"]["podTemplate"]["spec"]["nodeSelector"][
+                "kubernetes.io/hostname"
+            ],
+            "n1",
+        )
 
     def test_explicit_container_command_applied(self) -> None:
         adapter = AgentSandboxAdapter(namespace="benchmark")
@@ -307,6 +333,10 @@ class AgentSandboxLaunchTests(unittest.TestCase):
             patch(
                 "benchmark.adapters.agent_sandbox.resolve_pod_placement",
                 return_value={"uid": "uid-2", "node_name": "n1", "node_ip": "10.0.0.2"},
+            ),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="n1",
             ),
         ):
             adapter.acquire(

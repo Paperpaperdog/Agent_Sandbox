@@ -257,18 +257,25 @@ class AgentSandboxAdapter:
         }
         if override_command is not None:
             container["command"] = list(override_command)
+        from benchmark.adapters.placement import (
+            apply_node_selector,
+            resolve_workload_node,
+            verify_placement,
+        )
+
+        pod_spec: Dict[str, Any] = {
+            "restartPolicy": "Never",
+            "containers": [container],
+        }
+        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
+        apply_node_selector(pod_spec, expected_node)
         manifest = {
             "apiVersion": "agents.x-k8s.io/v1beta1",
             "kind": "Sandbox",
             "metadata": {"name": sandbox_name, "namespace": namespace},
             "spec": {
                 "operatingMode": "Running",
-                "podTemplate": {
-                    "spec": {
-                        "restartPolicy": "Never",
-                        "containers": [container],
-                    }
-                },
+                "podTemplate": {"spec": pod_spec},
             },
         }
         self._kubectl(
@@ -307,6 +314,12 @@ class AgentSandboxAdapter:
             handle.meta["pod_uid"] = place.get("uid") or ""
             handle.meta["node_name"] = place.get("node_name") or ""
             handle.meta["node_ip"] = place.get("node_ip") or ""
+            handle.meta["expected_node"] = expected_node
+            verify_placement(
+                actual_node=str(place.get("node_name") or ""),
+                expected_node=expected_node,
+                platform=self.name,
+            )
             return handle
         except Exception:
             self.release(handle)

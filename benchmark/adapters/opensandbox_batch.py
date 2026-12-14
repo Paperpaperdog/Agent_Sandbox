@@ -121,6 +121,12 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         }
 
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
+        from benchmark.adapters.placement import (
+            qos_class,
+            resolve_workload_node,
+            verify_placement,
+        )
+
         sdk = self._load_sdk()
         image = str(config.get("image", "")).strip()
         if not image:
@@ -129,10 +135,14 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         command = self._container_command(config)
         namespace = str(config.get("namespace", self.namespace))
         self.namespace = namespace
+        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
         env = {
             "SWEPERF_DISABLE_INTERNAL_SLEEP": "1",
             **dict(config.get("container_env") or {}),
         }
+        # Match requests to limits so Batch lands Guaranteed like NP/AS (frozen
+        # cpu/memory contract unchanged). Default OS create was Burstable.
+        resource = {"cpu": cpu, "memory": memory}
         sandbox = sdk.SandboxSync.create(
             image,
             timeout=None,
@@ -143,7 +153,8 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                 "platform": self.name,
                 "digest_label": str(config.get("digest_label") or ""),
             },
-            resource={"cpu": cpu, "memory": memory},
+            resource=resource,
+            resource_requests=resource,
             entrypoint=list(command),
             connection_config=self._connection_config(),
             health_check_polling_interval=timedelta(
@@ -160,6 +171,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                 "transport": "opensandbox_sdk",
                 "backend": "batchsandbox",
                 "origin": "unknown",
+                "expected_node": expected_node,
                 "native_idle_policy": {
                     "idle_policy": "none",
                     "auto_suspend": False,
@@ -181,9 +193,29 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                 # Prefer host-side Batch pod cgroup; SDK guest metrics are secondary.
                 "resource_accounting_boundary": "opensandbox_batch_pod_cgroup_preferred",
                 "resource_limits": {"cpu": cpu, "memory": memory},
+                "resource_requests": {"cpu": cpu, "memory": memory},
+                "qos_class_expected": qos_class(resource, resource),
             },
         )
         self._capture_batch_resources(handle)
+        placements = dict(handle.meta.get("batchsandbox_pod_placements") or {})
+        actual_nodes = {
+            str((place or {}).get("node_name") or "")
+            for place in placements.values()
+        }
+        actual_nodes.discard("")
+        if len(actual_nodes) != 1:
+            raise RuntimeError(
+                f"opensandbox_batch expected single worker placement on "
+                f"{expected_node!r}; got nodes={sorted(actual_nodes)!r}. "
+                "Run placement_preflight --apply-batch-template before the matrix "
+                "(default OS template tolerates control-plane via operator=Exists)."
+            )
+        actual = next(iter(actual_nodes))
+        verify_placement(
+            actual_node=actual, expected_node=expected_node, platform=self.name
+        )
+        handle.meta["node_name"] = actual
         self._capture_deployed_versions(
             handle,
             deployments=("opensandbox-server", "opensandbox-controller-manager"),
