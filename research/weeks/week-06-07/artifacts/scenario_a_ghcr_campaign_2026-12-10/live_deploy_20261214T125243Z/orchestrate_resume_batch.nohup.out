@@ -1,0 +1,317 @@
+2026-12-14T14:18:42+01:00 phase=resume_from_batch CP=10.158.28.1 job=4385937
+2026-12-14T14:18:43+01:00 phase=opensandbox_batch_install
+Using existing clone at /root/sandbox-platforms/OpenSandbox
+From https://github.com/opensandbox-group/OpenSandbox
+ * tag                   release-1.3.0 -> FETCH_HEAD
+HEAD is now at 8408f65fb feat(execd): add opt-in cgroup v2 group QoS isolation (#3187)
+OpenSandbox source: 8408f65fbee36f6ffc04f04569ecb8cb3164983f (requested release-1.3.0)
+Building umbrella chart dependencies...
+Hang tight while we grab the latest from your chart repositories...
+...Successfully got an update from the "cilium" chart repository
+Update Complete. ⎈Happy Helming!⎈
+Saving 6 charts
+Deleting outdated charts
+Applying OpenSandbox umbrella chart...
+namespace/opensandbox-system unchanged
+namespace/opensandbox-dataplane unchanged
+serviceaccount/opensandbox-controller-manager unchanged
+serviceaccount/opensandbox-server unchanged
+configmap/feature-flags unchanged
+configmap/opensandbox-server-config unchanged
+customresourcedefinition.apiextensions.k8s.io/batchsandboxes.sandbox.opensandbox.io unchanged
+customresourcedefinition.apiextensions.k8s.io/pools.sandbox.opensandbox.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.opensandbox.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxpools.sandbox.fast.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxes.sandbox.fast.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.fast.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxtemplates.sandbox.fast.io unchanged
+clusterrole.rbac.authorization.k8s.io/batchsandbox-admin-role unchanged
+clusterrole.rbac.authorization.k8s.io/pool-admin-role unchanged
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-admin-role unchanged
+clusterrole.rbac.authorization.k8s.io/batchsandbox-editor-role unchanged
+clusterrole.rbac.authorization.k8s.io/pool-editor-role unchanged
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-editor-role unchanged
+clusterrole.rbac.authorization.k8s.io/batchsandbox-viewer-role unchanged
+clusterrole.rbac.authorization.k8s.io/pool-viewer-role unchanged
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-viewer-role unchanged
+clusterrole.rbac.authorization.k8s.io/opensandbox-manager-role unchanged
+clusterrole.rbac.authorization.k8s.io/opensandbox-server-role unchanged
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-manager-role unchanged
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-server-rolebinding unchanged
+role.rbac.authorization.k8s.io/opensandbox-leader-election-role unchanged
+rolebinding.rbac.authorization.k8s.io/opensandbox-leader-election-role unchanged
+service/opensandbox-server unchanged
+deployment.apps/opensandbox-controller-manager unchanged
+deployment.apps/opensandbox-server unchanged
+Installing ingress gateway...
+Release "opensandbox-gateway" has been upgraded. Happy Helming!
+NAME: opensandbox-gateway
+LAST DEPLOYED: Mon Dec 14 14:18:45 2026
+NAMESPACE: opensandbox-system
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+
+Generated/using API key (save it):
+ad6356947b92c8f936ccff2cf4e36e8cac92d2eefa47c75b7a63c50322e8c72
+
+Updated api_key in /tmp/tmp.PB12aEVUYX
+configmap/opensandbox-server-config configured
+deployment.apps/opensandbox-server restarted
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "opensandbox-server" successfully rolled out
+
+Pods in opensandbox-system:
+NAME                                              READY   STATUS    RESTARTS   AGE
+opensandbox-controller-manager-56ccf77b69-fcds4   1/1     Running   0          107s
+opensandbox-ingress-gateway-5cb889754d-9p5cf      1/1     Running   0          106s
+opensandbox-ingress-gateway-5cb889754d-xjtng      1/1     Running   0          106s
+opensandbox-server-86b9f88f55-qlxv5               1/1     Running   0          11s
+
+CRDs:
+batchsandboxes.sandbox.opensandbox.io         2026-12-14T13:17:10Z
+pools.sandbox.opensandbox.io                  2026-12-14T13:17:10Z
+sandboxclaims.extensions.agents.x-k8s.io      2026-12-14T13:16:55Z
+sandboxes.agents.x-k8s.io                     2026-12-14T13:16:55Z
+sandboxes.sandbox.fast.io                     2026-12-14T13:17:10Z
+sandboxpools.sandbox.fast.io                  2026-12-14T13:17:10Z
+sandboxsnapshots.sandbox.fast.io              2026-12-14T13:17:10Z
+sandboxsnapshots.sandbox.opensandbox.io       2026-12-14T13:17:10Z
+sandboxtemplates.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+sandboxtemplates.sandbox.fast.io              2026-12-14T13:17:10Z
+sandboxwarmpools.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+
+Next:
+  kubectl port-forward svc/opensandbox-server -n opensandbox-system 8080:80 &
+  curl http://localhost:8080/health
+  export OPEN_SANDBOX_API_KEY=ad6356947b92c8f936ccff2cf4e36e8cac92d2eefa47c75b7a63c50322e8c72
+  python3 examples/first_sandbox.py
+{"status":"healthy"}NAME                                              READY   STATUS    RESTARTS   AGE
+opensandbox-controller-manager-56ccf77b69-fcds4   1/1     Running   0          112s
+opensandbox-ingress-gateway-5cb889754d-9p5cf      1/1     Running   0          111s
+opensandbox-ingress-gateway-5cb889754d-xjtng      1/1     Running   0          111s
+opensandbox-server-86b9f88f55-qlxv5               1/1     Running   0          16s
+batchsandboxes.sandbox.opensandbox.io         2026-12-14T13:17:10Z
+pools.sandbox.opensandbox.io                  2026-12-14T13:17:10Z
+sandboxsnapshots.sandbox.opensandbox.io       2026-12-14T13:17:10Z
+2026-12-14T14:19:02+01:00 phase=opensandbox_batch_install_ok
+2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+sandbox.agents.x-k8s.io/hello created
+hello_phase= poll=1
+hello_phase= poll=2
+hello_phase= poll=3
+hello_phase= poll=4
+hello_phase= poll=5
+hello_phase= poll=6
+hello_phase= poll=7
+hello_phase= poll=8
+hello_phase= poll=9
+hello_phase= poll=10
+hello_phase= poll=11
+hello_phase= poll=12
+hello_phase= poll=13
+hello_phase= poll=14
+hello_phase= poll=15
+hello_phase= poll=16
+hello_phase= poll=17
+hello_phase= poll=18
+hello_phase= poll=19
+hello_phase= poll=20
+hello_phase= poll=21
+hello_phase= poll=22
+hello_phase= poll=23
+hello_phase= poll=24
+hello_phase= poll=25
+hello_phase= poll=26
+hello_phase= poll=27
+hello_phase= poll=28
+hello_phase= poll=29
+hello_phase= poll=30
+hello_phase= poll=31
+hello_phase= poll=32
+hello_phase= poll=33
+hello_phase= poll=34
+hello_phase= poll=35
+hello_phase= poll=36
+hello_phase= poll=37
+hello_phase= poll=38
+hello_phase= poll=39
+hello_phase= poll=40
+hello_phase= poll=41
+hello_phase= poll=42
+hello_phase= poll=43
+hello_phase= poll=44
+hello_phase= poll=45
+hello_phase= poll=46
+hello_phase= poll=47
+hello_phase= poll=48
+hello_phase= poll=49
+hello_phase= poll=50
+hello_phase= poll=51
+hello_phase= poll=52
+hello_phase= poll=53
+hello_phase= poll=54
+hello_phase= poll=55
+hello_phase= poll=56
+hello_phase= poll=57
+hello_phase= poll=58
+hello_phase= poll=59
+hello_phase= poll=60
+POD=hello
+smoke_ok
+sandbox.agents.x-k8s.io "hello" deleted from agent-sandbox-demo namespace
+2026-12-14T14:24:05+01:00 phase=agent_sandbox_smoke_ok
+2026-12-14T14:24:05+01:00 phase=matrix_agent_sandbox out=results/scenario_a_as_validation_20261214T132405Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T132405Z
+/root/.venv-py314/bin/python3
+Python 3.14.11
+{
+  "phase": "validation",
+  "repeats": 1,
+  "config": "/root/Agent_Sandbox/benchmark/configs/scenario_a_ghcr_status_api.yaml",
+  "config_sha256": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162",
+  "git_sha": "2b5ec12ab2322cae7fec5267198517cb610af7d6",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "started_utc": "2026-12-14T13:24:05Z",
+  "hostname": "virtual-158-28-1",
+  "kubeconfig": "/etc/kubernetes/admin.conf",
+  "preserve_dir": "/root/preserve/matrix_agent_sandbox_20261214T132405Z",
+  "require_preserve": true,
+  "platforms": [
+    "agent_sandbox"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "workload_variant": "ghcr_status_api",
+  "dry_run": false,
+  "stop_on_fail": true,
+  "campaign_id": "scenario_a_as_validation_20261214T132405Z",
+  "validation_gate_report": null,
+  "approve_repeats": false,
+  "kubectl_version_json": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:12:06Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"emulationMajor\": \"1\",\n    \"emulationMinor\": \"36\",\n    \"minCompatibilityMajor\": \"1\",\n    \"minCompatibilityMinor\": \"35\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:09:09Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  }\n}\n"
+}
+=== 13:24:05Z START agent_sandbox reference session=1 -> /root/Agent_Sandbox/results/scenario_a_as_validation_20261214T132405Z/agent_sandbox_reference_s1 ===
+{
+  "verdict": "FAIL",
+  "reasons": [
+    "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+    "verify_count_reference_expected_4_got_0",
+    "ordering_terminal_count_expected_4_got_0",
+    "ordering_post_replay_verify_count_expected_4_got_0",
+    "release_event_missing",
+    "lifecycle_observe_missing",
+    "resource_sample_missing",
+    "trace_sha256_verify_missing"
+  ],
+  "checks": {
+    "workload_correctness": {
+      "ok": false,
+      "workload_success": false,
+      "run_success": false,
+      "issues": [
+        "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+        "verify_count_reference_expected_4_got_0",
+        "ordering_terminal_count_expected_4_got_0",
+        "ordering_post_replay_verify_count_expected_4_got_0"
+      ]
+    },
+    "measurement_completeness": {
+      "ok": false,
+      "issues": [
+        "lifecycle_observe_missing",
+        "resource_sample_missing",
+        "trace_sha256_verify_missing"
+      ]
+    },
+    "workload_success": false,
+    "run_success": false,
+    "run_failure": true,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [],
+    "verify_count": 0,
+    "lifecycle_observe_count": 0,
+    "resource_sample_count": 0,
+    "trace_sha256_verify": 0,
+    "release_count": 0,
+    "exit_code": 1
+  }
+}
+=== 13:27:06Z END agent_sandbox reference session=1 run_rc=1 accept_rc=11 ===
+PRESERVED agent_sandbox_reference_s1 -> /root/preserve/matrix_agent_sandbox_20261214T132405Z
+STOPPING: acceptance verdict not PASS (rc=11); investigate before continuing
+{
+  "finished_utc": "2026-12-14T13:27:06Z",
+  "campaign": "scenario_a_as_validation_20261214T132405Z",
+  "phase": "validation",
+  "runs": [
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_as_validation_20261214T132405Z/agent_sandbox_reference_s1",
+      "exit_code": 1,
+      "acceptance": {
+        "verdict": "FAIL",
+        "reasons": [
+          "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+          "verify_count_reference_expected_4_got_0",
+          "ordering_terminal_count_expected_4_got_0",
+          "ordering_post_replay_verify_count_expected_4_got_0",
+          "release_event_missing",
+          "lifecycle_observe_missing",
+          "resource_sample_missing",
+          "trace_sha256_verify_missing"
+        ],
+        "checks": {
+          "workload_correctness": {
+            "ok": false,
+            "workload_success": false,
+            "run_success": false,
+            "issues": [
+              "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+              "verify_count_reference_expected_4_got_0",
+              "ordering_terminal_count_expected_4_got_0",
+              "ordering_post_replay_verify_count_expected_4_got_0"
+            ]
+          },
+          "measurement_completeness": {
+            "ok": false,
+            "issues": [
+              "lifecycle_observe_missing",
+              "resource_sample_missing",
+              "trace_sha256_verify_missing"
+            ]
+          },
+          "workload_success": false,
+          "run_success": false,
+          "run_failure": true,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [],
+          "verify_count": 0,
+          "lifecycle_observe_count": 0,
+          "resource_sample_count": 0,
+          "trace_sha256_verify": 0,
+          "release_count": 0,
+          "exit_code": 1
+        }
+      }
+    }
+  ],
+  "verdict_counts": {
+    "PASS": 0,
+    "FAIL": 1,
+    "BLOCKED": 0
+  },
+  "gate_pass": false
+}
+Wrote /root/Agent_Sandbox/results/scenario_a_as_validation_20261214T132405Z/validation_gate.json gate_pass= False

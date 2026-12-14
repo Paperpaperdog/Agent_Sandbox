@@ -1,0 +1,41 @@
+Applying Agent Sandbox manifest...
+namespace/agent-sandbox-system created
+customresourcedefinition.apiextensions.k8s.io/sandboxclaims.extensions.agents.x-k8s.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxes.agents.x-k8s.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxtemplates.extensions.agents.x-k8s.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxwarmpools.extensions.agents.x-k8s.io created
+serviceaccount/agent-sandbox-controller created
+clusterrole.rbac.authorization.k8s.io/agent-sandbox-controller created
+clusterrole.rbac.authorization.k8s.io/agent-sandbox-controller-extensions created
+clusterrolebinding.rbac.authorization.k8s.io/agent-sandbox-controller created
+clusterrolebinding.rbac.authorization.k8s.io/agent-sandbox-controller-extensions created
+service/agent-sandbox-controller created
+deployment.apps/agent-sandbox-controller created
+Waiting for controller rollout...
+Waiting for deployment "agent-sandbox-controller" rollout to finish: 0 of 1 updated replicas are available...
+deployment "agent-sandbox-controller" successfully rolled out
+
+CRDs:
+sandboxclaims.extensions.agents.x-k8s.io      2026-12-14T13:16:55Z
+sandboxes.agents.x-k8s.io                     2026-12-14T13:16:55Z
+sandboxtemplates.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+sandboxwarmpools.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+
+Deployments:
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE
+agent-sandbox-controller   1/1     1            1           3s
+
+Pods:
+NAME                                        READY   STATUS    RESTARTS   AGE
+agent-sandbox-controller-5686b69544-4m9qb   1/1     Running   0          3s
+
+Demo namespace (optional):
+namespace/agent-sandbox-demo created
+Done. Apply examples/hello-sandbox.yaml next.
+namespace/benchmark created
+NAME                                        READY   STATUS    RESTARTS   AGE
+agent-sandbox-controller-5686b69544-4m9qb   1/1     Running   0          5s
+sandboxclaims.extensions.agents.x-k8s.io      2026-12-14T13:16:55Z
+sandboxes.agents.x-k8s.io                     2026-12-14T13:16:55Z
+sandboxtemplates.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+sandboxwarmpools.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z

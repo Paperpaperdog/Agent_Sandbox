@@ -63,9 +63,11 @@ import re, sys
 path, key = sys.argv[1], sys.argv[2]
 text = open(path, encoding="utf-8").read()
 # Match api_key = "..." inside the embedded config blob.
+# Use a callable so hex API keys starting with digits cannot be parsed as
+# backreferences (e.g. key "19ab..." turned \1{key} into group 19).
 new, n = re.subn(
     r'(api_key\s*=\s*")[^"]*(")',
-    rf'\1{key}\2',
+    lambda m: m.group(1) + key + m.group(2),
     text,
     count=1,
 )

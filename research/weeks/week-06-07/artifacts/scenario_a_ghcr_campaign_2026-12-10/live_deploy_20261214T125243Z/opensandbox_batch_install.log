@@ -1,0 +1,98 @@
+Using existing clone at /root/sandbox-platforms/OpenSandbox
+From https://github.com/opensandbox-group/OpenSandbox
+ * tag                   release-1.3.0 -> FETCH_HEAD
+HEAD is now at 8408f65fb feat(execd): add opt-in cgroup v2 group QoS isolation (#3187)
+OpenSandbox source: 8408f65fbee36f6ffc04f04569ecb8cb3164983f (requested release-1.3.0)
+Building umbrella chart dependencies...
+Hang tight while we grab the latest from your chart repositories...
+...Successfully got an update from the "cilium" chart repository
+Update Complete. ⎈Happy Helming!⎈
+Saving 6 charts
+Deleting outdated charts
+Applying OpenSandbox umbrella chart...
+namespace/opensandbox-system unchanged
+namespace/opensandbox-dataplane unchanged
+serviceaccount/opensandbox-controller-manager unchanged
+serviceaccount/opensandbox-server unchanged
+configmap/feature-flags unchanged
+configmap/opensandbox-server-config unchanged
+customresourcedefinition.apiextensions.k8s.io/batchsandboxes.sandbox.opensandbox.io unchanged
+customresourcedefinition.apiextensions.k8s.io/pools.sandbox.opensandbox.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.opensandbox.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxpools.sandbox.fast.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxes.sandbox.fast.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.fast.io unchanged
+customresourcedefinition.apiextensions.k8s.io/sandboxtemplates.sandbox.fast.io unchanged
+clusterrole.rbac.authorization.k8s.io/batchsandbox-admin-role unchanged
+clusterrole.rbac.authorization.k8s.io/pool-admin-role unchanged
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-admin-role unchanged
+clusterrole.rbac.authorization.k8s.io/batchsandbox-editor-role unchanged
+clusterrole.rbac.authorization.k8s.io/pool-editor-role unchanged
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-editor-role unchanged
+clusterrole.rbac.authorization.k8s.io/batchsandbox-viewer-role unchanged
+clusterrole.rbac.authorization.k8s.io/pool-viewer-role unchanged
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-viewer-role unchanged
+clusterrole.rbac.authorization.k8s.io/opensandbox-manager-role unchanged
+clusterrole.rbac.authorization.k8s.io/opensandbox-server-role unchanged
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-manager-role unchanged
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-server-rolebinding unchanged
+role.rbac.authorization.k8s.io/opensandbox-leader-election-role unchanged
+rolebinding.rbac.authorization.k8s.io/opensandbox-leader-election-role unchanged
+service/opensandbox-server unchanged
+deployment.apps/opensandbox-controller-manager unchanged
+deployment.apps/opensandbox-server unchanged
+Installing ingress gateway...
+Release "opensandbox-gateway" has been upgraded. Happy Helming!
+NAME: opensandbox-gateway
+LAST DEPLOYED: Mon Dec 14 14:18:45 2026
+NAMESPACE: opensandbox-system
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+
+Generated/using API key (save it):
+ad6356947b92c8f936ccff2cf4e36e8cac92d2eefa47c75b7a63c50322e8c72
+
+Updated api_key in /tmp/tmp.PB12aEVUYX
+configmap/opensandbox-server-config configured
+deployment.apps/opensandbox-server restarted
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "opensandbox-server" successfully rolled out
+
+Pods in opensandbox-system:
+NAME                                              READY   STATUS    RESTARTS   AGE
+opensandbox-controller-manager-56ccf77b69-fcds4   1/1     Running   0          107s
+opensandbox-ingress-gateway-5cb889754d-9p5cf      1/1     Running   0          106s
+opensandbox-ingress-gateway-5cb889754d-xjtng      1/1     Running   0          106s
+opensandbox-server-86b9f88f55-qlxv5               1/1     Running   0          11s
+
+CRDs:
+batchsandboxes.sandbox.opensandbox.io         2026-12-14T13:17:10Z
+pools.sandbox.opensandbox.io                  2026-12-14T13:17:10Z
+sandboxclaims.extensions.agents.x-k8s.io      2026-12-14T13:16:55Z
+sandboxes.agents.x-k8s.io                     2026-12-14T13:16:55Z
+sandboxes.sandbox.fast.io                     2026-12-14T13:17:10Z
+sandboxpools.sandbox.fast.io                  2026-12-14T13:17:10Z
+sandboxsnapshots.sandbox.fast.io              2026-12-14T13:17:10Z
+sandboxsnapshots.sandbox.opensandbox.io       2026-12-14T13:17:10Z
+sandboxtemplates.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+sandboxtemplates.sandbox.fast.io              2026-12-14T13:17:10Z
+sandboxwarmpools.extensions.agents.x-k8s.io   2026-12-14T13:16:55Z
+
+Next:
+  kubectl port-forward svc/opensandbox-server -n opensandbox-system 8080:80 &
+  curl http://localhost:8080/health
+  export OPEN_SANDBOX_API_KEY=ad6356947b92c8f936ccff2cf4e36e8cac92d2eefa47c75b7a63c50322e8c72
+  python3 examples/first_sandbox.py
+{"status":"healthy"}NAME                                              READY   STATUS    RESTARTS   AGE
+opensandbox-controller-manager-56ccf77b69-fcds4   1/1     Running   0          112s
+opensandbox-ingress-gateway-5cb889754d-9p5cf      1/1     Running   0          111s
+opensandbox-ingress-gateway-5cb889754d-xjtng      1/1     Running   0          111s
+opensandbox-server-86b9f88f55-qlxv5               1/1     Running   0          16s
+batchsandboxes.sandbox.opensandbox.io         2026-12-14T13:17:10Z
+pools.sandbox.opensandbox.io                  2026-12-14T13:17:10Z
+sandboxsnapshots.sandbox.opensandbox.io       2026-12-14T13:17:10Z

@@ -1,9 +1,9 @@
 [g5k]
 site = "rennes"
 cluster = "paradoxe"
-duration = "04:00:00"
+duration = "08:00:00"
 number_servers = 1
-suffix = "03"
+suffix = "14"
 
 [vm]
 image = "/home/bjin/images/debian13-k8s-large.qcow2"

@@ -1,0 +1,102 @@
+# Truncated for git
+2026-12-14T14:16:17+01:00 phase=resume_from_unittest CP=10.158.28.1 W=10.158.28.2 job=4385937
+2026-12-14T14:16:17+01:00 phase=rsync_tip_refresh
+2026-12-14T14:16:18+01:00 phase=cp_python314_unittest
+Python 3.14.11
+test_blocked_missing_events (test_acceptance.AcceptanceTests.test_blocked_missing_events) ... ok
+test_blocked_missing_measurement_evidence (test_acceptance.AcceptanceTests.test_blocked_missing_measurement_evidence) ... ok
+test_blocked_missing_physical_evidence (test_acceptance.AcceptanceTests.test_blocked_missing_physical_evidence) ... ok
+test_blocked_missing_trace_evidence (test_acceptance.AcceptanceTests.test_blocked_missing_trace_evidence) ... ok
+test_blocked_when_idle_coverage_fields_are_present_but_invalid (test_acceptance.AcceptanceTests.test_blocked_when_idle_coverage_fields_are_present_but_invalid) ... ok
+test_blocked_when_resource_samples_lack_usable_values (test_acceptance.AcceptanceTests.test_blocked_when_resource_samples_lack_usable_values) ... ok
+test_evaluate_run_dir_reads_files (test_acceptance.AcceptanceTests.test_evaluate_run_dir_reads_files) ... ok
+test_explicit_suspend_resume_requires_suspend_events (test_acceptance.AcceptanceTests.test_explicit_suspend_resume_requires_suspend_events) ... ok
+test_fail_assertion (test_acceptance.AcceptanceTests.test_fail_assertion) ... ok
+test_fail_cleanup_logical (test_acceptance.AcceptanceTests.test_fail_cleanup_logical) ... ok
+test_fail_empty_assertion_results (test_acceptance.AcceptanceTests.test_fail_empty_assertion_results) ... ok
+test_fail_incomplete_logs_nonzero_exit (test_acceptance.AcceptanceTests.test_fail_incomplete_logs_nonzero_exit) ... ok
+test_fail_wrong_completed_step (test_acceptance.AcceptanceTests.test_fail_wrong_completed_step) ... ok
+test_idle_requires_raw_samples_and_latency_metrics (test_acceptance.AcceptanceTests.test_idle_requires_raw_samples_and_latency_metrics) ... ok
+test_matrix_combo_expansion (test_acceptance.AcceptanceTests.test_matrix_combo_expansion) ... ok
+test_pass_reference (test_acceptance.AcceptanceTests.test_pass_reference) ... ok
+test_build_gate_document_from_matrix_report (test_acceptance.GateTests.test_build_gate_document_from_matrix_report) ... ok
+test_full_campaign_gate_requires_five_platforms (test_acceptance.GateTests.test_full_campaign_gate_requires_five_platforms) ... ok
+test_gate_requires_ten_cell_pass_and_matching_provenance (test_acceptance.GateTests.test_gate_requires_ten_cell_pass_and_matching_provenance) ... ok
+test_partial_gate_does_not_authorize_full_campaign (test_acceptance.GateTests.test_partial_gate_does_not_authorize_full_campaign) ... ok
+test_pilot_refuses_without_gate_report (test_acceptance.MatrixScriptGateTests.test_pilot_refuses_without_gate_report) ... ok
+test_validation_phase_refuses_multiple_repeats (test_acceptance.MatrixScriptGateTests.test_validation_phase_refuses_multiple_repeats) ... ok
+test_acquire_creates_digest_pinned_sandbox_with_replay_env (test_agent_sandbox.AgentSandboxAdapterTests.test_acquire_creates_digest_pinned_sandbox_with_replay_env) ... ok
+test_execute_range_posts_json_and_returns_job_handle (test_agent_sandbox.AgentSandboxAdapterTests.test_execute_range_posts_json_and_returns_job_handle) ... ok
+test_in_sandbox_verifier_returns_json_without_formatting_exception (test_agent_sandbox.AgentSandboxAdapterTests.test_in_sandbox_verifier_returns_json_without_formatting_exception) ... ok
+test_pod_discovery_uses_selector_from_sandbox_status (test_agent_sandbox.AgentSandboxAdapterTests.test_pod_discovery_uses_selector_from_sandbox_status) ... ok
+test_release_probes_cgroup_and_does_not_equate_pod_notfound (test_agent_sandbox.AgentSandboxAdapterTests.test_release_probes_cgroup_and_does_not_equate_pod_notfound) ... ok
+test_release_ssh_failure_does_not_claim_physical_reclaim (test_agent_sandbox.AgentSandboxAdapterTests.test_release_ssh_failure_does_not_claim_physical_reclaim) ... ok
+test_resource_sampling_forwards_explicit_kubeconfig (test_agent_sandbox.AgentSandboxAdapterTests.test_resource_sampling_forwards_explicit_kubeconfig) ... ok
+test_resource_sampling_uses_backing_pod_cgroup_counters (test_agent_sandbox.AgentSandboxAdapterTests.test_resource_sampling_uses_backing_pod_cgroup_counters) ... ok
+test_terminal_status_accepts_zero_exit_and_full_step_progress (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_accepts_zero_exit_and_full_step_progress) ... ok
+test_terminal_status_fails_closed_without_log_summary (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_fails_closed_without_log_summary) ... ok
+test_terminal_status_fails_when_replay_command_exit_code_is_nonzero (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_fails_when_replay_command_exit_code_is_nonzero) ... ok
+test_terminal_status_prefers_structured_api_result (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_prefers_structured_api_result) ... ok
+test_c1_detects_missing_edit_file (test_django_11099_verifier.VerifierTests.test_c1_detects_missing_edit_file) ... ok
+test_c1_good (test_django_11099_verifier.VerifierTests.test_c1_good) ... ok
+...
+Applying OpenSandbox umbrella chart...
+Warning: resource namespaces/opensandbox-system is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+namespace/opensandbox-system configured
+namespace/opensandbox-dataplane created
+serviceaccount/opensandbox-controller-manager created
+serviceaccount/opensandbox-server created
+configmap/feature-flags created
+configmap/opensandbox-server-config created
+customresourcedefinition.apiextensions.k8s.io/batchsandboxes.sandbox.opensandbox.io created
+customresourcedefinition.apiextensions.k8s.io/pools.sandbox.opensandbox.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.opensandbox.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxpools.sandbox.fast.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxes.sandbox.fast.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.fast.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxtemplates.sandbox.fast.io created
+clusterrole.rbac.authorization.k8s.io/batchsandbox-admin-role created
+clusterrole.rbac.authorization.k8s.io/pool-admin-role created
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-admin-role created
+clusterrole.rbac.authorization.k8s.io/batchsandbox-editor-role created
+clusterrole.rbac.authorization.k8s.io/pool-editor-role created
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-editor-role created
+clusterrole.rbac.authorization.k8s.io/batchsandbox-viewer-role created
+clusterrole.rbac.authorization.k8s.io/pool-viewer-role created
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-viewer-role created
+clusterrole.rbac.authorization.k8s.io/opensandbox-manager-role created
+clusterrole.rbac.authorization.k8s.io/opensandbox-server-role created
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-manager-role created
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-server-rolebinding created
+role.rbac.authorization.k8s.io/opensandbox-leader-election-role created
+rolebinding.rbac.authorization.k8s.io/opensandbox-leader-election-role created
+service/opensandbox-server created
+deployment.apps/opensandbox-controller-manager created
+deployment.apps/opensandbox-server created
+Installing ingress gateway...
+Release "opensandbox-gateway" does not exist. Installing it now.
+NAME: opensandbox-gateway
+LAST DEPLOYED: Mon Dec 14 14:17:10 2026
+NAMESPACE: opensandbox-system
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+
+Generated/using API key (save it):
+9e6eb5625f5a5d555e3a10856908e418e41cfa8dad2c0e0a22cfd0995feaaea1
+
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+  File "/usr/lib/python3.13/re/__init__.py", line 238, in subn
+    return _compile(pattern, flags).subn(repl, string, count)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/re/__init__.py", line 377, in _compile_template
+    return _sre.template(pattern, _parser.parse_template(repl, pattern))
+                                  ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/re/_parser.py", line 1070, in parse_template
+    addgroup(int(this[1:]), len(this) - 1)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/re/_parser.py", line 1015, in addgroup
+    raise s.error("invalid group reference %d" % index, pos)
+re.PatternError: invalid group reference 19 at position 1

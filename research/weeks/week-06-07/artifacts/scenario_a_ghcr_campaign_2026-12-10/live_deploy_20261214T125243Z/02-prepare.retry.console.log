@@ -1,0 +1,22 @@
+Generating public/private ed25519 key pair.
+Your identification has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation
+Your public key has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation.pub
+The key fingerprint is:
+SHA256:T2GHq/WDbbCT45g1Qc4apIv7a7+ZGZOwybcBFZif6ho scenario-a-enoslib-reservation-20261214T125929Z
+The key's randomart image is:
++--[ED25519 256]--+
+|       o.        |
+|      o  . .     |
+|       .o.= .    |
+|       +o= +     |
+|      +.S O      |
+|     o.* O O     |
+|    E.= O X =    |
+|     oo. & = .   |
+|    o+ooX..      |
++----[SHA256]-----+
+virtual-158-28-1
+virtual-158-28-2
+Waiting briefly for SSH/kubeconfig settle...
+Your Management Cluster Control Plane is 10.158.28.1
+Inter-node SSH uses reservation-scoped key: /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation

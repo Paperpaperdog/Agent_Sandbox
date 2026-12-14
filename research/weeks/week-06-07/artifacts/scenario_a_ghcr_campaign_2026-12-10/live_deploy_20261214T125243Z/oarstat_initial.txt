@@ -1,0 +1,30 @@
+id: 4385937
+    array_id = 4385937
+    array_index = 1
+    name = rennes-paradoxe-bjin-00
+    project = infres
+    owner = bjin
+    state = Launching
+    wanted_resources = -l "{((cluster='paradoxe') AND type = 'default') AND production = 'NO'}/host=1+{type='subnet'}/slash_22=1,walltime=8:0:0" 
+    types = origin=enoslib_g5k, monitor=prom_.*default_metrics
+    dependencies = 
+    assigned_resources = 4027+11278+11279+11280+11281+11282+11283+11284+11285+11286+11287+11288+11289+11290+11291+11292+11293+11294+11295+11296+11297+11298+11299+11300+11301+11302+11303+11304+11305+11306+11307+11308+11309+11310+11311+11312+11313+11314+11315+11316+11317+11318+11319+11320+11321+11322+11323+11324+11325+11326+11327+11328+11329
+    assigned_hostnames = paradoxe-37.rennes.grid5000.fr
+    queue = default
+    command = ./oarapi.subscript.W9a1T
+    launching_directory = /home/bjin
+    stdout_file = OAR.rennes-paradoxe-bjin-00.4385937.stdout
+    stderr_file = OAR.rennes-paradoxe-bjin-00.4385937.stderr
+    type = PASSIVE
+    properties = maintenance = 'NO'
+    reservation = None
+    walltime = 8:0:0
+    submission_time = 2026-12-14 13:53:31
+    start_time = 2026-12-14 13:53:32
+    cpuset_name = bjin_4385937
+    initial_request = oarsub --resource={cluster='paradoxe'}/nodes=1+slash_22=1,walltime=08:00:00 --queue=default --type=origin=enoslib_g5k --name=rennes-paradoxe-bjin-00 ./oarapi.subscript.W9a1T
+    message = FIFO scheduling OK
+    scheduled_start = 2026-12-14 13:53:32
+    resubmit_job_id = 0
+    events = 
+

@@ -1,0 +1,49 @@
+2026-12-14T13:59:45+01:00 phase=start git_sha=2b5ec12ab2322cae7fec5267198517cb610af7d6 job=4385937 platforms=agent_sandbox,opensandbox_batch
+2026-12-14T13:59:45+01:00 phase=wait_enoslib_deploy
+2026-12-14T13:59:45+01:00 deploy.exit=0 oar_state=Running
+MISSING poll=1
+2026-12-14T13:59:45+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2
+2026-12-14T13:59:46+01:00 phase=preserve_probe
+2026-12-14T13:59:46+01:00 phase=preserve_probe_ok path=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z
+2026-12-14T13:59:46+01:00 phase=rsync_tip
+TREE=2b5ec12ab2322cae7fec5267198517cb610af7d6
+2026-12-14T13:59:49+01:00 phase=rsync_ok
+2026-12-14T13:59:49+01:00 phase=cp_python314_unittest
+downloading uv 0.13.15 x86_64-unknown-linux-gnu
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+Downloading cpython-3.14.11-linux-x86_64-gnu (download) (31.2MiB)
+ Downloaded cpython-3.14.11-linux-x86_64-gnu (download)
+Installed Python 3.14.11 in 715ms
+ + cpython-3.14.11-linux-x86_64-gnu (python3.14)
+Using CPython 3.14.11
+Creating virtual environment at: /root/.venv-py314
+Activate with: source /root/.venv-py314/bin/activate
+Using Python 3.14.11 environment at: /root/.venv-py314
+Resolved 18 packages in 494ms
+Downloading pydantic-core (2.2MiB)
+ Downloaded pydantic-core
+Prepared 18 packages in 186ms
+Installed 18 packages in 9ms
+ + annotated-types==0.6.0
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + certifi==2026.11.20
+ + h11==0.16.0
+ + httpcore==1.0.9
+ + httpx==0.29.0
+ + httpx-sse==0.4.3
+ + idna==3.21
+ + opensandbox==1.3.0
+ + opentelemetry-api==1.46.1
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + python-dateutil==2.9.0.post0
+ + pyyaml==6.0.3
+ + six==1.17.0
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+tee: /root/preserve/python_version.txt: No such file or directory
+Python 3.14.11

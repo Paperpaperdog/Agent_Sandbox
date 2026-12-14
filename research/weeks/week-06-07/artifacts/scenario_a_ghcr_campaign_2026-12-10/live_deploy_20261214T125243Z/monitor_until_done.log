@@ -1,0 +1,25 @@
+2026-12-14T14:19:57+01:00 monitor_start
+2026-12-14T14:19:57+01:00 heartbeat 2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+2026-12-14T14:20:57+01:00 heartbeat 2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+2026-12-14T14:21:57+01:00 heartbeat 2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+2026-12-14T14:22:57+01:00 heartbeat 2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+2026-12-14T14:23:57+01:00 heartbeat 2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+2026-12-14T14:24:57+01:00 heartbeat 2026-12-14T14:24:05+01:00 phase=matrix_agent_sandbox out=results/scenario_a_as_validation_20261214T132405Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T132405Z
+2026-12-14T14:25:57+01:00 heartbeat 2026-12-14T14:24:05+01:00 phase=matrix_agent_sandbox out=results/scenario_a_as_validation_20261214T132405Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T132405Z
+2026-12-14T14:26:57+01:00 heartbeat 2026-12-14T14:24:05+01:00 phase=matrix_agent_sandbox out=results/scenario_a_as_validation_20261214T132405Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T132405Z
+2026-12-14T14:28:07+01:00 orch_dead_no_status last_phases:
+2026-12-14T14:16:17+01:00 phase=resume_from_unittest CP=10.158.28.1 W=10.158.28.2 job=4385937
+2026-12-14T14:16:17+01:00 phase=rsync_tip_refresh
+2026-12-14T14:16:18+01:00 phase=cp_python314_unittest
+2026-12-14T14:16:19+01:00 phase=cp_unittest_ok
+2026-12-14T14:16:20+01:00 phase=preflight
+2026-12-14T14:16:54+01:00 phase=preflight_done
+2026-12-14T14:16:54+01:00 phase=agent_sandbox_install
+2026-12-14T14:17:00+01:00 phase=agent_sandbox_install_ok
+2026-12-14T14:17:00+01:00 phase=opensandbox_batch_install
+2026-12-14T14:18:42+01:00 phase=resume_from_batch CP=10.158.28.1 job=4385937
+2026-12-14T14:18:43+01:00 phase=opensandbox_batch_install
+2026-12-14T14:19:02+01:00 phase=opensandbox_batch_install_ok
+2026-12-14T14:19:02+01:00 phase=agent_sandbox_smoke
+2026-12-14T14:24:05+01:00 phase=agent_sandbox_smoke_ok
+2026-12-14T14:24:05+01:00 phase=matrix_agent_sandbox out=results/scenario_a_as_validation_20261214T132405Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T132405Z

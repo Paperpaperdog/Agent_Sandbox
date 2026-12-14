@@ -1,0 +1,9 @@
+2026-12-14T14:52:12+01:00 phase=retry_start git_sha=2b5ec12ab2322cae7fec5267198517cb610af7d6 job=4385937 CP=10.158.28.1 note=opensandbox_memory_relief
+2026-12-14T14:52:12+01:00 phase=preflight_relief
+2026-12-14T14:52:13+01:00 phase=matrix_agent_sandbox out=results/scenario_a_as_validation_20261214T135213Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T135213Z
+2026-12-14T15:05:48+01:00 phase=matrix_agent_sandbox_ok
+2026-12-14T15:05:48+01:00 phase=opensandbox_batch_smoke
+2026-12-14T15:06:10+01:00 phase=opensandbox_batch_smoke_ok
+2026-12-14T15:06:10+01:00 phase=matrix_opensandbox_batch out=results/scenario_a_os_batch_validation_20261214T140610Z preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_opensandbox_batch_20261214T140610Z
+2026-12-14T15:19:05+01:00 phase=matrix_opensandbox_batch_ok
+2026-12-14T15:19:05+01:00 phase=done

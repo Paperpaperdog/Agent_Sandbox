@@ -1,0 +1,10 @@
+status=PASS
+git_sha=2b5ec12ab2322cae7fec5267198517cb610af7d6
+job=4385937
+preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z
+as_preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_agent_sandbox_20261214T135213Z
+os_preserve=/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z/matrix_opensandbox_batch_20261214T140610Z
+at=2026-12-14T15:19:05+01:00
+platforms=agent_sandbox,opensandbox_batch
+approve_repeats=0
+retry=memory_relief

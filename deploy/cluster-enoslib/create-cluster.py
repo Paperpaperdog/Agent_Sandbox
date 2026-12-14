@@ -88,10 +88,11 @@ for i in range(1):
 
     run_ansible([config["deployment"]["ansible_playbook"]],inventory_path=inventory_file)
 
-with open("cp_node_list", "a") as f:
+# Truncate prior reservation leftovers (append mixed stale IPs into prepare).
+with open("cp_node_list", "w") as f:
     for ip in cp_nodes:
         f.write(ip + "\n")
 
-with open("all_node_list", "a") as f:
+with open("all_node_list", "w") as f:
     for ip in all_vm_nodes:
         f.write(ip + "\n")
