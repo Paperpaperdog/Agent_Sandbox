@@ -1,0 +1,116 @@
+Cloning OpenSandbox into /root/sandbox-platforms/OpenSandbox ...
+Cloning into '/root/sandbox-platforms/OpenSandbox'...
+From https://github.com/opensandbox-group/OpenSandbox
+ * tag                   release-1.3.0 -> FETCH_HEAD
+HEAD is now at 8408f65fb feat(execd): add opt-in cgroup v2 group QoS isolation (#3187)
+OpenSandbox source: 8408f65fbee36f6ffc04f04569ecb8cb3164983f (requested release-1.3.0)
+namespace/opensandbox-system created
+namespace/opensandbox created
+Building umbrella chart dependencies...
+Hang tight while we grab the latest from your chart repositories...
+...Successfully got an update from the "cilium" chart repository
+Update Complete. ⎈Happy Helming!⎈
+Saving 6 charts
+Deleting outdated charts
+Applying OpenSandbox umbrella chart...
+Warning: resource namespaces/opensandbox-system is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+namespace/opensandbox-system configured
+namespace/opensandbox-dataplane created
+serviceaccount/opensandbox-controller-manager created
+serviceaccount/opensandbox-server created
+configmap/feature-flags created
+configmap/opensandbox-server-config created
+customresourcedefinition.apiextensions.k8s.io/batchsandboxes.sandbox.opensandbox.io created
+customresourcedefinition.apiextensions.k8s.io/pools.sandbox.opensandbox.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.opensandbox.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxpools.sandbox.fast.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxes.sandbox.fast.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxsnapshots.sandbox.fast.io created
+customresourcedefinition.apiextensions.k8s.io/sandboxtemplates.sandbox.fast.io created
+clusterrole.rbac.authorization.k8s.io/batchsandbox-admin-role created
+clusterrole.rbac.authorization.k8s.io/pool-admin-role created
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-admin-role created
+clusterrole.rbac.authorization.k8s.io/batchsandbox-editor-role created
+clusterrole.rbac.authorization.k8s.io/pool-editor-role created
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-editor-role created
+clusterrole.rbac.authorization.k8s.io/batchsandbox-viewer-role created
+clusterrole.rbac.authorization.k8s.io/pool-viewer-role created
+clusterrole.rbac.authorization.k8s.io/sandboxsnapshot-viewer-role created
+clusterrole.rbac.authorization.k8s.io/opensandbox-manager-role created
+clusterrole.rbac.authorization.k8s.io/opensandbox-server-role created
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-manager-role created
+clusterrolebinding.rbac.authorization.k8s.io/opensandbox-server-rolebinding created
+role.rbac.authorization.k8s.io/opensandbox-leader-election-role created
+rolebinding.rbac.authorization.k8s.io/opensandbox-leader-election-role created
+service/opensandbox-server created
+deployment.apps/opensandbox-controller-manager created
+deployment.apps/opensandbox-server created
+Installing ingress gateway...
+Release "opensandbox-gateway" does not exist. Installing it now.
+NAME: opensandbox-gateway
+LAST DEPLOYED: Mon Dec 14 18:31:12 2026
+NAMESPACE: opensandbox-system
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+
+Generated/using API key (save it):
+c990eac5cb7404c0bb1f18849dbcce9b82a98d6e6bc0f590d165a58e5aee5dfc
+
+Updated api_key in /tmp/tmp.HA9LGrlCrm
+configmap/opensandbox-server-config configured
+deployment.apps/opensandbox-server restarted
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "opensandbox-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "opensandbox-server" successfully rolled out
+Applying Scenario A capacity relief on OpenSandbox control plane:
+  gateway replicas=1 request=100m/512Mi
+  server request=100m/512Mi
+deployment.apps/opensandbox-ingress-gateway scaled
+deployment.apps/opensandbox-ingress-gateway patched
+deployment.apps/opensandbox-server patched
+Waiting for deployment "opensandbox-ingress-gateway" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "opensandbox-ingress-gateway" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "opensandbox-ingress-gateway" rollout to finish: 1 old replicas are pending termination...
+deployment "opensandbox-ingress-gateway" successfully rolled out
+Waiting for deployment "opensandbox-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "opensandbox-server" successfully rolled out
+
+Pods in opensandbox-system:
+NAME                                              READY   STATUS        RESTARTS   AGE
+opensandbox-controller-manager-56ccf77b69-n5n5h   1/1     Running       0          62s
+opensandbox-ingress-gateway-5cb889754d-82g26      1/1     Terminating   0          62s
+opensandbox-ingress-gateway-5cb889754d-d6w2g      1/1     Terminating   0          62s
+opensandbox-ingress-gateway-78cb66f6cb-2dnrm      1/1     Running       0          13s
+opensandbox-server-58b6487b96-cdhvn               1/1     Running       0          11s
+
+CRDs:
+batchsandboxes.sandbox.opensandbox.io         2026-12-14T17:31:11Z
+pools.sandbox.opensandbox.io                  2026-12-14T17:31:11Z
+sandboxclaims.extensions.agents.x-k8s.io      2026-12-14T17:30:59Z
+sandboxes.agents.x-k8s.io                     2026-12-14T17:30:59Z
+sandboxes.sandbox.fast.io                     2026-12-14T17:31:11Z
+sandboxpools.sandbox.fast.io                  2026-12-14T17:31:11Z
+sandboxsnapshots.sandbox.fast.io              2026-12-14T17:31:11Z
+sandboxsnapshots.sandbox.opensandbox.io       2026-12-14T17:31:11Z
+sandboxtemplates.extensions.agents.x-k8s.io   2026-12-14T17:30:59Z
+sandboxtemplates.sandbox.fast.io              2026-12-14T17:31:11Z
+sandboxwarmpools.extensions.agents.x-k8s.io   2026-12-14T17:30:59Z
+
+Next:
+  kubectl port-forward svc/opensandbox-server -n opensandbox-system 8080:80 &
+  curl http://localhost:8080/health
+  export OPEN_SANDBOX_API_KEY=c990eac5cb7404c0bb1f18849dbcce9b82a98d6e6bc0f590d165a58e5aee5dfc
+  python3 examples/first_sandbox.py
+gateway_replicas=1 gateway_mem=512Mi server_mem=512Mi
+{"status":"healthy"}
+NAME                                              READY   STATUS        RESTARTS   AGE
+opensandbox-controller-manager-56ccf77b69-n5n5h   1/1     Running       0          67s
+opensandbox-ingress-gateway-5cb889754d-82g26      1/1     Terminating   0          67s
+opensandbox-ingress-gateway-5cb889754d-d6w2g      1/1     Terminating   0          67s
+opensandbox-ingress-gateway-78cb66f6cb-2dnrm      1/1     Running       0          18s
+opensandbox-server-58b6487b96-cdhvn               1/1     Running       0          16s
+OS_INSTALL_OK

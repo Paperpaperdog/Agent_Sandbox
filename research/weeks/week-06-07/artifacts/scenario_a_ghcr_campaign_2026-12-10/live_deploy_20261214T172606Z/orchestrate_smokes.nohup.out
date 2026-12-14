@@ -1,0 +1,6 @@
+2026-12-14T18:58:47+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T18:58:47+01:00 phase=resume_from_platform_smokes
+2026-12-14T18:58:47+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+{"status":"healthy"}
+2026-12-14T18:58:47+01:00 phase=platform_smokes
+/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/orchestrate_resume_from_smokes.sh: line 71: WORKER: unbound variable

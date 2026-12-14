@@ -1,0 +1,1 @@
+batch smoke PASS: worker pin, no Exists, main Guaranteed, pod Burstable from execd-installer init

@@ -1,0 +1,6 @@
+status=FAILED
+error=substrate smoke WorkerPool unknown field spec.template.spec
+at=2026-12-14T22:17:08+01:00
+phase=platform_smokes_substrate
+as_smoke=PASS_Guaranteed
+np_smoke=PASS_Guaranteed

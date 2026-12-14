@@ -1,0 +1,4 @@
+status=FAILED
+error=AS hello smoke BestEffort (documented exception); assertion was too strict; NP placement/QoS Guaranteed OK
+at=2026-12-14T19:09:37+01:00
+phase=platform_smokes

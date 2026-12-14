@@ -1,0 +1,84 @@
+{
+  "schema": "scenario_a_validation_gate_v1",
+  "gate_pass": true,
+  "full_campaign_gate": false,
+  "git_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+  "config": "/root/Agent_Sandbox/benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml",
+  "config_sha256": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6",
+  "platforms": [
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "expected_cell_count": 8,
+  "cells": [
+    {
+      "cell": "agent_sandbox_idle_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/agent_sandbox_idle_s1"
+    },
+    {
+      "cell": "agent_sandbox_reference_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/agent_sandbox_reference_s1"
+    },
+    {
+      "cell": "native_pod_idle_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/native_pod_idle_s1"
+    },
+    {
+      "cell": "native_pod_reference_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/native_pod_reference_s1"
+    },
+    {
+      "cell": "opensandbox_batch_idle_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/opensandbox_batch_idle_s1"
+    },
+    {
+      "cell": "opensandbox_batch_reference_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/opensandbox_batch_reference_s1"
+    },
+    {
+      "cell": "substrate_idle_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/substrate_idle_s1"
+    },
+    {
+      "cell": "substrate_reference_s1",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "run_dir": "results/scenario_a_vm_eight_cell_20261214T215125Z/substrate_reference_s1"
+    }
+  ],
+  "environment": {
+    "hostname": "virtual-158-28-1",
+    "kubeconfig": "/etc/kubernetes/admin.conf",
+    "stratum_host_class": "vm"
+  },
+  "matrix_campaign": "scenario_a_vm_eight_cell_20261214T215125Z",
+  "finished_utc": "2026-12-14T22:44:12Z",
+  "matrix_meta": {
+    "hostname": "virtual-158-28-1",
+    "kubeconfig": "/etc/kubernetes/admin.conf",
+    "workload_variant": "ghcr_status_api"
+  },
+  "trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "idle_duration_s": 243
+}

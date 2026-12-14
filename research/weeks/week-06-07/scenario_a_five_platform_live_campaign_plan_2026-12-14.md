@@ -34,10 +34,10 @@ retroactively mark the failed `…T150902Z` `vm_stratum_gate` as PASS.
 
 ## Why aggregate is not ready yet (blockers)
 
-1. **VM eight-cell on content tip `44228aa` + `12fbe34d…` not yet complete:** prior
-   unbroken plan / evidence used `6103c724…` / `PASS_WITH_BATCH_RETRY`. Tip
-   `55a10e0` blocked on Substrate WorkerPool `template.spec`; resume on OAR
-   `4386406` after smoke/preflight producing `vm_stratum_gate.json` (`gate_pass: true`).
+1. ~~**VM eight-cell on content tip `44228aa` + `12fbe34d…`:**~~ **DONE
+   (2026-12-14, OAR `4386406`, matrix `20261214T215125Z`)** — **8/8 PASS**,
+   `vm_stratum_gate.json` `gate_pass: true`, worker-pinned. Analysis:
+   [`scenario_a_vm_eight_cell_analysis_2026-12-14_44228aa.md`](scenario_a_vm_eight_cell_analysis_2026-12-14_44228aa.md).
 2. ~~**Fast bare-metal clean-SHA 2-cell on `55a10e0`:**~~ **DONE (2026-12-14, OAR `4386453`, `paradoxe-41`)** — **2/2 PASS**, CPython `3.14.11`, `opensandbox==1.3.0`, exact `git_sha=55a10e0…` and `config_sha256=9d490e45…`; preserved at [`preserve_fast_bm_frozen_20261214T180803Z/`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/) (`bare_metal_stratum_gate.json` `gate_pass: true`, `stratum_complete: true`). Do not rewrite. Aggregate still needs matching `git_sha` with VM tip `44228aa`.
 
 Do **not** relax aggregate gate requirements to mix historical configs.
@@ -46,7 +46,7 @@ Do **not** relax aggregate gate requirements to mix historical configs.
 
 | Stratum | Platforms | Status |
 | --- | --- | --- |
-| VM | NP, Substrate, AS, Batch | Pending unbroken 8-cell on content tip `44228aa` (commands below) |
+| VM | NP, Substrate, AS, Batch | **DONE on `44228aa` (`8/8 PASS`, OAR `4386406`, `20261214T215125Z`)** — `vm_stratum_gate.json` `gate_pass: true` |
 | Bare-metal | Fast | **DONE on `55a10e0` (`2/2 PASS`, OAR `4386453`)** — `preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json` (`gate_pass: true`) |
 
 ## Final VM validation — exact commands (authorization required)

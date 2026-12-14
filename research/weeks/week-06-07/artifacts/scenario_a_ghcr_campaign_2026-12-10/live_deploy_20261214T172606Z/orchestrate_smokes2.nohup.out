@@ -1,0 +1,104 @@
+2026-12-14T18:59:02+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T18:59:02+01:00 phase=resume_from_platform_smokes
+2026-12-14T18:59:02+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+{"status":"healthy"}
+2026-12-14T18:59:02+01:00 phase=platform_smokes
+pod/np-smoke created
+{
+  "node_name": "virtual-158-28-2",
+  "node_selector": {},
+  "containers": [
+    {
+      "role": "container",
+      "name": "main",
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+      "requests": {
+        "cpu": "2",
+        "memory": "4Gi"
+      },
+      "limits": {
+        "cpu": "2",
+        "memory": "4Gi"
+      },
+      "qos_contribution": "Guaranteed"
+    }
+  ],
+  "requests": {
+    "cpu": "2",
+    "memory": "4Gi"
+  },
+  "limits": {
+    "cpu": "2",
+    "memory": "4Gi"
+  },
+  "qos": "Guaranteed",
+  "qos_derived": "Guaranteed",
+  "phase": "Running",
+  "tolerations": [
+    {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/not-ready",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+    },
+    {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/unreachable",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+    }
+  ],
+  "has_exists_toleration": false,
+  "namespace": "scenario-a",
+  "pod": "np-smoke",
+  "expected_node": "virtual-158-28-2",
+  "placement_ok": true,
+  "non_guaranteed_containers": [],
+  "ok": true
+}
+NP_SMOKE_OK
+pod "np-smoke" deleted from scenario-a namespace
+sandbox.agents.x-k8s.io/hello created
+AS_POD=hello
+{
+  "node_name": "virtual-158-28-2",
+  "node_selector": {},
+  "containers": [
+    {
+      "role": "container",
+      "name": "agent",
+      "image": "busybox",
+      "requests": {},
+      "limits": {},
+      "qos_contribution": "BestEffort"
+    }
+  ],
+  "requests": {},
+  "limits": {},
+  "qos": "BestEffort",
+  "qos_derived": "BestEffort",
+  "phase": "Running",
+  "tolerations": [
+    {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/not-ready",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+    },
+    {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/unreachable",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+    }
+  ],
+  "has_exists_toleration": false,
+  "namespace": "agent-sandbox-demo",
+  "pod": "hello",
+  "expected_node": "virtual-158-28-2",
+  "placement_ok": true,
+  "non_guaranteed_containers": [
+    "agent"
+  ],
+  "ok": false
+}

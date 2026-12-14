@@ -111,8 +111,12 @@ Remaining coordinated work:
    (`bare_metal_stratum_gate.json`: `gate_pass: true`). Do **not** rewrite that
    gate. Aggregate still needs matching `git_sha` with the VM tip — coordinate
    whether Fast re-runs on `44228aa…` or aggregate waits on a dual-SHA plan.
-2. Unbroken VM eight-cell on content tip `44228aa…` (authorized on existing OAR
-   `4386406` after Substrate smoke + preflight).
+2. ~~Unbroken VM eight-cell on content tip `44228aa…`~~ **DONE (2026-12-14, OAR
+   `4386406`, matrix `20261214T215125Z`):** **8/8 PASS**,
+   `vm_stratum_gate.json` `gate_pass: true`, all cells on worker
+   `virtual-158-28-2`. Analysis:
+   [`scenario_a_vm_eight_cell_analysis_2026-12-14_44228aa.md`](../../../scenario_a_vm_eight_cell_analysis_2026-12-14_44228aa.md).
+   Preserve: `~/preserve/scenario_a_vm_eight_cell_20261214T172606Z/`.
 3. Keep Fast host accounting boundary
    `opensandbox_fast_host_firecracker_process` — do not pool with VM pod cgroups.
 4. Do not change campaign source without coordinating both strata.

@@ -1,0 +1,4 @@
+Server-side dry-run (--dry-run=server --validate=strict) on OAR 4386406 / CP virtual-158-28-1
+CRD workerpools.ate.dev v1 template keys include nodeSelector; no template.spec.
+GOOD (nodeSelector on template): created (server dry run) exit=0
+BAD (template.spec): unknown field "spec.template.spec" exit=1

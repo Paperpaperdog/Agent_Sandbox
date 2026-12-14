@@ -1,0 +1,78 @@
+=== substrate commit ===
+90c70ed99d806e449f2061c81c67e1be0adc6e67
+=== WorkerPool CRD schema snippet ===
+workerpools.ate.dev                           2026-12-14T17:35:32Z
+GROUP:      ate.dev
+KIND:       WorkerPool
+VERSION:    v1
+
+FIELD: spec <Object>
+
+
+DESCRIPTION:
+    spec defines the desired state of WorkerPool
+    
+FIELDS:
+  replicas	<integer> -required-
+    replicas is the number of worker pods to run.
+
+  sandboxClasses	<[]Object> -required-
+    sandboxClasses lists the sandbox runtime families this pool runs. Exactly
+    one entry is allowed today. The names cannot change after creation.
+
+  template	<Object>
+    template holds optional metadata, scheduling, and resource settings for
+    worker workloads.
+
+  workerImage	<string> -required-
+    workerImage is the worker container image to deploy as workers.
+
+
+GROUP:      ate.dev
+KIND:       WorkerPool
+VERSION:    v1
+
+FIELD: template <Object>
+
+
+DESCRIPTION:
+    template holds optional metadata, scheduling, and resource settings for
+    worker workloads.
+    
+FIELDS:
+  annotations	<map[string]string>
+    annotations are added to the generated Deployment and worker pods. Keys
+    in the ate.dev domain and its subdomains are reserved for controllers.
+
+  labels	<map[string]string>
+    labels are added to the generated Deployment and worker pods. Keys in
+    the ate.dev domain and its subdomains are reserved for controllers.
+
+  nodeAffinity	<Object>
+    nodeAffinity scheduling rules for the worker pods. Mapped to
+    spec.affinity.nodeAffinity on the pod.
+
+  nodeSelector	<map[string]string>
+    nodeSelector is a selector which must be true for the pod to fit on a node.
+
+  priorityClassName	<string>
+    priorityClassName for the worker pods.
+
+  resources	<Object>
+    resources are the compute resources allocated for each worker pod.
+
+  serviceAccountName	<string>
+    serviceAccountName for the worker pods. The ServiceAccount must exist
+    in the WorkerPool's namespace. When omitted, the pods run as the
+    "ateworker" ServiceAccount, which the controller creates. Worker pods
+    never get a ServiceAccount token, whichever ServiceAccount they use.
+
+  tolerations	<[]Object>
+=== existing workerpools ===
+NAMESPACE          NAME      DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+ate-demo-counter   counter   3         3          3       gvisor-default   True       3h39m
+=== adapter template path ===
+template.spec 1
+WorkerPool 4
+worker_pool 6
+spec.template 0

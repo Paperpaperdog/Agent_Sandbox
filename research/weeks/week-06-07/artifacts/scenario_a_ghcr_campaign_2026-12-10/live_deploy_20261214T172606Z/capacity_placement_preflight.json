@@ -1,0 +1,107 @@
+{
+  "ok": true,
+  "required_bytes": 4831838208,
+  "workers": [
+    {
+      "node": "virtual-158-28-2",
+      "verdict": {
+        "ok": true,
+        "allocatable_bytes": 16668442624,
+        "requested_bytes": 4777312256,
+        "free_bytes": 11891130368,
+        "required_bytes": 4831838208,
+        "free_gi": 11.074478149414062,
+        "required_gi": 4.5,
+        "reasons": []
+      },
+      "opensandbox_control_plane": {
+        "opensandbox": {
+          "replicas": 1,
+          "request_bytes_total": 67108864
+        },
+        "opensandbox-ingress-gateway": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        },
+        "opensandbox-server": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        }
+      }
+    }
+  ]
+}
+---PLACEMENT---
+{
+  "ok": false,
+  "credentials": {
+    "ok": true,
+    "required": true,
+    "platforms": [
+      "native_pod",
+      "substrate",
+      "agent_sandbox",
+      "opensandbox_batch"
+    ],
+    "missing": []
+  },
+  "placement": {
+    "ok": true,
+    "worker": "virtual-158-28-2",
+    "worker_schedulable": {
+      "ok": true,
+      "node": "virtual-158-28-2",
+      "ready": true,
+      "unschedulable": false,
+      "control_plane": false,
+      "no_schedule_taints": [],
+      "reasons": []
+    },
+    "control_plane_nodes": [
+      "virtual-158-28-1"
+    ],
+    "capacity": {
+      "ok": true,
+      "allocatable_bytes": 16668442624,
+      "requested_bytes": 4777312256,
+      "free_bytes": 11891130368,
+      "required_bytes": 4831838208,
+      "free_gi": 11.074478149414062,
+      "required_gi": 4.5,
+      "reasons": []
+    },
+    "reasons": [],
+    "note": "OpenSandbox default BatchSandbox template uses tolerations operator=Exists, which historically allowed Batch pods onto the control-plane while NP/AS/Substrate stayed on the worker."
+  },
+  "batch_template": {
+    "worker": "virtual-158-28-2",
+    "configmap": "scenario-a-batchsandbox-template",
+    "mount_path": "/etc/opensandbox/example.batchsandbox-template.yaml",
+    "applied": true,
+    "dry_run": false,
+    "volume_added": true,
+    "mount_added": true,
+    "verification": {
+      "ok": true,
+      "content": {
+        "ok": true,
+        "worker": "virtual-158-28-2",
+        "has_worker_pin": true,
+        "has_exists_toleration": false,
+        "reasons": []
+      },
+      "volume_mounted": true,
+      "server_ready_replicas": 1,
+      "server_desired_replicas": 1,
+      "worker_pin_label": "kubernetes.io/hostname",
+      "reasons": []
+    }
+  },
+  "opensandbox_auth": {
+    "ok": false,
+    "http_status": null,
+    "error": "URLError",
+    "endpoint": "/v1/sandboxes",
+    "detail": "<urlopen error [Errno 111] Connection refused>"
+  }
+}

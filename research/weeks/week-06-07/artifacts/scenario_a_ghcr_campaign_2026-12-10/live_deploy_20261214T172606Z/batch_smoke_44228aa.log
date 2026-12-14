@@ -1,0 +1,4 @@
+killed 10cb0e32-7828-49df-ab67-67d4a2a85ba9
+NAME                                     READY   STATUS        RESTARTS   AGE
+10cb0e32-7828-49df-ab67-67d4a2a85ba9-0   1/1     Terminating   0          22s
+BATCH_SMOKE_OK placement=worker main=Guaranteed pod_qos=Burstable_due_to_execd_init

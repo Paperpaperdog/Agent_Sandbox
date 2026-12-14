@@ -1,0 +1,19 @@
+{
+  "git_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+  "config_sha256": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+  "provenance_label": "ghcr_public_rebuilt_status_api_fast_nc_v1",
+  "trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "idle_gap_seconds": 243,
+  "resources": {
+    "cpu": "2",
+    "memory": "4Gi",
+    "disk": "2Gi"
+  },
+  "opensandbox_fast_use_server_proxy": true,
+  "opensandbox_batch_use_server_proxy": false,
+  "python": "Python 3.14.11",
+  "substrate_expected_commit": "90c70ed99d806e449f2061c81c67e1be0adc6e67",
+  "workload_node": "virtual-158-28-2",
+  "image_verify": "pod_sha256sum"
+}

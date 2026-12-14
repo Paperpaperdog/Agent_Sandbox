@@ -1,0 +1,48 @@
+2026-12-14T18:29:15+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T18:29:15+01:00 phase=wait_enoslib_deploy
+2026-12-14T18:29:15+01:00 waiting_deploy poll=1 oar_state=Running
+  deploy_tail: image,Applying COPY strategy for the image,Create an extra disk (if any),Dump 
+  deploy_tail: xml domain files,Start virtual machines) on {'paradoxe-42.rennes.grid5000.fr'}
+  deploy_tail: ────────────────────────────────────────────────────────────────────────────────
+2026-12-14T18:30:45+01:00 deploy.exit=0 oar_state=Running poll=4
+2026-12-14T18:30:46+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2
+2026-12-14T18:30:46+01:00 phase=worker_node name=virtual-158-28-2
+2026-12-14T18:30:46+01:00 phase=rsync_tip
+2026-12-14T18:30:51+01:00 phase=rsync_ok
+2026-12-14T18:30:51+01:00 phase=cp_python314_unittest
+2026-12-14T18:30:58+01:00 phase=cp_unittest_ok
+2026-12-14T18:30:58+01:00 phase=agent_sandbox_install
+2026-12-14T18:31:02+01:00 phase=agent_sandbox_install_ok
+2026-12-14T18:31:02+01:00 phase=opensandbox_batch_install
+2026-12-14T18:32:19+01:00 phase=opensandbox_batch_install_ok
+2026-12-14T18:32:19+01:00 phase=substrate_bootstrap
+2026-12-14T18:32:29+01:00 phase=substrate_deploy_all
+2026-12-14T18:32:29+01:00 substrate_poll=1 state=RUNNING tail=[grid5000] kubelet certificate feature gates enabled on virtual-158-28-1
+2026-12-14T18:33:30+01:00 substrate_poll=3 state=RUNNING tail=Waiting for deployment "registry" rollout to finish: 0 of 1 updated replicas are available...
+2026-12-14T18:34:31+01:00 substrate_poll=5 state=RUNNING tail=[grid5000] running deploy-podcertificate-controller (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-podcertificate-controller.log)
+2026-12-14T18:35:32+01:00 substrate_poll=7 state=RUNNING tail=[grid5000] running deploy-podcertificate-controller (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-podcertificate-controller.log)
+2026-12-14T18:36:32+01:00 substrate_poll=9 state=RUNNING tail=[grid5000] running deploy-ate-system (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-ate-system.log)
+2026-12-14T18:37:33+01:00 substrate_poll=11 state=RUNNING tail=recorded this configuration in /root/.cache/ate-setup/installs/kubernetes-admin-kubernetes.yaml
+2026-12-14T18:38:34+01:00 substrate_passed poll=13
+2026-12-14T18:38:34+01:00 phase=substrate_ok
+2026-12-14T18:38:34+01:00 phase=capacity_and_placement_preflight
+2026-12-14T18:47:56+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T18:47:56+01:00 phase=resume_from_image_preflight after port-forward repair
+2026-12-14T18:47:56+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+2026-12-14T18:47:56+01:00 phase=image_and_host_preflight
+2026-12-14T18:58:47+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T18:58:47+01:00 phase=resume_from_platform_smokes
+2026-12-14T18:58:47+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+2026-12-14T18:58:47+01:00 phase=platform_smokes
+2026-12-14T18:59:02+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T18:59:02+01:00 phase=resume_from_platform_smokes
+2026-12-14T18:59:02+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+2026-12-14T18:59:02+01:00 phase=platform_smokes
+2026-12-14T19:09:37+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T19:09:37+01:00 phase=resume_from_platform_smokes
+2026-12-14T19:09:37+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+2026-12-14T19:09:37+01:00 phase=platform_smokes
+2026-12-14T22:00:33+01:00 phase=start git_sha=55a10e0cddec365694a1b29a03ebe07370225184 job=4386406 config=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml image=12fbe34d
+2026-12-14T22:00:33+01:00 phase=resume_from_platform_smokes
+2026-12-14T22:00:33+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 WORKER_NODE=virtual-158-28-2
+2026-12-14T22:00:33+01:00 phase=platform_smokes

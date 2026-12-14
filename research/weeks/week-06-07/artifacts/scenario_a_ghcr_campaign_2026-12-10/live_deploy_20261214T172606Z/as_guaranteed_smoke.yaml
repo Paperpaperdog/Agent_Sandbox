@@ -1,0 +1,20 @@
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: as-smoke
+  namespace: agent-sandbox-demo
+spec:
+  podTemplate:
+    spec:
+      nodeName: virtual-158-28-2
+      containers:
+      - name: agent
+        image: busybox
+        command: ["sleep", "180"]
+        resources:
+          requests:
+            cpu: "2"
+            memory: "4Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
