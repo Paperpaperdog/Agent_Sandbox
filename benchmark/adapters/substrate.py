@@ -280,10 +280,16 @@ class SubstrateAdapter:
 
         expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_cmd())
         self._expected_workload_node = expected_node
-        # Substrate WorkerPool maps template.resources onto the worker container;
-        # pod-level scheduling fields live under template.spec (PodSpec shape).
-        worker_pod_spec: dict[str, Any] = {}
-        apply_node_selector(worker_pod_spec, expected_node)
+        # WorkerPool CRD (ate.dev/v1) places scheduling on template directly
+        # (nodeSelector, tolerations, …). Do not nest under template.spec —
+        # that PodSpec shape is rejected by strict CRD validation.
+        template: dict[str, Any] = {
+            "resources": {
+                "limits": {"cpu": "3", "memory": "6Gi"},
+                "requests": {"cpu": cpu, "memory": memory},
+            },
+        }
+        apply_node_selector(template, expected_node)
         self._kubectl_apply(
             {
                 "apiVersion": "ate.dev/v1",
@@ -296,13 +302,7 @@ class SubstrateAdapter:
                 "spec": {
                     "replicas": 1,
                     "sandboxClasses": [{"name": "gvisor"}],
-                    "template": {
-                        "resources": {
-                            "limits": {"cpu": "3", "memory": "6Gi"},
-                            "requests": {"cpu": cpu, "memory": memory},
-                        },
-                        "spec": worker_pod_spec,
-                    },
+                    "template": template,
                     "workerImage": worker_img,
                 },
             }

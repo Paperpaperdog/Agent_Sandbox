@@ -6,7 +6,7 @@ import json
 import subprocess
 import unittest
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Mapping
 from unittest.mock import patch
 
 from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
@@ -282,6 +282,56 @@ class SubstrateTemplateTests(unittest.TestCase):
         self.assertEqual(deleted, ["sweperf-django-11099"])
         self.assertIn("/status_api_shim.py", created["yaml"])
         self.assertNotIn("/replay.py", created["yaml"])
+
+    def test_workerpool_manifest_pins_node_selector_on_template(self) -> None:
+        """ate.dev/v1 WorkerPool: nodeSelector on template, never template.spec."""
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube")
+        applied: Dict[str, Any] = {}
+
+        def fake_ate(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            if args[:2] == ("get", "actor-template"):
+                return subprocess.CompletedProcess(args, 1, "", "not found")
+            if args[:2] == ("create", "actor-template"):
+                return subprocess.CompletedProcess(args, 0, "", "")
+            if args[:2] == ("create", "atespace"):
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        def fake_kubectl(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            if "workerImage" in " ".join(args):
+                return subprocess.CompletedProcess(args, 0, "ateworker:test", "")
+            if "readyReplicas" in " ".join(args):
+                return subprocess.CompletedProcess(args, 0, "1", "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        def capture_apply(obj: Mapping[str, Any]) -> None:
+            applied["manifest"] = obj
+
+        with (
+            patch.object(adapter, "_ate", side_effect=fake_ate),
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch.object(adapter, "_kubectl_apply", side_effect=capture_apply),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="virtual-158-28-2",
+            ),
+        ):
+            adapter._ensure_pool_and_template(
+                GHCR_STATUS_API_IMAGE, STATUS_API_SHIM_COMMAND, cpu="2", memory="4Gi"
+            )
+
+        manifest = applied["manifest"]
+        self.assertEqual(manifest["kind"], "WorkerPool")
+        self.assertEqual(manifest["apiVersion"], "ate.dev/v1")
+        template = manifest["spec"]["template"]
+        self.assertNotIn("spec", template)
+        self.assertEqual(
+            template["nodeSelector"],
+            {"kubernetes.io/hostname": "virtual-158-28-2"},
+        )
+        self.assertEqual(template["resources"]["requests"]["cpu"], "2")
+        self.assertEqual(template["resources"]["requests"]["memory"], "4Gi")
+        self.assertEqual(adapter._expected_workload_node, "virtual-158-28-2")
 
 
 class AgentSandboxLaunchTests(unittest.TestCase):
