@@ -8,7 +8,8 @@ evidence is preserved; do not rewrite gates.
 
 | Item | Frozen value |
 | --- | --- |
-| **Shared Git SHA** | `21066f0ea348f82433ae2302d3d017a35ee9e3e4` (branch tip; content freeze `55a10e0cddec365694a1b29a03ebe07370225184`) |
+| **Shared Git SHA** |  |
+| Content freeze commit |  (Fast proxy YAML + regression tests + offline 175 OK) |
 | Integration ancestor (Natalia Fast) | `fd001a9af8959451aed17bfdee5a7fd5bdb3286d` |
 | Docs ancestor | `9a1378dd813aa5e67627a8291f032545f69b2fe9` |
 | Prior content tip (superseded) | `471a021b216d394c5c9e05c3c0eb2a0307c435b2` / branch `b588198…` |
