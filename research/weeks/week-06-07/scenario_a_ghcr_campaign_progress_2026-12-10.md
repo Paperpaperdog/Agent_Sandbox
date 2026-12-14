@@ -233,6 +233,21 @@ Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 Do **not** set `APPROVE_REPEATS=1`. Eight-cell VM stratum matrix still needs
 explicit authorization on a clean tip that includes capacity-relief install defaults.
 
+### Authorized VM eight-cell — OAR `4385937` tip `ea1e753` — **PASS_WITH_BATCH_RETRY**
+
+| Item | Value |
+| --- | --- |
+| Tip | `ea1e753` |
+| Substrate | pin `90c70ed…`; Counter lifecycle passed |
+| Eight-cell `…T150902Z` | NP/Sub/AS ×2 **PASS**; Batch ref **FAIL** (`MISSING_API_KEY`) |
+| Batch retry `…T162349Z` | ref+idle **PASS** after restoring API key into `runtime.env` |
+| Preserve | `~/preserve/scenario_a_vm_eight_cell_20261214T154720Z/` |
+| Analysis | [`scenario_a_vm_eight_cell_analysis_2026-12-14.md`](scenario_a_vm_eight_cell_analysis_2026-12-14.md) |
+
+`vm_stratum_gate` for the single eight-cell stamp is false; combined platform
+coverage on this tip is 8/8 PASS across two stamps. Do **not** set
+`APPROVE_REPEATS=1`.
+
 ## Status matrix
 
 | Capability | Implemented | Offline-tested | Live-validated |

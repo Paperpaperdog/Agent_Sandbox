@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "required_bytes": 4831838208,
+  "workers": [
+    {
+      "node": "virtual-158-28-2",
+      "verdict": {
+        "ok": true,
+        "allocatable_bytes": 16668442624,
+        "requested_bytes": 4630511616,
+        "free_bytes": 12037931008,
+        "required_bytes": 4831838208,
+        "free_gi": 11.211196899414062,
+        "required_gi": 4.5,
+        "reasons": []
+      },
+      "opensandbox_control_plane": {
+        "opensandbox": {
+          "replicas": 1,
+          "request_bytes_total": 67108864
+        },
+        "opensandbox-ingress-gateway": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        },
+        "opensandbox-server": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        }
+      }
+    }
+  ]
+}

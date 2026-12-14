@@ -22,9 +22,12 @@ Schemas: `scenario_a_stratum_validation_gate_v1`, `scenario_a_aggregate_campaign
 `4385937` after OpenSandbox capacity relief (git at run `2b5ec12`, evidence
 `ae76682`+). See
 [`scenario_a_as_batch_validation_analysis_2026-12-14.md`](scenario_a_as_batch_validation_analysis_2026-12-14.md).
-VM stratum now has **6/8** historical PASS cells across campaigns (NP+Sub from
-Dec 11/13; AS+Batch from Dec 14). A single eight-cell matrix on one clean SHA is
-still required for the formal VM stratum gate.
+
+**VM eight-cell on tip `ea1e753` (OAR `4385937`):** NP+Substrate+AS PASS in
+`…T150902Z`; Batch ref FAIL (`MISSING_API_KEY` empty `runtime.env`); authorized
+Batch retry `…T162349Z` PASS. Combined coverage **8/8 PASS** on one tip with
+`PASS_WITH_BATCH_RETRY` (not a single unbroken `vm_stratum_gate`). See
+[`scenario_a_vm_eight_cell_analysis_2026-12-14.md`](scenario_a_vm_eight_cell_analysis_2026-12-14.md).
 
 ## Readiness matrix
 
@@ -40,8 +43,9 @@ still required for the formal VM stratum gate.
 
 1. ~~Agent Sandbox VM-stratum ref+idle~~ **done** (Dec 14).
 2. ~~OpenSandbox Batch VM-stratum ref+idle~~ **done** (Dec 14; passive idle OK).
-3. Authorized **eight-cell VM stratum** matrix on one clean SHA (NP+Substrate+AS+Batch)
-   with capacity preflight + Substrate pin; do not launch without authorization.
+3. ~~Eight-cell VM stratum on `ea1e753`~~ **done with Batch retry** (`PASS_WITH_BATCH_RETRY`).
+   Optional follow-up: one unbroken eight-cell matrix after `runtime.env` key hygiene
+   (still requires explicit authorization).
 4. Fast bare-metal template build + ref/idle; reclaim remains BLOCKED until host probe.
 5. Substrate `explicit_suspend_resume` as a separate mechanism experiment.
 6. After VM + bare-metal stratum gates → aggregate gate → only then consider

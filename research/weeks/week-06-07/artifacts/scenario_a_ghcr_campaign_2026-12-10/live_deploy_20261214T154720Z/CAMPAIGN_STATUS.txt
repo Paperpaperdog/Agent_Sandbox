@@ -1,0 +1,10 @@
+status=PASS_WITH_BATCH_RETRY
+git_sha=ea1e753b5021f8848390e56bbdbeb56449c26f88
+job=4385937
+preserve=/home/bjin/preserve/scenario_a_vm_eight_cell_20261214T154720Z
+eight_cell_stamp=20261214T150902Z
+eight_cell_note=6/8 PASS; batch ref FAIL MISSING_API_KEY
+batch_retry_stamp=20261214T162349Z
+at=2026-12-14T17:36:30+01:00
+platforms=native_pod,substrate,agent_sandbox,opensandbox_batch
+approve_repeats=0

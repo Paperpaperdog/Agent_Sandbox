@@ -1,0 +1,37 @@
+2026-12-14T15:48:22+01:00 phase=start git_sha=ea1e753b5021f8848390e56bbdbeb56449c26f88 job=4385937 platforms=native_pod,substrate,agent_sandbox,opensandbox_batch
+2026-12-14T15:48:22+01:00 phase=nodes CP=10.158.28.1 W=10.158.28.2 oar_state=Running
+2026-12-14T15:48:22+01:00 phase=preserve_probe_ok path=/home/bjin/preserve/scenario_a_vm_eight_cell_20261214T154720Z
+2026-12-14T15:48:22+01:00 phase=rsync_tip
+2026-12-14T15:48:28+01:00 phase=rsync_ok
+2026-12-14T15:48:28+01:00 phase=opensandbox_capacity_verify_pre
+2026-12-14T15:48:28+01:00 phase=substrate_bootstrap
+2026-12-14T15:48:38+01:00 phase=substrate_deploy_all
+2026-12-14T15:48:38+01:00 substrate_poll=1 state=RUNNING tail=[grid5000] kubelet certificate feature gates enabled on virtual-158-28-1
+2026-12-14T15:49:39+01:00 substrate_poll=3 state=RUNNING tail=Waiting for deployment "registry" rollout to finish: 0 of 1 updated replicas are available...
+2026-12-14T15:50:40+01:00 substrate_poll=5 state=RUNNING tail=[grid5000] running deploy-podcertificate-controller (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-podcertificate-controller.log)
+2026-12-14T15:51:41+01:00 substrate_poll=7 state=RUNNING tail=[grid5000] running deploy-ate-system (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-ate-system.log)
+2026-12-14T15:52:42+01:00 substrate_poll=9 state=RUNNING tail=[grid5000] running deploy-ate-system (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-ate-system.log)
+2026-12-14T15:53:43+01:00 substrate_poll=11 state=RUNNING tail=[grid5000] running deploy-ate-system (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-ate-system.log)
+2026-12-14T15:54:44+01:00 substrate_poll=13 state=RUNNING tail=[grid5000] running deploy-counter-demo (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-counter-demo.log)
+2026-12-14T15:55:45+01:00 substrate_log_passed_and_exited poll=15
+2026-12-14T15:55:45+01:00 phase=substrate_ok
+2026-12-14T15:55:45+01:00 phase=capacity_preflight_post_substrate
+2026-12-14T15:55:46+01:00 phase=capacity_preflight_ok
+2026-12-14T15:55:46+01:00 phase=preflight_suite
+2026-12-14T16:02:07+01:00 phase=resume_from_preflight git_sha=ea1e753b5021f8848390e56bbdbeb56449c26f88
+2026-12-14T16:02:07+01:00 phase=capacity_recheck
+2026-12-14T16:02:07+01:00 phase=preflight_suite
+2026-12-14T16:02:12+01:00 phase=preflight_ok
+2026-12-14T16:02:12+01:00 phase=smoke
+2026-12-14T16:02:43+01:00 phase=smoke_ok
+2026-12-14T16:02:43+01:00 phase=walltime_before_matrix remaining_h=5.846490323333333
+2026-12-14T16:02:43+01:00 phase=eight_cell
+2026-12-14T16:02:44+01:00 FAIL: eight-cell gate not PASS
+2026-12-14T16:08:04+01:00 phase=matrix_only_start remaining_h=5.757362831388889
+2026-12-14T16:08:05+01:00 phase=eight_cell out=results/scenario_a_vm_eight_cell_20261214T150805Z preserve=/root/preserve/matrix_20261214T150805Z
+2026-12-14T16:09:01+01:00 phase=matrix_only_start remaining_h=5.7414432025
+2026-12-14T16:09:02+01:00 phase=eight_cell out=results/scenario_a_vm_eight_cell_20261214T150902Z preserve=/root/preserve/matrix_20261214T150902Z
+2026-12-14T16:49:08+01:00 FAIL: matrix remote exit 1
+2026-12-14T17:23:48+01:00 phase=batch_retry_start git_sha=ea1e753b5021f8848390e56bbdbeb56449c26f88
+2026-12-14T17:23:49+01:00 phase=batch_matrix out=results/scenario_a_batch_retry_20261214T162349Z
+2026-12-14T17:36:30+01:00 phase=batch_retry_done

@@ -1,0 +1,556 @@
+{
+  "schema": "scenario_a_cell_metrics_v1",
+  "classification": "validation_extract_not_formal_repeats",
+  "cells": {
+    "D14_NP_ref": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/native_pod_reference_s1/events.jsonl",
+      "event_count": 45,
+      "metrics": {
+        "acquire_latency_s": 2.8480356049994953,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.105808917000104,
+        "cleanup_latency_s": 31.774131427999237,
+        "replay_cycle_durations_s": [
+          0.5175370219994875,
+          1.0247479979998388,
+          1.0209369640006116,
+          1.0229490519996034
+        ],
+        "verify_cycle_durations_s": [
+          0.5036030679993928,
+          0.7160829650001688,
+          0.7144288700001198,
+          0.7214953929997137
+        ],
+        "post_idle_checkpoint_verification_latency_s": [],
+        "post_idle_transport_latency_s": [],
+        "transport_paused_count": 0,
+        "idle_cpu_integral_s": [],
+        "idle_memory_gib_s": [],
+        "idle_measurement_coverage": [],
+        "idle_sample_counts": [],
+        "resource_sources": [
+          "cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [
+          "Running"
+        ],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "scenario-a/sweperf-31093629",
+        "reclaim": {
+          "cgroup_present": false,
+          "delete_rc": 0,
+          "delete_stderr": "",
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "pod": "sweperf-31093629",
+          "uid": "71169013-02c0-42a4-819b-377671f3fe96"
+        }
+      }
+    },
+    "D14_NP_idle": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/native_pod_idle_s1/events.jsonl",
+      "event_count": 222,
+      "metrics": {
+        "acquire_latency_s": 2.8520700990002297,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 0.8471458130006795,
+        "cleanup_latency_s": 31.764247199000238,
+        "replay_cycle_durations_s": [
+          0.5193039819996557,
+          1.026540656999714,
+          1.0235080139991624,
+          1.0229108010007621
+        ],
+        "verify_cycle_durations_s": [
+          0.5077687429993603,
+          0.7219895070011262,
+          0.7294197149985848,
+          0.7246623310002178
+        ],
+        "post_idle_checkpoint_verification_latency_s": [
+          1.0110155570000643,
+          1.2238216010009637,
+          1.2262218189989653
+        ],
+        "post_idle_transport_latency_s": [
+          0.5076582330002566,
+          0.5059931079995295,
+          0.5070399339983851
+        ],
+        "transport_paused_count": 3,
+        "idle_cpu_integral_s": [
+          0.026764999999999928,
+          0.027241999999999766,
+          0.028044999999999654
+        ],
+        "idle_memory_gib_s": [
+          3.147988984676078,
+          3.8969570142412704,
+          3.8992224660147174
+        ],
+        "idle_measurement_coverage": [
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          }
+        ],
+        "idle_sample_counts": [
+          48,
+          48,
+          48
+        ],
+        "resource_sources": [
+          "cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [
+          "Running"
+        ],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "scenario-a/sweperf-36cd3a41",
+        "reclaim": {
+          "cgroup_present": false,
+          "delete_rc": 0,
+          "delete_stderr": "",
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "pod": "sweperf-36cd3a41",
+          "uid": "d80f6a59-3946-446e-ae5f-7abc75fd8074"
+        }
+      }
+    },
+    "D14_Sub_ref": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/substrate_reference_s1/events.jsonl",
+      "event_count": 45,
+      "metrics": {
+        "acquire_latency_s": 3.348774082000091,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.753446991000601,
+        "cleanup_latency_s": 0.3749193719995674,
+        "replay_cycle_durations_s": [
+          1.1761851819992444,
+          1.7204574560000765,
+          1.7064540499995928,
+          2.2877796390002914
+        ],
+        "verify_cycle_durations_s": [
+          0.7558227789995726,
+          1.075797926998348,
+          1.0737548990000505,
+          1.120135069000753
+        ],
+        "post_idle_checkpoint_verification_latency_s": [],
+        "post_idle_transport_latency_s": [],
+        "transport_paused_count": 0,
+        "idle_cpu_integral_s": [],
+        "idle_memory_gib_s": [],
+        "idle_measurement_coverage": [],
+        "idle_sample_counts": [],
+        "resource_sources": [
+          "worker_pod_cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "scenario-a-sweperf/django-54cd0968",
+        "reclaim": {
+          "actor": "django-54cd0968",
+          "actor_dir_absent": true,
+          "delete_rc": 0,
+          "delete_stderr": "Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.\n",
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "uid": "f72ea3ce-a0a8-4eeb-8332-a4d5cc6fff34"
+        }
+      }
+    },
+    "D14_Sub_idle": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/substrate_idle_s1/events.jsonl",
+      "event_count": 219,
+      "metrics": {
+        "acquire_latency_s": 2.7580729679993965,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.7486137800005963,
+        "cleanup_latency_s": 0.3691588629990292,
+        "replay_cycle_durations_s": [
+          1.1663400239995099,
+          1.7231608719994256,
+          1.7138279539994983,
+          2.3132642630007467
+        ],
+        "verify_cycle_durations_s": [
+          0.7737430529996345,
+          1.1049873020001542,
+          1.1049087999999756,
+          1.0772556770007213
+        ],
+        "post_idle_checkpoint_verification_latency_s": [
+          2.8226959579988034,
+          3.141082272000858,
+          3.095805859999018
+        ],
+        "post_idle_transport_latency_s": [
+          2.0415671650007425,
+          2.041313239000374,
+          2.038261142999545
+        ],
+        "transport_paused_count": 3,
+        "idle_cpu_integral_s": [
+          1.4434590000000007,
+          1.4061160000000008,
+          1.431951999999999
+        ],
+        "idle_memory_gib_s": [
+          19.56126687012294,
+          20.65397602597103,
+          21.155510011191957
+        ],
+        "idle_measurement_coverage": [
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 47
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 47
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 47
+          }
+        ],
+        "idle_sample_counts": [
+          47,
+          47,
+          47
+        ],
+        "resource_sources": [
+          "worker_pod_cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "scenario-a-sweperf/django-3b795310",
+        "reclaim": {
+          "actor": "django-3b795310",
+          "actor_dir_absent": true,
+          "delete_rc": 0,
+          "delete_stderr": "Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.\n",
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "uid": "e5583b55-129a-491c-8aee-9ce184c78215"
+        }
+      }
+    },
+    "D14_AS_ref": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/agent_sandbox_reference_s1/events.jsonl",
+      "event_count": 45,
+      "metrics": {
+        "acquire_latency_s": 1.2701763180011767,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.2376546870000311,
+        "cleanup_latency_s": 31.39898514900051,
+        "replay_cycle_durations_s": [
+          0.8541792429987254,
+          1.4789507440000307,
+          1.503883217999828,
+          1.4903225809994183
+        ],
+        "verify_cycle_durations_s": [
+          0.2527871189995494,
+          0.48203657699923497,
+          0.458196109999335,
+          0.4660104829999909
+        ],
+        "post_idle_checkpoint_verification_latency_s": [],
+        "post_idle_transport_latency_s": [],
+        "transport_paused_count": 0,
+        "idle_cpu_integral_s": [],
+        "idle_memory_gib_s": [],
+        "idle_measurement_coverage": [],
+        "idle_sample_counts": [],
+        "resource_sources": [
+          "cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [
+          "Running"
+        ],
+        "lifecycle_ready_true_observations": 1,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "benchmark/sweperf-af67e4a30c",
+        "reclaim": {
+          "cgroup_present": false,
+          "logical_deleted": true,
+          "node": "10.158.28.2",
+          "physically_reclaimed": true,
+          "pod": "sweperf-af67e4a30c",
+          "pod_reclaimed": true,
+          "uid": "3fe39c97-90b7-42c8-b5a3-0560fb4f1fd8"
+        }
+      }
+    },
+    "D14_AS_idle": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/agent_sandbox_idle_s1/events.jsonl",
+      "event_count": 216,
+      "metrics": {
+        "acquire_latency_s": 1.270089420999284,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.2310270830002992,
+        "cleanup_latency_s": 31.513789413000268,
+        "replay_cycle_durations_s": [
+          0.8564229460007482,
+          1.4777886629999557,
+          1.4759084440011065,
+          1.5082773590002034
+        ],
+        "verify_cycle_durations_s": [
+          0.2557815700001811,
+          0.48309550599879003,
+          0.4787395290004497,
+          0.4963425090008968
+        ],
+        "post_idle_checkpoint_verification_latency_s": [
+          0.2468666149998171,
+          0.47548145500149985,
+          0.4893740580009762
+        ],
+        "post_idle_transport_latency_s": [],
+        "transport_paused_count": 0,
+        "idle_cpu_integral_s": [
+          0.027428000000000008,
+          0.02667200000000003,
+          0.027197000000000138
+        ],
+        "idle_memory_gib_s": [
+          3.1572748775811807,
+          4.017504904535473,
+          4.017504941546281
+        ],
+        "idle_measurement_coverage": [
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          }
+        ],
+        "idle_sample_counts": [
+          48,
+          48,
+          48
+        ],
+        "resource_sources": [
+          "cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [
+          "Running"
+        ],
+        "lifecycle_ready_true_observations": 145,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "benchmark/sweperf-19f8400000",
+        "reclaim": {
+          "cgroup_present": false,
+          "logical_deleted": true,
+          "node": "10.158.28.2",
+          "physically_reclaimed": true,
+          "pod": "sweperf-19f8400000",
+          "pod_reclaimed": true,
+          "uid": "ab40c951-ae1c-4de1-a6c8-d4dc1cb93522"
+        }
+      }
+    },
+    "D14_Batch_ref_FAIL": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_20261214T150902Z_results/opensandbox_batch_reference_s1/events.jsonl",
+      "event_count": 5,
+      "metrics": {
+        "acquire_latency_s": 0.43890798000029463,
+        "acquire_ok": false,
+        "acquire_error": "Create sandbox failed: Authentication credentials are missing. Provide API key via OPEN-SANDBOX-API-KEY header. | [MISSING_API_KEY] Authentication credentials are missing. Provide API key via OPEN-SANDBOX-API-KEY header. | request_id=66c15c42a28e4c15a3c156137696eba7",
+        "first_exec_latency_s": null,
+        "cleanup_latency_s": null,
+        "replay_cycle_durations_s": [],
+        "verify_cycle_durations_s": [],
+        "post_idle_checkpoint_verification_latency_s": [],
+        "post_idle_transport_latency_s": [],
+        "transport_paused_count": 0,
+        "idle_cpu_integral_s": [],
+        "idle_memory_gib_s": [],
+        "idle_measurement_coverage": [],
+        "idle_sample_counts": [],
+        "resource_sources": [],
+        "lifecycle_phases": [],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": null,
+        "reclaim": null
+      }
+    },
+    "D14_Batch_ref_RETRY": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_batch_retry_20261214T162349Z_results/opensandbox_batch_reference_s1/events.jsonl",
+      "event_count": 45,
+      "metrics": {
+        "acquire_latency_s": 2.335760592000952,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.7401542989991867,
+        "cleanup_latency_s": 2.237810050000917,
+        "replay_cycle_durations_s": [
+          1.3386607840002398,
+          2.03925830299886,
+          1.3305223179995664,
+          1.3306792589992256
+        ],
+        "verify_cycle_durations_s": [
+          0.43027627199990093,
+          0.7650873919992591,
+          0.7332786209990445,
+          0.7335695420006232
+        ],
+        "post_idle_checkpoint_verification_latency_s": [],
+        "post_idle_transport_latency_s": [],
+        "transport_paused_count": 0,
+        "idle_cpu_integral_s": [],
+        "idle_memory_gib_s": [],
+        "idle_measurement_coverage": [],
+        "idle_sample_counts": [],
+        "resource_sources": [
+          "opensandbox_batch_pod_cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "opensandbox/fdd8eaa8-efca-462d-903a-bbe9d2e05aa5",
+        "reclaim": {
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "pod_cgroup_probes": [
+            {
+              "cgroup_present": false,
+              "physically_reclaimed": true,
+              "pod": "fdd8eaa8-efca-462d-903a-bbe9d2e05aa5-0"
+            }
+          ],
+          "probe": "batchsandbox_cr_and_pods",
+          "sandbox_id": "fdd8eaa8-efca-462d-903a-bbe9d2e05aa5"
+        }
+      }
+    },
+    "D14_Batch_idle_RETRY": {
+      "events_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T154720Z/matrix_batch_retry_20261214T162349Z_results/opensandbox_batch_idle_s1/events.jsonl",
+      "event_count": 222,
+      "metrics": {
+        "acquire_latency_s": 1.954650670000774,
+        "acquire_ok": true,
+        "acquire_error": null,
+        "first_exec_latency_s": 1.7535236099993199,
+        "cleanup_latency_s": 1.266324481999618,
+        "replay_cycle_durations_s": [
+          1.3363021580007626,
+          2.037729453999418,
+          1.3323793830004433,
+          1.3308417449989065
+        ],
+        "verify_cycle_durations_s": [
+          0.43100742000024184,
+          0.751133158999437,
+          0.7364232870004344,
+          0.7372097759998724
+        ],
+        "post_idle_checkpoint_verification_latency_s": [
+          0.6627460199997586,
+          0.9678256569986843,
+          0.9691188399992825
+        ],
+        "post_idle_transport_latency_s": [
+          0.23166153700003633,
+          0.23102035600095405,
+          0.22996634899936907
+        ],
+        "transport_paused_count": 3,
+        "idle_cpu_integral_s": [
+          0.1859369999999999,
+          0.19091000000000014,
+          0.18184699999999987
+        ],
+        "idle_memory_gib_s": [
+          13.947533345784372,
+          15.008641834844083,
+          15.060777675422242
+        ],
+        "idle_measurement_coverage": [
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          },
+          {
+            "cpu_coverage_ratio": 1.0,
+            "memory_coverage_ratio": 1.0,
+            "sample_count": 48
+          }
+        ],
+        "idle_sample_counts": [
+          48,
+          48,
+          48
+        ],
+        "resource_sources": [
+          "opensandbox_batch_pod_cgroup_v2_ssh"
+        ],
+        "lifecycle_phases": [],
+        "lifecycle_ready_true_observations": 0,
+        "lifecycle_ready_false_observations": 0,
+        "identity": "opensandbox/58392913-cfad-4e7c-ad20-9a3ab4e5be0a",
+        "reclaim": {
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "pod_cgroup_probes": [
+            {
+              "cgroup_present": false,
+              "physically_reclaimed": true,
+              "pod": "58392913-cfad-4e7c-ad20-9a3ab4e5be0a-0"
+            }
+          ],
+          "probe": "batchsandbox_cr_and_pods",
+          "sandbox_id": "58392913-cfad-4e7c-ad20-9a3ab4e5be0a"
+        }
+      }
+    }
+  }
+}

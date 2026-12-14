@@ -1,0 +1,58 @@
+{
+  "schema": "scenario_a_preserve_verification_v1",
+  "verified_at_utc": "2026-12-14T16:39:19Z",
+  "campaign": "vm_eight_cell_20261214T154720Z",
+  "git_sha": "ea1e753b5021f8848390e56bbdbeb56449c26f88",
+  "status": "PASS_WITH_BATCH_RETRY",
+  "identity": [
+    {
+      "path": "matrix_20261214T150902Z_results/native_pod_reference_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_20261214T150902Z_results/native_pod_idle_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_20261214T150902Z_results/substrate_reference_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_20261214T150902Z_results/substrate_idle_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_20261214T150902Z_results/agent_sandbox_reference_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_20261214T150902Z_results/agent_sandbox_idle_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_batch_retry_20261214T162349Z_results/opensandbox_batch_reference_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    },
+    {
+      "path": "matrix_batch_retry_20261214T162349Z_results/opensandbox_batch_idle_s1/events.jsonl",
+      "byte_identical": true,
+      "home": true,
+      "research": true
+    }
+  ],
+  "ok": true
+}

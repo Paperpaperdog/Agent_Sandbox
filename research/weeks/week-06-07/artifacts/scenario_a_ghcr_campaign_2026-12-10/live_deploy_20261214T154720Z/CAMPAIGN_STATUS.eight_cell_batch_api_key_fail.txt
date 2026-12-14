@@ -1,0 +1,6 @@
+status=FAILED
+error=matrix remote exit 1
+at=2026-12-14T16:49:08+01:00
+git_sha=ea1e753b5021f8848390e56bbdbeb56449c26f88
+preserve=/home/bjin/preserve/scenario_a_vm_eight_cell_20261214T154720Z
+job=4385937

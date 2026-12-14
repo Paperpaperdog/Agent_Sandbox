@@ -1,0 +1,6 @@
+NAME                          REPLICAS   REQ
+opensandbox-ingress-gateway   1          map[cpu:100m memory:512Mi]
+opensandbox-server            1          map[cpu:100m memory:512Mi]
+gateway_replicas=1 gateway_mem=512Mi server_mem=512Mi
+{"status":"healthy"}
+OS_CAPACITY_OK

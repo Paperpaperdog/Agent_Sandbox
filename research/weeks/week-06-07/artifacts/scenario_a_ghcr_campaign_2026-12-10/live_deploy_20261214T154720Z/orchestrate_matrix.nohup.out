@@ -1,0 +1,1138 @@
+2026-12-14T16:09:01+01:00 phase=matrix_only_start remaining_h=5.7414432025
+{
+  "ok": true,
+  "required_bytes": 4831838208,
+  "workers": [
+    {
+      "node": "virtual-158-28-2",
+      "verdict": {
+        "ok": true,
+        "allocatable_bytes": 16668442624,
+        "requested_bytes": 8925478912,
+        "free_bytes": 7742963712,
+        "required_bytes": 4831838208,
+        "free_gi": 7.2111968994140625,
+        "required_gi": 4.5,
+        "reasons": []
+      },
+      "opensandbox_control_plane": {
+        "opensandbox": {
+          "replicas": 1,
+          "request_bytes_total": 67108864
+        },
+        "opensandbox-ingress-gateway": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        },
+        "opensandbox-server": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        }
+      }
+    }
+  ]
+}
+free_gi 7.2111968994140625
+2026-12-14T16:09:02+01:00 phase=eight_cell out=results/scenario_a_vm_eight_cell_20261214T150902Z preserve=/root/preserve/matrix_20261214T150902Z
+/root/.venv-py314/bin/python3
+Python 3.14.11
+TREE=ea1e753b5021f8848390e56bbdbeb56449c26f88
+{
+  "phase": "validation",
+  "repeats": 1,
+  "config": "/root/Agent_Sandbox/benchmark/configs/scenario_a_ghcr_status_api.yaml",
+  "config_sha256": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162",
+  "git_sha": "ea1e753b5021f8848390e56bbdbeb56449c26f88",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "started_utc": "2026-12-14T15:09:01Z",
+  "hostname": "virtual-158-28-1",
+  "kubeconfig": "/etc/kubernetes/admin.conf",
+  "preserve_dir": "/root/preserve/matrix_20261214T150902Z",
+  "require_preserve": true,
+  "platforms": [
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "workload_variant": "ghcr_status_api",
+  "dry_run": false,
+  "stop_on_fail": true,
+  "campaign_id": "scenario_a_vm_eight_cell_20261214T150902Z",
+  "validation_gate_report": null,
+  "approve_repeats": false,
+  "kubectl_version_json": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:12:06Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"emulationMajor\": \"1\",\n    \"emulationMinor\": \"36\",\n    \"minCompatibilityMajor\": \"1\",\n    \"minCompatibilityMinor\": \"35\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:09:09Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  }\n}\n"
+}
+=== 15:09:01Z START native_pod reference session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/native_pod_reference_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 4,
+    "lifecycle_observe_count": 1,
+    "resource_sample_count": 5,
+    "usable_resource_samples": 5,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 15:09:44Z END native_pod reference session=1 run_rc=0 accept_rc=0 ===
+PRESERVED native_pod_reference_s1 -> /root/preserve/matrix_20261214T150902Z
+=== 15:09:44Z START native_pod idle session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/native_pod_idle_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 7,
+    "lifecycle_observe_count": 145,
+    "resource_sample_count": 8,
+    "usable_resource_samples": 8,
+    "idle_windows": 3,
+    "idle_measured_seconds": [
+      243.26860665700042,
+      243.27072097900054,
+      243.2657768249992
+    ],
+    "post_idle_checkpoint_verification_latency": 3,
+    "post_idle_followup_total": 3,
+    "post_idle_to_next_replay_completion": 3,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 15:22:40Z END native_pod idle session=1 run_rc=0 accept_rc=0 ===
+PRESERVED native_pod_idle_s1 -> /root/preserve/matrix_20261214T150902Z
+=== 15:22:40Z START substrate reference session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/substrate_reference_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 4,
+    "lifecycle_observe_count": 1,
+    "resource_sample_count": 5,
+    "usable_resource_samples": 5,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 15:22:57Z END substrate reference session=1 run_rc=0 accept_rc=0 ===
+PRESERVED substrate_reference_s1 -> /root/preserve/matrix_20261214T150902Z
+=== 15:22:57Z START substrate idle session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/substrate_idle_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 7,
+    "lifecycle_observe_count": 142,
+    "resource_sample_count": 8,
+    "usable_resource_samples": 8,
+    "idle_windows": 3,
+    "idle_measured_seconds": [
+      243.37727154200002,
+      243.33832914899904,
+      243.32772396600012
+    ],
+    "post_idle_checkpoint_verification_latency": 3,
+    "post_idle_followup_total": 3,
+    "post_idle_to_next_replay_completion": 3,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 15:35:33Z END substrate idle session=1 run_rc=0 accept_rc=0 ===
+PRESERVED substrate_idle_s1 -> /root/preserve/matrix_20261214T150902Z
+=== 15:35:33Z START agent_sandbox reference session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/agent_sandbox_reference_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 4,
+    "lifecycle_observe_count": 1,
+    "resource_sample_count": 5,
+    "usable_resource_samples": 5,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 15:36:14Z END agent_sandbox reference session=1 run_rc=0 accept_rc=0 ===
+PRESERVED agent_sandbox_reference_s1 -> /root/preserve/matrix_20261214T150902Z
+=== 15:36:14Z START agent_sandbox idle session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/agent_sandbox_idle_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 7,
+    "lifecycle_observe_count": 145,
+    "resource_sample_count": 8,
+    "usable_resource_samples": 8,
+    "idle_windows": 3,
+    "idle_measured_seconds": [
+      243.25318696400063,
+      243.28921495100076,
+      243.26181849599925
+    ],
+    "post_idle_checkpoint_verification_latency": 3,
+    "post_idle_followup_total": 3,
+    "post_idle_to_next_replay_completion": 3,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 15:49:06Z END agent_sandbox idle session=1 run_rc=0 accept_rc=0 ===
+PRESERVED agent_sandbox_idle_s1 -> /root/preserve/matrix_20261214T150902Z
+=== 15:49:06Z START opensandbox_batch reference session=1 -> /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/opensandbox_batch_reference_s1 ===
+{
+  "verdict": "FAIL",
+  "reasons": [
+    "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+    "verify_count_reference_expected_4_got_0",
+    "ordering_terminal_count_expected_4_got_0",
+    "ordering_post_replay_verify_count_expected_4_got_0",
+    "release_event_missing",
+    "lifecycle_observe_missing",
+    "resource_sample_missing",
+    "trace_sha256_verify_missing"
+  ],
+  "checks": {
+    "workload_correctness": {
+      "ok": false,
+      "workload_success": false,
+      "run_success": false,
+      "issues": [
+        "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+        "verify_count_reference_expected_4_got_0",
+        "ordering_terminal_count_expected_4_got_0",
+        "ordering_post_replay_verify_count_expected_4_got_0"
+      ]
+    },
+    "measurement_completeness": {
+      "ok": false,
+      "issues": [
+        "lifecycle_observe_missing",
+        "resource_sample_missing",
+        "trace_sha256_verify_missing"
+      ]
+    },
+    "workload_success": false,
+    "run_success": false,
+    "run_failure": true,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [],
+    "verify_count": 0,
+    "lifecycle_observe_count": 0,
+    "resource_sample_count": 0,
+    "trace_sha256_verify": 0,
+    "release_count": 0,
+    "exit_code": 1
+  }
+}
+=== 15:49:07Z END opensandbox_batch reference session=1 run_rc=1 accept_rc=11 ===
+PRESERVED opensandbox_batch_reference_s1 -> /root/preserve/matrix_20261214T150902Z
+STOPPING: acceptance verdict not PASS (rc=11); investigate before continuing
+{
+  "finished_utc": "2026-12-14T15:49:07Z",
+  "campaign": "scenario_a_vm_eight_cell_20261214T150902Z",
+  "phase": "validation",
+  "runs": [
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/agent_sandbox_idle_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 7,
+          "lifecycle_observe_count": 145,
+          "resource_sample_count": 8,
+          "usable_resource_samples": 8,
+          "idle_windows": 3,
+          "idle_measured_seconds": [
+            243.25318696400063,
+            243.28921495100076,
+            243.26181849599925
+          ],
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_to_next_replay_completion": 3,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "fdb77e6769c9",
+        "event_count": 216,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 8,
+          "lifecycle_observe": 145,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 7,
+          "verify_cycle_1_end": 1,
+          "idle_begin": 3,
+          "idle_end": 3,
+          "post_idle_followup_before_cycle_2_begin": 1,
+          "post_idle_followup_total": 3,
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_before_cycle_2_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "post_idle_to_next_replay_completion": 3,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "post_idle_followup_before_cycle_3_begin": 1,
+          "post_idle_followup_before_cycle_3_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "post_idle_followup_before_cycle_4_begin": 1,
+          "post_idle_followup_before_cycle_4_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/agent_sandbox_idle_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "idle",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi",
+          "disk": "2Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/agent_sandbox_reference_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 4,
+          "lifecycle_observe_count": 1,
+          "resource_sample_count": 5,
+          "usable_resource_samples": 5,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "26a21845bd2b",
+        "event_count": 45,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 5,
+          "lifecycle_observe": 1,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 4,
+          "verify_cycle_1_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/agent_sandbox_reference_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "reference",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi",
+          "disk": "2Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/native_pod_idle_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 7,
+          "lifecycle_observe_count": 145,
+          "resource_sample_count": 8,
+          "usable_resource_samples": 8,
+          "idle_windows": 3,
+          "idle_measured_seconds": [
+            243.26860665700042,
+            243.27072097900054,
+            243.2657768249992
+          ],
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_to_next_replay_completion": 3,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "54e35513e58f",
+        "event_count": 222,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 8,
+          "lifecycle_observe": 145,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 7,
+          "verify_cycle_1_end": 1,
+          "idle_begin": 3,
+          "transport_paused": 3,
+          "idle_end": 3,
+          "post_idle_followup_before_cycle_2_begin": 1,
+          "post_idle_transport": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_before_cycle_2_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "post_idle_to_next_replay_completion": 3,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "post_idle_followup_before_cycle_3_begin": 1,
+          "post_idle_followup_before_cycle_3_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "post_idle_followup_before_cycle_4_begin": 1,
+          "post_idle_followup_before_cycle_4_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/native_pod_idle_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "idle",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi",
+          "disk": "2Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/native_pod_reference_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 4,
+          "lifecycle_observe_count": 1,
+          "resource_sample_count": 5,
+          "usable_resource_samples": 5,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "98e6c9bd0a58",
+        "event_count": 45,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 5,
+          "lifecycle_observe": 1,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 4,
+          "verify_cycle_1_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/native_pod_reference_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "reference",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi",
+          "disk": "2Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/opensandbox_batch_reference_s1",
+      "exit_code": 1,
+      "acceptance": {
+        "verdict": "FAIL",
+        "reasons": [
+          "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+          "verify_count_reference_expected_4_got_0",
+          "ordering_terminal_count_expected_4_got_0",
+          "ordering_post_replay_verify_count_expected_4_got_0",
+          "release_event_missing",
+          "lifecycle_observe_missing",
+          "resource_sample_missing",
+          "trace_sha256_verify_missing"
+        ],
+        "checks": {
+          "workload_correctness": {
+            "ok": false,
+            "workload_success": false,
+            "run_success": false,
+            "issues": [
+              "completed_steps_mismatch: got=[] expected=[4, 8, 12, 15]",
+              "verify_count_reference_expected_4_got_0",
+              "ordering_terminal_count_expected_4_got_0",
+              "ordering_post_replay_verify_count_expected_4_got_0"
+            ]
+          },
+          "measurement_completeness": {
+            "ok": false,
+            "issues": [
+              "lifecycle_observe_missing",
+              "resource_sample_missing",
+              "trace_sha256_verify_missing"
+            ]
+          },
+          "workload_success": false,
+          "run_success": false,
+          "run_failure": true,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [],
+          "verify_count": 0,
+          "lifecycle_observe_count": 0,
+          "resource_sample_count": 0,
+          "trace_sha256_verify": 0,
+          "release_count": 0,
+          "exit_code": 1
+        }
+      }
+    },
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/substrate_idle_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 7,
+          "lifecycle_observe_count": 142,
+          "resource_sample_count": 8,
+          "usable_resource_samples": 8,
+          "idle_windows": 3,
+          "idle_measured_seconds": [
+            243.37727154200002,
+            243.33832914899904,
+            243.32772396600012
+          ],
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_to_next_replay_completion": 3,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "37f85501a366",
+        "event_count": 219,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 8,
+          "lifecycle_observe": 142,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 7,
+          "verify_cycle_1_end": 1,
+          "idle_begin": 3,
+          "transport_paused": 3,
+          "idle_end": 3,
+          "post_idle_followup_before_cycle_2_begin": 1,
+          "post_idle_transport": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_before_cycle_2_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "post_idle_to_next_replay_completion": 3,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "post_idle_followup_before_cycle_3_begin": 1,
+          "post_idle_followup_before_cycle_3_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "post_idle_followup_before_cycle_4_begin": 1,
+          "post_idle_followup_before_cycle_4_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/substrate_idle_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "idle",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi",
+          "disk": "2Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/substrate_reference_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 4,
+          "lifecycle_observe_count": 1,
+          "resource_sample_count": 5,
+          "usable_resource_samples": 5,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "bb92c6b40b35",
+        "event_count": 45,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 5,
+          "lifecycle_observe": 1,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 4,
+          "verify_cycle_1_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "/root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/substrate_reference_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "reference",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi",
+          "disk": "2Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    }
+  ],
+  "verdict_counts": {
+    "PASS": 6,
+    "FAIL": 1,
+    "BLOCKED": 0
+  },
+  "gate_pass": false
+}
+Wrote /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/validation_gate.json gate_pass= False
+Wrote /root/Agent_Sandbox/results/scenario_a_vm_eight_cell_20261214T150902Z/vm_stratum_gate.json gate_pass= False
+acceptance_files ['agent_sandbox_idle_s1.acceptance.json', 'agent_sandbox_reference_s1.acceptance.json', 'native_pod_idle_s1.acceptance.json', 'native_pod_reference_s1.acceptance.json', 'opensandbox_batch_reference_s1.acceptance.json', 'substrate_idle_s1.acceptance.json', 'substrate_reference_s1.acceptance.json']
+agent_sandbox_idle_s1.acceptance.json PASS
+agent_sandbox_reference_s1.acceptance.json PASS
+native_pod_idle_s1.acceptance.json PASS
+native_pod_reference_s1.acceptance.json PASS
+opensandbox_batch_reference_s1.acceptance.json FAIL
+substrate_idle_s1.acceptance.json PASS
+substrate_reference_s1.acceptance.json PASS
+gate_pass False None
+vm_stratum_gate.json {"schema": "scenario_a_stratum_validation_gate_v1", "gate_pass": false, "full_campaign_gate": false, "git_sha": "ea1e753b5021f8848390e56bbdbeb56449c26f88", "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b", "config": "/root/Agent
+2026-12-14T16:49:08+01:00 FAIL: matrix remote exit 1

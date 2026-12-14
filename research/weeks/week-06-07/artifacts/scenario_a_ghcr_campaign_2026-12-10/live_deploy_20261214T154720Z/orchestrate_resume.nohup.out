@@ -1,0 +1,258 @@
+2026-12-14T16:02:07+01:00 phase=resume_from_preflight git_sha=ea1e753b5021f8848390e56bbdbeb56449c26f88
+2026-12-14T16:02:07+01:00 phase=capacity_recheck
+{
+  "ok": true,
+  "required_bytes": 4831838208,
+  "workers": [
+    {
+      "node": "virtual-158-28-2",
+      "verdict": {
+        "ok": true,
+        "allocatable_bytes": 16668442624,
+        "requested_bytes": 4630511616,
+        "free_bytes": 12037931008,
+        "required_bytes": 4831838208,
+        "free_gi": 11.211196899414062,
+        "required_gi": 4.5,
+        "reasons": []
+      },
+      "opensandbox_control_plane": {
+        "opensandbox": {
+          "replicas": 1,
+          "request_bytes_total": 67108864
+        },
+        "opensandbox-ingress-gateway": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        },
+        "opensandbox-server": {
+          "replicas": 1,
+          "request_bytes_total": 536870912
+        }
+      }
+    }
+  ]
+}
+capacity_ok 11.211196899414062
+2026-12-14T16:02:07+01:00 phase=preflight_suite
+/root/.venv-py314/bin/python3
+Python 3.14.11
+3.14
+NAME               STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                CONTAINER-RUNTIME
+virtual-158-28-1   Ready    control-plane   126m   v1.36.2   10.158.28.1   <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+virtual-158-28-2   Ready    <none>          126m   v1.36.2   10.158.28.2   <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+Warning: Permanently added '10.158.28.2' (ED25519) to the list of known hosts.
+virtual-158-28-2
+cgroup2 on /sys/fs/cgroup type cgroup2 (rw,nosuid,nodev,noexec,relatime)
+none on /run/cilium/cgroupv2 type cgroup2 (rw,relatime)
+besteffort
+burstable
+cgroup.controllers
+cgroup.events
+cgroup.freeze
+cgroup.kill
+cgroup.max.depth
+cgroup.max.descendants
+cgroup.pressure
+cgroup.procs
+CGROUP_OK
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 1.7 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 1.7 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 1.7 s	total:  3.1 Ki	(1.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 1.7 s	total:  3.1 Ki	(1.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 1.7 s	total:  10.2 K	(6.1 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	saved	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 1.7 s	total:  10.2 K	(6.0 KiB/s)	
+Warning: Permanently added '10.158.28.2' (ED25519) to the list of known hosts.
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:  3.1 Ki	(5.1 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:  3.1 Ki	(5.0 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:  10.2 K	(16.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	saved	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:  10.2 K	(16.4 KiB/s)	
+ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b                             application/vnd.oci.image.manifest.v1+json                sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b 1.1 GiB   linux/amd64                                                                                            io.cri-containerd.image=managed                                 
+sha256:cea908d406a2c2de592e7f03b2040a1acd1af5616dfdbd336ed85a20ea8507e0                                                                   application/vnd.oci.image.manifest.v1+json                sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b 1.1 GiB   linux/amd64                                                                                            io.cri-containerd.image=managed                                 
+Warning: Permanently added '10.158.28.2' (ED25519) to the list of known hosts.
+ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b                                  application/vnd.oci.image.manifest.v1+json                sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b 1.1 GiB   linux/amd64                                                                                                         io.cri-containerd.image=managed                                 
+sha256:cea908d406a2c2de592e7f03b2040a1acd1af5616dfdbd336ed85a20ea8507e0                                                                        application/vnd.oci.image.manifest.v1+json                sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b 1.1 GiB   linux/amd64                                                                                                         io.cri-containerd.image=managed                                 
+TREE_SHA=ea1e753b5021f8848390e56bbdbeb56449c26f88
+{
+  "git_sha": "ea1e753b5021f8848390e56bbdbeb56449c26f88",
+  "config_sha256": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "idle_gap_seconds": 243,
+  "resources": {
+    "cpu": "2",
+    "memory": "4Gi",
+    "disk": "2Gi"
+  },
+  "platforms": [
+    "agent_sandbox",
+    "native_pod",
+    "opensandbox_batch",
+    "opensandbox_fast",
+    "substrate"
+  ],
+  "python": "Python 3.14.11",
+  "substrate_expected_commit": "90c70ed99d806e449f2061c81c67e1be0adc6e67"
+}
+----------------------------------------------------------------------
+Ran 133 tests in 1.168s
+
+OK
+PREFLIGHT_OK
+2026-12-14T16:02:12+01:00 phase=preflight_ok
+2026-12-14T16:02:12+01:00 phase=smoke
+{
+  "started_utc": "2026-12-14T15:02:12Z",
+  "git_sha_env": "ea1e753b5021f8848390e56bbdbeb56449c26f88",
+  "git_sha_tree": "ea1e753b5021f8848390e56bbdbeb56449c26f88",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "expected_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "out": "results/substrate_smoke_20261214T150212Z",
+  "acquire": {
+    "identity": "scenario-a-sweperf/django-4c55fe46",
+    "actor": "django-4c55fe46",
+    "actor_uid": "3699bb1f-ce28-4ef2-9dc5-98f7f9161f79",
+    "assigned_node": "virtual-158-28-2",
+    "base_url": "http://127.0.0.1:18081"
+  },
+  "health": {
+    "status": "UP",
+    "total_steps": 15,
+    "last_completed_step": 0
+  },
+  "trace_sha256_verify": {
+    "ok": true,
+    "actual": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "failure_class": "",
+    "runsc_exit_128_stdout_accepted": true,
+    "expected": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "ssh_target": "10.158.28.2",
+    "runsc_root": "/var/lib/ate/actors/3699bb1f-ce28-4ef2-9dc5-98f7f9161f79/runsc-state",
+    "runsc_bin": "/var/lib/ate/actors/3699bb1f-ce28-4ef2-9dc5-98f7f9161f79/sandbox-assets/gvisor/runsc",
+    "assigned_node": "virtual-158-28-2",
+    "runsc_exec_rc": 128,
+    "runsc_stderr": "RUNSC_DIAG rc=128 err=waiting on pid 3: sandbox is not running"
+  },
+  "replay_submit": {
+    "job_id": "31d52912-5c40-4a6b-be34-30bcaa7d3b2b",
+    "start": 1,
+    "end": 4
+  },
+  "replay_terminal": {
+    "job_id": "31d52912-5c40-4a6b-be34-30bcaa7d3b2b",
+    "status": "COMPLETED",
+    "execution_duration_ms": 920.6,
+    "exit_code": 0,
+    "completed_step": 4
+  },
+  "completed_steps_check": {
+    "exit_code": 0,
+    "completed_step": 4,
+    "ok": true
+  },
+  "lifecycle": {
+    "exists": true,
+    "actor": "django-4c55fe46",
+    "uid": "3699bb1f-ce28-4ef2-9dc5-98f7f9161f79",
+    "state": "ACTOR_STATE_RUNNING",
+    "assigned_node": "virtual-158-28-2",
+    "worker_pod": "sweperf-d7f54c878-c4sx8",
+    "worker_namespace": "scenario-a-sweperf",
+    "native_idle_policy": {
+      "suspend_policy": "client_explicit_SuspendActor_only",
+      "auto_suspend_on_idle": false,
+      "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
+      "wakeupProbe_semantics": "one_shot_on_ResumeActor_not_continuous_poll",
+      "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
+      "client_transport_paused_during_idle": true,
+      "auto_resume_sandbox_during_verify": false,
+      "idle_observation": "kubectl_get_actor_and_worker_cgroup_ssh_every_5s"
+    }
+  },
+  "resource_sample": {
+    "actor_state": "ACTOR_STATE_RUNNING",
+    "worker_pod": "sweperf-d7f54c878-c4sx8",
+    "assigned_node": "virtual-158-28-2",
+    "source": "worker_pod_cgroup_v2_ssh",
+    "accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
+    "top_worker_raw": "{\n  \"workers\": [\n    {\n      \"pod\": \"sweperf-d7f54c878-c4sx8\",\n      \"pool\": \"sweperf\",\n      \"class\": \"gvisor\",\n      \"status\": \"ASSIGNED(1/1000)\",\n      \"cpu\": \"metrics unavailable\",\n      \"memory\": \"metrics unavailable\",\n      \"namespace\": \"scenario-a-sweperf\"\n    }\n  ]\n}\n",
+    "namespace": "scenario-a-sweperf",
+    "pod": "sweperf-d7f54c878-c4sx8",
+    "uid": "a85c8413-a93f-4c3c-88a5-b851705f66ed",
+    "node_name": "virtual-158-28-2",
+    "node_ip": "10.158.28.2",
+    "phase": "Running",
+    "qos": "burstable",
+    "cgroup_path": "/sys/fs/cgroup/kubepods/burstable/poda85c8413-a93f-4c3c-88a5-b851705f66ed",
+    "cgroup_identity": "a85c8413-a93f-4c3c-88a5-b851705f66ed:/sys/fs/cgroup/kubepods/burstable/poda85c8413-a93f-4c3c-88a5-b851705f66ed",
+    "cpu_usage_seconds": 1.634722,
+    "memory_bytes": 78405632.0,
+    "actor_sandbox_cgroup": {
+      "available": false,
+      "reason": "actor_sandbox_cgroup_probe_disabled",
+      "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns"
+    }
+  },
+  "cleanup": {
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "actor": "django-4c55fe46",
+    "uid": "3699bb1f-ce28-4ef2-9dc5-98f7f9161f79",
+    "delete_rc": 0,
+    "delete_stderr": "Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.\n",
+    "actor_dir_absent": true
+  },
+  "ok": true,
+  "finished_utc": "2026-12-14T15:02:42Z"
+}
+PRESERVED /root/preserve/smoke/substrate_smoke_20261214T150212Z
+2026-12-14T16:02:43+01:00 phase=smoke_ok
+2026-12-14T16:02:43+01:00 phase=walltime_before_matrix remaining_h=5.846490323333333
+2026-12-14T16:02:43+01:00 phase=eight_cell
+acceptance_files []
+Traceback (most recent call last):
+  File "<stdin>", line 6, in <module>
+AssertionError: 0
+2026-12-14T16:02:44+01:00 FAIL: eight-cell gate not PASS
