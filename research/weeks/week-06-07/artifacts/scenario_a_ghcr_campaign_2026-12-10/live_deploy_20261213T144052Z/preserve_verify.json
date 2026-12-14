@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "counts": {
+    "acceptance": 4,
+    "events": 4,
+    "resources": 0,
+    "meta": 5,
+    "console": 8,
+    "gate": 1
+  },
+  "files": {
+    "acceptance": [
+      "native_pod_idle_s1.acceptance.json",
+      "native_pod_reference_s1.acceptance.json",
+      "substrate_reference_s1.acceptance.json",
+      "substrate_idle_s1.acceptance.json"
+    ],
+    "events": [
+      "native_pod_idle_s1/events.jsonl",
+      "substrate_idle_s1/events.jsonl",
+      "substrate_reference_s1/events.jsonl",
+      "native_pod_reference_s1/events.jsonl"
+    ],
+    "resources": [],
+    "meta": [
+      "matrix_meta.json",
+      "native_pod_idle_s1/run_meta.json",
+      "substrate_idle_s1/run_meta.json",
+      "substrate_reference_s1/run_meta.json",
+      "native_pod_reference_s1/run_meta.json"
+    ],
+    "console": [
+      "substrate_reference_s1.console.log",
+      "native_pod_reference_s1.console.log",
+      "substrate_idle_s1.console.log",
+      "native_pod_idle_s1.console.log",
+      "substrate_reference_s1.console.log",
+      "native_pod_reference_s1.console.log",
+      "substrate_idle_s1.console.log",
+      "native_pod_idle_s1.console.log"
+    ],
+    "gate": [
+      "validation_gate.json"
+    ]
+  }
+}

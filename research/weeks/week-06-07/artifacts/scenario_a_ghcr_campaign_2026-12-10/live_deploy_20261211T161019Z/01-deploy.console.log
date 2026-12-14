@@ -1,0 +1,192 @@
+==== deploy start 2026-12-11T17:11:20+01:00 python=/home/bjin/venvs/g5k/bin/python3 ====
+Creating Kubernetes clusters......
+Starting cluster 00......
+Wait for 8 Secs
+Traceback (most recent call last):
+  File "/home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/create-cluster.py", line 44, in <module>
+    roles, networks = provider.init()
+                      ~~~~~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/provider.py", line 707, in init
+    self.launch()
+    ~~~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/provider.py", line 726, in launch
+    self.wait()
+    ~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/provider.py", line 843, in wait
+    self.driver.wait()
+    ~~~~~~~~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/driver.py", line 59, in wait
+    wait_for_jobs(self.jobs)
+    ~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/g5k_api_utils.py", line 357, in wait_for_jobs
+    raise Exception(f"The job {job} is in error state")
+Exception: The job <class 'grid5000.objects.Job'> => 
+ {
+    "uid": 4382234,
+    "user_uid": "bjin",
+    "user": "bjin",
+    "walltime": 28800,
+    "queue": "default",
+    "state": "error",
+    "project": "infres",
+    "name": "rennes-paradoxe-bjin-00",
+    "types": [
+        "origin=enoslib_g5k",
+        "monitor=prom_.*default_metrics"
+    ],
+    "mode": "PASSIVE",
+    "command": "./oarapi.subscript.AlbrC",
+    "submitted_at": 1797005482,
+    "started_at": 0,
+    "message": "Job killed by Leon directly",
+    "properties": "maintenance = 'NO'",
+    "directory": "/home/bjin",
+    "events": [
+        {
+            "uid": 15802440,
+            "created_at": 1797005509,
+            "type": "FRAG_JOB_REQUEST",
+            "description": "User bjin requested to frag the job 4382234"
+        }
+    ],
+    "links": [
+        {
+            "rel": "self",
+            "href": "/stable/sites/rennes/jobs/4382234",
+            "type": "application/vnd.grid5000.item+json"
+        },
+        {
+            "rel": "parent",
+            "href": "/stable/sites/rennes",
+            "type": "application/vnd.grid5000.item+json"
+        }
+    ],
+    "resources_by_type": {},
+    "assigned_nodes": []
+} is in error state
+One or more cluster creations failed.
+==== deploy start 2026-12-11T17:11:58+01:00 ====
+Creating Kubernetes clusters......
+Starting cluster 00......
+Wait for 8 Secs
+==== deploy restart 2026-12-11T17:13:39+01:00 ====
+Creating Kubernetes clusters......
+Starting cluster 00......
+Wait for 8 Secs
+Traceback (most recent call last):
+  File "/home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/create-cluster.py", line 44, in <module>
+    roles, networks = provider.init()
+                      ~~~~~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/provider.py", line 707, in init
+    self.launch()
+    ~~~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/provider.py", line 726, in launch
+    self.wait()
+    ~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/provider.py", line 843, in wait
+    self.driver.wait()
+    ~~~~~~~~~~~~~~~~^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/driver.py", line 59, in wait
+    wait_for_jobs(self.jobs)
+    ~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/home/bjin/venvs/g5k/lib/python3.13/site-packages/enoslib/infra/enos_g5k/g5k_api_utils.py", line 357, in wait_for_jobs
+    raise Exception(f"The job {job} is in error state")
+Exception: The job <class 'grid5000.objects.Job'> => 
+ {
+    "uid": 4382235,
+    "user_uid": "bjin",
+    "user": "bjin",
+    "walltime": 14400,
+    "queue": "default",
+    "state": "error",
+    "project": "infres",
+    "name": "rennes-paradoxe-bjin-00",
+    "types": [
+        "origin=enoslib_g5k",
+        "monitor=prom_.*default_metrics"
+    ],
+    "mode": "PASSIVE",
+    "command": "./oarapi.subscript.q78E9",
+    "submitted_at": 1797005520,
+    "started_at": 0,
+    "message": "Job killed by Leon directly",
+    "properties": "maintenance = 'NO'",
+    "directory": "/home/bjin",
+    "events": [
+        {
+            "uid": 15802448,
+            "created_at": 1797005590,
+            "type": "FRAG_JOB_REQUEST",
+            "description": "User bjin requested to frag the job 4382235"
+        }
+    ],
+    "links": [
+        {
+            "rel": "self",
+            "href": "/stable/sites/rennes/jobs/4382235",
+            "type": "application/vnd.grid5000.item+json"
+        },
+        {
+            "rel": "parent",
+            "href": "/stable/sites/rennes",
+            "type": "application/vnd.grid5000.item+json"
+        }
+    ],
+    "resources_by_type": {},
+    "assigned_nodes": [],
+    "scheduled_at": 1797060721
+} is in error state
+One or more cluster creations failed.
+Finished 1 tasks (Granting root access on the nodes (sudo-g5k)) on 
+{'paradoxe-14.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 1 tasks (Waiting for connection) on {'paradoxe-14.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,setup,utils : include_tasks,utils : Dump 
+network information in a file,utils : Create the fake interfaces) on 
+{'paradoxe-14.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 7 tasks (Gathering Facts,list only running VMs,debug,set_fact,Destroy 
+running virtual machines (vm -1 / 1),Unmount a mounted volume,Remove the working
+directory) on {'paradoxe-14.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 20 tasks (Gathering Facts,Enable nested virtualization,list only 
+running VMs,debug,Create the working directory,Create the libvirt image 
+directory,Bind mount image directory,Restart libvirt,Creating cloud init data 
+directory,Generate meta-data for cloud-init,Generate g5k_user data for 
+cloud-init,Create the iso for cloud-init,set_fact,Copy (using taktuk) the base 
+image,Copy (regular copy) the base image,Applying COW strategy for the 
+image,Applying COPY strategy for the image,Create an extra disk (if any),Dump 
+xml domain files,Start virtual machines) on {'paradoxe-14.rennes.grid5000.fr'}
+────────────────────────────────────────────────────────────────────────────────
+Finished 13 tasks (Gathering Facts,Remove swapfile from /etc/fstab,Disable 
+swap,set up authorized keys for root user,Assign inventory name to unconfigured 
+hostnames (non-CoreOS, Suse and ClearLinux),Add IP address of all hosts to all 
+hosts,initialize the cluster,create .kube directory,copy admin.conf to user's 
+kube config,get join command,set join command,join cluster,Install Cilium) on 
+{'virtual-158-12-1', 'virtual-158-12-2'}
+────────────────────────────────────────────────────────────────────────────────
+All Kubernetes clusters have been created.
+[                                                  ]   0% |  60 sec remaining[                                                  ]   1% |  59 sec remaining[#                                                 ]   3% |  58 sec remaining[##                                                ]   5% |  57 sec remaining[###                                               ]   6% |  56 sec remaining[####                                              ]   8% |  55 sec remaining[#####                                             ]  10% |  54 sec remaining[#####                                             ]  11% |  53 sec remaining[######                                            ]  13% |  52 sec remaining[#######                                           ]  15% |  51 sec remaining[########                                          ]  16% |  50 sec remaining[#########                                         ]  18% |  49 sec remaining[##########                                        ]  20% |  48 sec remaining[##########                                        ]  21% |  47 sec remaining[###########                                       ]  23% |  46 sec remaining[############                                      ]  25% |  45 sec remaining[#############                                     ]  26% |  44 sec remaining[##############                                    ]  28% |  43 sec remaining[###############                                   ]  30% |  42 sec remaining[###############                                   ]  31% |  41 sec remaining[################                                  ]  33% |  40 sec remaining[#################                                 ]  35% |  39 sec remaining[##################                                ]  36% |  38 sec remaining[###################                               ]  38% |  37 sec remaining[####################                              ]  40% |  36 sec remaining[####################                              ]  41% |  35 sec remaining[#####################                             ]  43% |  34 sec remaining[######################                            ]  45% |  33 sec remaining[#######################                           ]  46% |  32 sec remaining[########################                          ]  48% |  31 sec remaining[#########################                         ]  50% |  30 sec remaining[#########################                         ]  51% |  29 sec remaining[##########################                        ]  53% |  28 sec remaining[###########################                       ]  55% |  27 sec remaining[############################                      ]  56% |  26 sec remaining[#############################                     ]  58% |  25 sec remaining[##############################                    ]  60% |  24 sec remaining[##############################                    ]  61% |  23 sec remaining[###############################                   ]  63% |  22 sec remaining[################################                  ]  65% |  21 sec remaining[#################################                 ]  66% |  20 sec remaining[##################################                ]  68% |  19 sec remaining[###################################               ]  70% |  18 sec remaining[###################################               ]  71% |  17 sec remaining[####################################              ]  73% |  16 sec remaining[#####################################             ]  75% |  15 sec remaining[######################################            ]  76% |  14 sec remaining[#######################################           ]  78% |  13 sec remaining[########################################          ]  80% |  12 sec remaining[########################################          ]  81% |  11 sec remaining[#########################################         ]  83% |  10 sec remaining[##########################################        ]  85% |   9 sec remaining[###########################################       ]  86% |   8 sec remaining[############################################      ]  88% |   7 sec remaining[#############################################     ]  90% |   6 sec remaining[#############################################     ]  91% |   5 sec remaining[##############################################    ]  93% |   4 sec remaining[###############################################   ]  95% |   3 sec remaining[################################################  ]  96% |   2 sec remaining[################################################# ]  98% |   1 sec remaining[##################################################] 100% |   0 sec remaining
+Kubernetes clusters are ready......
+Generating public/private ed25519 key pair.
+Your identification has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation
+Your public key has been saved in /home/bjin/Agent_Sandbox/deploy/cluster-enoslib-day/.ephemeral_ssh/id_ed25519_reservation.pub
+The key fingerprint is:
+SHA256:tXjDRGn0DMp7+fyPVkz42Pxe1haHwaxXsnxQM9KmKiQ scenario-a-enoslib-reservation-20261211T181255Z
+The key's randomart image is:
++--[ED25519 256]--+
+|         .+. ..o.|
+|       . oo+ o.+o|
+|        o.o o O..|
+|       E B o +.B.|
+|        S B o =Oo|
+|         + = ...X|
+|          . o  .*|
+|             ..+o|
+|             .ooo|
++----[SHA256]-----+
+virtual-158-12-1
+Warning: Permanently added '10.158.12.2' (ED25519) to the list of known hosts.
+root@10.158.12.2: Permission denied (publickey,password).
+ERROR: CP->worker ephemeral SSH failed (10.158.12.1 -> 10.158.12.2)

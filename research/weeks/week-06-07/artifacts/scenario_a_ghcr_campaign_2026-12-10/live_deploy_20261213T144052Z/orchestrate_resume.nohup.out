@@ -1,0 +1,1095 @@
+2026-12-13T17:06:22+01:00 phase=resume_after_substrate_already_passed
+2026-12-13T17:06:22+01:00 phase=nodes CP=10.158.8.1 W=10.158.8.2
+2026-12-13T17:06:22+01:00 phase=substrate_ok
+2026-12-13T17:06:22+01:00 phase=preflight
+NAME              STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                CONTAINER-RUNTIME
+virtual-158-8-1   Ready    control-plane   49m   v1.36.2   10.158.8.1    <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+virtual-158-8-2   Ready    <none>          49m   v1.36.2   10.158.8.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+Warning: Permanently added '10.158.8.2' (ED25519) to the list of known hosts.
+virtual-158-8-2
+cgroup2 on /sys/fs/cgroup type cgroup2 (rw,nosuid,nodev,noexec,relatime)
+none on /run/cilium/cgroupv2 type cgroup2 (rw,relatime)
+besteffort
+burstable
+cgroup.controllers
+cgroup.events
+cgroup.freeze
+cgroup.kill
+cgroup.max.depth
+cgroup.max.descendants
+cgroup.pressure
+cgroup.procs
+CGROUP_OK
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.6 s	total:  3.1 Ki	(4.7 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:  3.1 Ki	(3.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	complete   	|[32m++++++++++++++++++++++++++++++++++++++[0m|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.9 s	total:  10.2 K	(11.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.9 s	total:  10.2 K	(11.6 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	saved	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.9 s	total:  10.2 K	(11.3 KiB/s)	
+Warning: Permanently added '10.158.8.2' (ED25519) to the list of known hosts.
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:   0.0 B	(0.0 B/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:  3.1 Ki	(3.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	waiting    	|[32m[0m--------------------------------------|	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:  3.1 Ki	(3.8 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	fetching image content	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:  10.2 K	(12.6 KiB/s)	
+ghcr.io/natynaro/sweperf django 11099@sh	saved	
+└──manifest (6103c724feec)              	already exists	
+   └──config (cea908d406a2)             	already exists	
+application/vnd.oci.image.manifest.v1+json sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+Pulling from OCI Registry (ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b)	elapsed: 0.8 s	total:  10.2 K	(12.3 KiB/s)	
+TREE_SHA=29b0039896d5332c2e9c2c2d339cb63a59f3dd6d
+test_blocked_missing_events (test_acceptance.AcceptanceTests.test_blocked_missing_events) ... ok
+test_blocked_missing_measurement_evidence (test_acceptance.AcceptanceTests.test_blocked_missing_measurement_evidence) ... ok
+test_blocked_missing_physical_evidence (test_acceptance.AcceptanceTests.test_blocked_missing_physical_evidence) ... ok
+test_blocked_missing_trace_evidence (test_acceptance.AcceptanceTests.test_blocked_missing_trace_evidence) ... ok
+test_blocked_when_idle_coverage_fields_are_present_but_invalid (test_acceptance.AcceptanceTests.test_blocked_when_idle_coverage_fields_are_present_but_invalid) ... ok
+test_blocked_when_resource_samples_lack_usable_values (test_acceptance.AcceptanceTests.test_blocked_when_resource_samples_lack_usable_values) ... ok
+test_evaluate_run_dir_reads_files (test_acceptance.AcceptanceTests.test_evaluate_run_dir_reads_files) ... ok
+test_explicit_suspend_resume_requires_suspend_events (test_acceptance.AcceptanceTests.test_explicit_suspend_resume_requires_suspend_events) ... ok
+test_fail_assertion (test_acceptance.AcceptanceTests.test_fail_assertion) ... ok
+test_fail_cleanup_logical (test_acceptance.AcceptanceTests.test_fail_cleanup_logical) ... ok
+test_fail_empty_assertion_results (test_acceptance.AcceptanceTests.test_fail_empty_assertion_results) ... ok
+test_fail_incomplete_logs_nonzero_exit (test_acceptance.AcceptanceTests.test_fail_incomplete_logs_nonzero_exit) ... ok
+test_fail_wrong_completed_step (test_acceptance.AcceptanceTests.test_fail_wrong_completed_step) ... ok
+test_idle_requires_raw_samples_and_latency_metrics (test_acceptance.AcceptanceTests.test_idle_requires_raw_samples_and_latency_metrics) ... ok
+test_matrix_combo_expansion (test_acceptance.AcceptanceTests.test_matrix_combo_expansion) ... ok
+test_pass_reference (test_acceptance.AcceptanceTests.test_pass_reference) ... ok
+test_build_gate_document_from_matrix_report (test_acceptance.GateTests.test_build_gate_document_from_matrix_report) ... ok
+test_full_campaign_gate_requires_five_platforms (test_acceptance.GateTests.test_full_campaign_gate_requires_five_platforms) ... ok
+test_gate_requires_ten_cell_pass_and_matching_provenance (test_acceptance.GateTests.test_gate_requires_ten_cell_pass_and_matching_provenance) ... ok
+test_partial_gate_does_not_authorize_full_campaign (test_acceptance.GateTests.test_partial_gate_does_not_authorize_full_campaign) ... ok
+test_pilot_refuses_without_gate_report (test_acceptance.MatrixScriptGateTests.test_pilot_refuses_without_gate_report) ... ok
+test_validation_phase_refuses_multiple_repeats (test_acceptance.MatrixScriptGateTests.test_validation_phase_refuses_multiple_repeats) ... ok
+test_acquire_creates_digest_pinned_sandbox_with_replay_env (test_agent_sandbox.AgentSandboxAdapterTests.test_acquire_creates_digest_pinned_sandbox_with_replay_env) ... ok
+test_execute_range_posts_json_and_returns_job_handle (test_agent_sandbox.AgentSandboxAdapterTests.test_execute_range_posts_json_and_returns_job_handle) ... ok
+test_in_sandbox_verifier_returns_json_without_formatting_exception (test_agent_sandbox.AgentSandboxAdapterTests.test_in_sandbox_verifier_returns_json_without_formatting_exception) ... ok
+test_pod_discovery_uses_selector_from_sandbox_status (test_agent_sandbox.AgentSandboxAdapterTests.test_pod_discovery_uses_selector_from_sandbox_status) ... ok
+test_release_probes_cgroup_and_does_not_equate_pod_notfound (test_agent_sandbox.AgentSandboxAdapterTests.test_release_probes_cgroup_and_does_not_equate_pod_notfound) ... ok
+test_release_ssh_failure_does_not_claim_physical_reclaim (test_agent_sandbox.AgentSandboxAdapterTests.test_release_ssh_failure_does_not_claim_physical_reclaim) ... ok
+test_resource_sampling_forwards_explicit_kubeconfig (test_agent_sandbox.AgentSandboxAdapterTests.test_resource_sampling_forwards_explicit_kubeconfig) ... ok
+test_resource_sampling_uses_backing_pod_cgroup_counters (test_agent_sandbox.AgentSandboxAdapterTests.test_resource_sampling_uses_backing_pod_cgroup_counters) ... ok
+test_terminal_status_accepts_zero_exit_and_full_step_progress (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_accepts_zero_exit_and_full_step_progress) ... ok
+test_terminal_status_fails_closed_without_log_summary (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_fails_closed_without_log_summary) ... ok
+test_terminal_status_fails_when_replay_command_exit_code_is_nonzero (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_fails_when_replay_command_exit_code_is_nonzero) ... ok
+test_terminal_status_prefers_structured_api_result (test_agent_sandbox.AgentSandboxAdapterTests.test_terminal_status_prefers_structured_api_result) ... ok
+test_c1_detects_missing_edit_file (test_django_11099_verifier.VerifierTests.test_c1_detects_missing_edit_file) ... ok
+test_c1_good (test_django_11099_verifier.VerifierTests.test_c1_good) ... ok
+test_c2_good_and_old_regex_negative (test_django_11099_verifier.VerifierTests.test_c2_good_and_old_regex_negative) ... ok
+test_c4_requires_helpers_removed (test_django_11099_verifier.VerifierTests.test_c4_requires_helpers_removed) ... ok
+test_negative_control_unexpected_path (test_django_11099_verifier.VerifierTests.test_negative_control_unexpected_path) ... ok
+test_replay_progress_mismatch_is_replay_failure_class (test_django_11099_verifier.VerifierTests.test_replay_progress_mismatch_is_replay_failure_class) ... ok
+test_capture_helper_bash_syntax (test_enoslib_prepare.DeployExitCaptureTests.test_capture_helper_bash_syntax) ... ok
+test_capture_helper_records_nonzero_on_failure (test_enoslib_prepare.DeployExitCaptureTests.test_capture_helper_records_nonzero_on_failure) ... ok
+test_capture_helper_records_zero_on_success (test_enoslib_prepare.DeployExitCaptureTests.test_capture_helper_records_zero_on_success) ... ok
+test_cp_to_worker_uses_explicit_identity (test_enoslib_prepare.EnoslibPrepareScriptTests.test_cp_to_worker_uses_explicit_identity) ... ok
+test_prepare_bash_syntax (test_enoslib_prepare.EnoslibPrepareScriptTests.test_prepare_bash_syntax) ... ok
+test_prepare_mints_fresh_ephemeral_key (test_enoslib_prepare.EnoslibPrepareScriptTests.test_prepare_mints_fresh_ephemeral_key) ... ok
+test_prepare_retries_cp_to_worker (test_enoslib_prepare.EnoslibPrepareScriptTests.test_prepare_retries_cp_to_worker) ... ok
+test_prepare_scripts_exist_and_match (test_enoslib_prepare.EnoslibPrepareScriptTests.test_prepare_scripts_exist_and_match) ... ok
+test_jsonl_and_driver_integration (test_recorder.RecorderTests.test_jsonl_and_driver_integration) ... ok
+test_cycle_ranges (test_scenario_a_orchestration.OrchestrationTests.test_cycle_ranges) ... ok
+test_explicit_suspend_resume_calls_sandbox_hooks (test_scenario_a_orchestration.OrchestrationTests.test_explicit_suspend_resume_calls_sandbox_hooks) ... ok
+test_idle_mode_no_hidden_resume_and_followup_includes_transport (test_scenario_a_orchestration.OrchestrationTests.test_idle_mode_no_hidden_resume_and_followup_includes_transport) ... ok
+test_idle_records_composite_post_idle_replay_latency (test_scenario_a_orchestration.OrchestrationTests.test_idle_records_composite_post_idle_replay_latency) ... ok
+test_reference_mode_four_verifies_no_idle (test_scenario_a_orchestration.OrchestrationTests.test_reference_mode_four_verifies_no_idle) ... ok
+test_release_on_verify_failure (test_scenario_a_orchestration.OrchestrationTests.test_release_on_verify_failure) ... ok
+test_strict_replay_status_accepts_successful_complete_range (test_scenario_a_orchestration.OrchestrationTests.test_strict_replay_status_accepts_successful_complete_range) ... ok
+test_strict_replay_status_requires_exit_code_and_progress (test_scenario_a_orchestration.OrchestrationTests.test_strict_replay_status_requires_exit_code_and_progress) ... ok
+test_cgroup_identity_change_breaks_integration (test_scenario_a_orchestration.ResourceIntegralTests.test_cgroup_identity_change_breaks_integration) ... ok
+test_cleanup_logical_failure_raises_after_workload_success (test_scenario_a_orchestration.ResourceIntegralTests.test_cleanup_logical_failure_raises_after_workload_success) ... ok
+test_counter_reset_and_missing_samples_not_zero_filled (test_scenario_a_orchestration.ResourceIntegralTests.test_counter_reset_and_missing_samples_not_zero_filled) ... ok
+test_idle_end_persists_raw_samples (test_scenario_a_orchestration.ResourceIntegralTests.test_idle_end_persists_raw_samples) ... ok
+test_integrals (test_scenario_a_orchestration.ResourceIntegralTests.test_integrals) ... ok
+test_primary_failure_preserved_when_cleanup_also_fails (test_scenario_a_orchestration.ResourceIntegralTests.test_primary_failure_preserved_when_cleanup_also_fails) ... ok
+test_run_success_emitted_only_after_successful_cleanup (test_scenario_a_orchestration.ResourceIntegralTests.test_run_success_emitted_only_after_successful_cleanup) ... ok
+test_trace_sha256_failure_blocks_run (test_scenario_a_orchestration.ResourceIntegralTests.test_trace_sha256_failure_blocks_run) ... ok
+test_missing_vs_transport (test_scenario_a_orchestration.VerifierTransportClassTests.test_missing_vs_transport) ... ok
+test_adds_exit_code_and_completed_step_to_status (test_status_api_shim.StatusApiShimTests.test_adds_exit_code_and_completed_step_to_status) ... ok
+test_gate_rejects_empty_git_sha_for_repeats (test_substrate_runsc.MatrixPreserveAndProvenanceTests.test_gate_rejects_empty_git_sha_for_repeats) ... ok
+test_matrix_refuses_without_preserve_dir (test_substrate_runsc.MatrixPreserveAndProvenanceTests.test_matrix_refuses_without_preserve_dir) ... ok
+test_paths_use_actor_bundled_runsc_not_usr_bin (test_substrate_runsc.RunscPathHelperTests.test_paths_use_actor_bundled_runsc_not_usr_bin) ... ok
+test_bash_accepts_exit_128_with_valid_sha_line (test_substrate_runsc.RunscTraceVerifyBashTests.test_bash_accepts_exit_128_with_valid_sha_line) ... ok
+test_bash_rejects_exit_128_without_sha_stdout (test_substrate_runsc.RunscTraceVerifyBashTests.test_bash_rejects_exit_128_without_sha_stdout) ... ok
+test_bash_rejects_exit_1_even_with_sha_stdout (test_substrate_runsc.RunscTraceVerifyBashTests.test_bash_rejects_exit_1_even_with_sha_stdout) ... ok
+test_bash_rejects_wrong_path_even_on_exit_0 (test_substrate_runsc.RunscTraceVerifyBashTests.test_bash_rejects_wrong_path_even_on_exit_0) ... ok
+test_probe_parses_leaf_counters (test_substrate_runsc.SubstrateSandboxCgroupProbeTests.test_probe_parses_leaf_counters) ... ok
+test_probe_unavailable_when_exec_fails (test_substrate_runsc.SubstrateSandboxCgroupProbeTests.test_probe_unavailable_when_exec_fails) ... ok
+test_missing_node_or_uid (test_substrate_runsc.SubstrateTraceVerifyTests.test_missing_node_or_uid) ... ok
+test_missing_runtime_assets_surface_exit_3 (test_substrate_runsc.SubstrateTraceVerifyTests.test_missing_runtime_assets_surface_exit_3) ... ok
+test_resolves_internal_ip_and_uses_shared_runsc_root (test_substrate_runsc.SubstrateTraceVerifyTests.test_resolves_internal_ip_and_uses_shared_runsc_root) ... ok
+test_runsc_cat_uses_same_ssh_helper (test_substrate_runsc.SubstrateTraceVerifyTests.test_runsc_cat_uses_same_ssh_helper) ... ok
+test_ssh_failure_is_verification_infra_error (test_substrate_runsc.SubstrateTraceVerifyTests.test_ssh_failure_is_verification_infra_error) ... ok
+test_trace_mismatch_is_not_infra_error (test_substrate_runsc.SubstrateTraceVerifyTests.test_trace_mismatch_is_not_infra_error) ... ok
+test_verify_trace_records_runsc_diag_and_accepts_exit_128 (test_substrate_runsc.SubstrateTraceVerifyTests.test_verify_trace_records_runsc_diag_and_accepts_exit_128) ... ok
+test_verify_trace_rejects_malformed_hash_line (test_substrate_runsc.SubstrateTraceVerifyTests.test_verify_trace_rejects_malformed_hash_line) ... ok
+test_verify_trace_rejects_nonzero_without_valid_hash (test_substrate_runsc.SubstrateTraceVerifyTests.test_verify_trace_rejects_nonzero_without_valid_hash) ... ok
+test_default_uses_image_entrypoint_without_command_override (test_workload_launch.AgentSandboxLaunchTests.test_default_uses_image_entrypoint_without_command_override) ... ok
+test_explicit_container_command_applied (test_workload_launch.AgentSandboxLaunchTests.test_explicit_container_command_applied) ... ok
+test_acquire_preserves_historical_replay_command (test_workload_launch.NativePodLaunchTests.test_acquire_preserves_historical_replay_command) ... ok
+test_acquire_uses_shim_for_status_api_image (test_workload_launch.NativePodLaunchTests.test_acquire_uses_shim_for_status_api_image) ... ok
+test_reclaim_does_not_treat_transport_error_as_deleted (test_workload_launch.NativePodLaunchTests.test_reclaim_does_not_treat_transport_error_as_deleted) ... ok
+test_reclaim_ssh_failure_is_unknown_not_success (test_workload_launch.NativePodLaunchTests.test_reclaim_ssh_failure_is_unknown_not_success) ... ok
+test_explicit_command_wins (test_workload_launch.ResolveLaunchTests.test_explicit_command_wins) ... ok
+test_historical_default (test_workload_launch.ResolveLaunchTests.test_historical_default) ... ok
+test_kubectl_not_found_distinguishes_transport_errors (test_workload_launch.ResolveLaunchTests.test_kubectl_not_found_distinguishes_transport_errors) ... ok
+test_nested_resources_cpu_memory (test_workload_launch.ResolveLaunchTests.test_nested_resources_cpu_memory) ... ok
+test_status_api_digest_selects_shim (test_workload_launch.ResolveLaunchTests.test_status_api_digest_selects_shim) ... ok
+test_template_uses_shim_and_refreshes_on_command_change (test_workload_launch.SubstrateTemplateTests.test_template_uses_shim_and_refreshes_on_command_change) ... ok
+
+----------------------------------------------------------------------
+Ran 97 tests in 1.108s
+
+OK
+PREFLIGHT_OK
+2026-12-13T17:06:27+01:00 phase=preflight_ok
+2026-12-13T17:06:27+01:00 phase=smoke
+{
+  "started_utc": "2026-12-13T16:06:26Z",
+  "git_sha_env": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+  "git_sha_tree": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "expected_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "out": "results/substrate_smoke_20261213T160627Z",
+  "acquire": {
+    "identity": "scenario-a-sweperf/django-d07cd0cc",
+    "actor": "django-d07cd0cc",
+    "actor_uid": "5161e233-0c23-4bc8-a354-2735da967eed",
+    "assigned_node": "virtual-158-8-2",
+    "base_url": "http://127.0.0.1:18081"
+  },
+  "health": {
+    "status": "UP",
+    "total_steps": 15,
+    "last_completed_step": 0
+  },
+  "trace_sha256_verify": {
+    "ok": true,
+    "actual": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "failure_class": "",
+    "runsc_exit_128_stdout_accepted": true,
+    "expected": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "ssh_target": "10.158.8.2",
+    "runsc_root": "/var/lib/ate/actors/5161e233-0c23-4bc8-a354-2735da967eed/runsc-state",
+    "runsc_bin": "/var/lib/ate/actors/5161e233-0c23-4bc8-a354-2735da967eed/sandbox-assets/gvisor/runsc",
+    "assigned_node": "virtual-158-8-2",
+    "runsc_exec_rc": 128,
+    "runsc_stderr": "RUNSC_DIAG rc=128 err=waiting on pid 3: sandbox is not running"
+  },
+  "replay_submit": {
+    "job_id": "edbcfec4-8a6e-49db-8962-b65adb62aa83",
+    "start": 1,
+    "end": 4
+  },
+  "replay_terminal": {
+    "job_id": "edbcfec4-8a6e-49db-8962-b65adb62aa83",
+    "status": "COMPLETED",
+    "execution_duration_ms": 912.55,
+    "exit_code": 0,
+    "completed_step": 4
+  },
+  "completed_steps_check": {
+    "exit_code": 0,
+    "completed_step": 4,
+    "ok": true
+  },
+  "lifecycle": {
+    "exists": true,
+    "actor": "django-d07cd0cc",
+    "uid": "5161e233-0c23-4bc8-a354-2735da967eed",
+    "state": "ACTOR_STATE_RUNNING",
+    "assigned_node": "virtual-158-8-2",
+    "worker_pod": "sweperf-5589d757f8-k49zl",
+    "worker_namespace": "scenario-a-sweperf",
+    "native_idle_policy": {
+      "suspend_policy": "client_explicit_SuspendActor_only",
+      "auto_suspend_on_idle": false,
+      "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
+      "wakeupProbe_semantics": "one_shot_on_ResumeActor_not_continuous_poll",
+      "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
+      "client_transport_paused_during_idle": true,
+      "auto_resume_sandbox_during_verify": false,
+      "idle_observation": "kubectl_get_actor_and_worker_cgroup_ssh_every_5s"
+    }
+  },
+  "resource_sample": {
+    "actor_state": "ACTOR_STATE_RUNNING",
+    "worker_pod": "sweperf-5589d757f8-k49zl",
+    "assigned_node": "virtual-158-8-2",
+    "source": "worker_pod_cgroup_v2_ssh",
+    "accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
+    "top_worker_raw": "{\n  \"workers\": [\n    {\n      \"pod\": \"sweperf-5589d757f8-k49zl\",\n      \"pool\": \"sweperf\",\n      \"class\": \"gvisor\",\n      \"status\": \"ASSIGNED(1/1000)\",\n      \"cpu\": \"metrics unavailable\",\n      \"memory\": \"metrics unavailable\",\n      \"namespace\": \"scenario-a-sweperf\"\n    }\n  ]\n}\n",
+    "namespace": "scenario-a-sweperf",
+    "pod": "sweperf-5589d757f8-k49zl",
+    "uid": "fde1873e-4365-40a9-bb47-58ebcfc66404",
+    "node_name": "virtual-158-8-2",
+    "node_ip": "10.158.8.2",
+    "phase": "Running",
+    "qos": "burstable",
+    "cgroup_path": "/sys/fs/cgroup/kubepods/burstable/podfde1873e-4365-40a9-bb47-58ebcfc66404",
+    "cgroup_identity": "fde1873e-4365-40a9-bb47-58ebcfc66404:/sys/fs/cgroup/kubepods/burstable/podfde1873e-4365-40a9-bb47-58ebcfc66404",
+    "cpu_usage_seconds": 1.709961,
+    "memory_bytes": 76144640.0,
+    "actor_sandbox_cgroup": {
+      "available": false,
+      "reason": "kubectl_exec_failed_rc=1",
+      "detail": "error: Internal error occurred: Internal error occurred: error executing command in container: failed to exec in container: failed to start exec \"0493a344dd99773954d6b54cad319c05c05e8aeea257f9efef8c36fc67392053\": OCI runtime exec failed: exec failed: unable to start container process: exec: \"bash\": executable file not found in $PATH",
+      "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns"
+    }
+  },
+  "cleanup": {
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "actor": "django-d07cd0cc",
+    "uid": "5161e233-0c23-4bc8-a354-2735da967eed",
+    "delete_rc": 0,
+    "delete_stderr": "Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.\n",
+    "actor_dir_absent": true
+  },
+  "ok": true,
+  "finished_utc": "2026-12-13T16:06:50Z"
+}
+PRESERVED /root/preserve/smoke/substrate_smoke_20261213T160627Z
+2026-12-13T17:06:51+01:00 phase=smoke_ok
+2026-12-13T17:06:51+01:00 phase=four_cell
+{
+  "phase": "validation",
+  "repeats": 1,
+  "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+  "config_sha256": "2ad3a8b38fad6ac8098f8f3626a24fc91fedec43fd2c5c0ca141b6c1c5e78a4d",
+  "git_sha": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "started_utc": "2026-12-13T16:06:50Z",
+  "hostname": "virtual-158-8-1",
+  "kubeconfig": "/etc/kubernetes/admin.conf",
+  "preserve_dir": "/root/preserve/matrix_20261213T160651Z",
+  "require_preserve": true,
+  "platforms": [
+    "native_pod",
+    "substrate"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "workload_variant": "ghcr_status_api",
+  "dry_run": false,
+  "stop_on_fail": true,
+  "campaign_id": "scenario_a_ghcr_validation_20261213T160651Z",
+  "validation_gate_report": null,
+  "approve_repeats": false,
+  "kubectl_version_json": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:12:06Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.8.1\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"emulationMajor\": \"1\",\n    \"emulationMinor\": \"36\",\n    \"minCompatibilityMajor\": \"1\",\n    \"minCompatibilityMinor\": \"35\",\n    \"gitVersion\": \"v1.36.2\",\n    \"gitCommit\": \"24e2b02af5543d7910c2bb074c7264df5a8f0467\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-06-11T18:09:09Z\",\n    \"goVersion\": \"go1.26.4\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  }\n}\n"
+}
+=== 16:06:50Z START native_pod reference session=1 -> results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_reference_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 4,
+    "lifecycle_observe_count": 1,
+    "resource_sample_count": 5,
+    "usable_resource_samples": 5,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 16:07:34Z END native_pod reference session=1 run_rc=0 accept_rc=0 ===
+PRESERVED native_pod_reference_s1 -> /root/preserve/matrix_20261213T160651Z
+=== 16:07:35Z START native_pod idle session=1 -> results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_idle_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 7,
+    "lifecycle_observe_count": 145,
+    "resource_sample_count": 8,
+    "usable_resource_samples": 8,
+    "idle_windows": 3,
+    "idle_measured_seconds": [
+      243.26281124099978,
+      243.25308908499983,
+      243.26546114799976
+    ],
+    "post_idle_checkpoint_verification_latency": 3,
+    "post_idle_followup_total": 3,
+    "post_idle_to_next_replay_completion": 3,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 16:20:31Z END native_pod idle session=1 run_rc=0 accept_rc=0 ===
+PRESERVED native_pod_idle_s1 -> /root/preserve/matrix_20261213T160651Z
+=== 16:20:31Z START substrate reference session=1 -> results/scenario_a_ghcr_validation_20261213T160651Z/substrate_reference_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 4,
+    "lifecycle_observe_count": 1,
+    "resource_sample_count": 5,
+    "usable_resource_samples": 5,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 16:20:47Z END substrate reference session=1 run_rc=0 accept_rc=0 ===
+PRESERVED substrate_reference_s1 -> /root/preserve/matrix_20261213T160651Z
+=== 16:20:47Z START substrate idle session=1 -> results/scenario_a_ghcr_validation_20261213T160651Z/substrate_idle_s1 ===
+{
+  "verdict": "PASS",
+  "reasons": [],
+  "checks": {
+    "workload_correctness": {
+      "ok": true,
+      "workload_success": true,
+      "run_success": true,
+      "issues": []
+    },
+    "measurement_completeness": {
+      "ok": true,
+      "issues": []
+    },
+    "workload_success": true,
+    "run_success": true,
+    "run_failure": false,
+    "provenance": {
+      "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+      "digest_label": "ghcr_public_rebuilt_status_api_v1",
+      "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+    },
+    "completed_steps": [
+      4,
+      8,
+      12,
+      15
+    ],
+    "verify_count": 7,
+    "lifecycle_observe_count": 139,
+    "resource_sample_count": 8,
+    "usable_resource_samples": 8,
+    "idle_windows": 3,
+    "idle_measured_seconds": [
+      243.44268232000013,
+      243.45827836099943,
+      243.46288827900025
+    ],
+    "post_idle_checkpoint_verification_latency": 3,
+    "post_idle_followup_total": 3,
+    "post_idle_to_next_replay_completion": 3,
+    "trace_sha256_verify": 1,
+    "release_count": 1,
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "reclaim_unavailable_reason": null,
+    "exit_code": 0
+  }
+}
+=== 16:33:23Z END substrate idle session=1 run_rc=0 accept_rc=0 ===
+PRESERVED substrate_idle_s1 -> /root/preserve/matrix_20261213T160651Z
+{
+  "finished_utc": "2026-12-13T16:33:23Z",
+  "campaign": "scenario_a_ghcr_validation_20261213T160651Z",
+  "phase": "validation",
+  "runs": [
+    {
+      "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_idle_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 7,
+          "lifecycle_observe_count": 145,
+          "resource_sample_count": 8,
+          "usable_resource_samples": 8,
+          "idle_windows": 3,
+          "idle_measured_seconds": [
+            243.26281124099978,
+            243.25308908499983,
+            243.26546114799976
+          ],
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_to_next_replay_completion": 3,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "0608d4d4fea4",
+        "event_count": 222,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 8,
+          "lifecycle_observe": 145,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 7,
+          "verify_cycle_1_end": 1,
+          "idle_begin": 3,
+          "transport_paused": 3,
+          "idle_end": 3,
+          "post_idle_followup_before_cycle_2_begin": 1,
+          "post_idle_transport": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_before_cycle_2_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "post_idle_to_next_replay_completion": 3,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "post_idle_followup_before_cycle_3_begin": 1,
+          "post_idle_followup_before_cycle_3_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "post_idle_followup_before_cycle_4_begin": 1,
+          "post_idle_followup_before_cycle_4_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_idle_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "idle",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_reference_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 4,
+          "lifecycle_observe_count": 1,
+          "resource_sample_count": 5,
+          "usable_resource_samples": 5,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "9f7e2d971387",
+        "event_count": 45,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 5,
+          "lifecycle_observe": 1,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 4,
+          "verify_cycle_1_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_reference_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "reference",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_idle_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 7,
+          "lifecycle_observe_count": 139,
+          "resource_sample_count": 8,
+          "usable_resource_samples": 8,
+          "idle_windows": 3,
+          "idle_measured_seconds": [
+            243.44268232000013,
+            243.45827836099943,
+            243.46288827900025
+          ],
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_to_next_replay_completion": 3,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "cd7518364b28",
+        "event_count": 216,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 8,
+          "lifecycle_observe": 139,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 7,
+          "verify_cycle_1_end": 1,
+          "idle_begin": 3,
+          "transport_paused": 3,
+          "idle_end": 3,
+          "post_idle_followup_before_cycle_2_begin": 1,
+          "post_idle_transport": 3,
+          "post_idle_followup_total": 3,
+          "post_idle_checkpoint_verification_latency": 3,
+          "post_idle_followup_before_cycle_2_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "post_idle_to_next_replay_completion": 3,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "post_idle_followup_before_cycle_3_begin": 1,
+          "post_idle_followup_before_cycle_3_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "post_idle_followup_before_cycle_4_begin": 1,
+          "post_idle_followup_before_cycle_4_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_idle_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "idle",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    },
+    {
+      "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_reference_s1",
+      "exit_code": 0,
+      "acceptance": {
+        "verdict": "PASS",
+        "reasons": [],
+        "checks": {
+          "workload_correctness": {
+            "ok": true,
+            "workload_success": true,
+            "run_success": true,
+            "issues": []
+          },
+          "measurement_completeness": {
+            "ok": true,
+            "issues": []
+          },
+          "workload_success": true,
+          "run_success": true,
+          "run_failure": false,
+          "provenance": {
+            "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+            "digest_label": "ghcr_public_rebuilt_status_api_v1",
+            "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
+          },
+          "completed_steps": [
+            4,
+            8,
+            12,
+            15
+          ],
+          "verify_count": 4,
+          "lifecycle_observe_count": 1,
+          "resource_sample_count": 5,
+          "usable_resource_samples": 5,
+          "trace_sha256_verify": 1,
+          "release_count": 1,
+          "logical_deleted": true,
+          "physically_reclaimed": true,
+          "reclaim_unavailable_reason": null,
+          "exit_code": 0
+        }
+      },
+      "summary": {
+        "run_id": "b919e7c00be6",
+        "event_count": 45,
+        "counts": {
+          "run_begin": 1,
+          "acquire_begin": 1,
+          "acquire_end": 1,
+          "acquire": 1,
+          "trace_sha256_verify": 1,
+          "resource_sample": 5,
+          "lifecycle_observe": 1,
+          "replay_cycle_1_begin": 1,
+          "replay_submit": 4,
+          "replay_terminal": 4,
+          "replay_cycle_1_end": 1,
+          "common_first_exec_latency": 1,
+          "verify_cycle_1_begin": 1,
+          "verify": 4,
+          "verify_cycle_1_end": 1,
+          "replay_cycle_2_begin": 1,
+          "replay_cycle_2_end": 1,
+          "verify_cycle_2_begin": 1,
+          "verify_cycle_2_end": 1,
+          "replay_cycle_3_begin": 1,
+          "replay_cycle_3_end": 1,
+          "verify_cycle_3_begin": 1,
+          "verify_cycle_3_end": 1,
+          "replay_cycle_4_begin": 1,
+          "replay_cycle_4_end": 1,
+          "verify_cycle_4_begin": 1,
+          "verify_cycle_4_end": 1,
+          "workload_success": 1,
+          "cleanup_begin": 1,
+          "cleanup_end": 1,
+          "release": 1,
+          "run_success": 1
+        },
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_reference_s1",
+        "digest_label": "ghcr_public_rebuilt_status_api_v1",
+        "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+        "mode": "reference",
+        "experiment_kind": "native_idle",
+        "effective_container_command": [
+          "python3",
+          "/status_api_shim.py",
+          "/trace.json"
+        ],
+        "resources_requested": {
+          "cpu": "2",
+          "memory": "4Gi"
+        },
+        "workload_variant": "ghcr_status_api"
+      }
+    }
+  ],
+  "verdict_counts": {
+    "PASS": 4,
+    "FAIL": 0,
+    "BLOCKED": 0
+  },
+  "gate_pass": true
+}
+Wrote results/scenario_a_ghcr_validation_20261213T160651Z/validation_gate.json gate_pass= True
+MATRIX_EXIT=0
+{
+  "ok": true,
+  "counts": {
+    "acceptance": 4,
+    "events": 4,
+    "resources": 0,
+    "meta": 5,
+    "console": 8,
+    "gate": 1
+  },
+  "files": {
+    "acceptance": [
+      "native_pod_idle_s1.acceptance.json",
+      "native_pod_reference_s1.acceptance.json",
+      "substrate_reference_s1.acceptance.json",
+      "substrate_idle_s1.acceptance.json"
+    ],
+    "events": [
+      "native_pod_idle_s1/events.jsonl",
+      "substrate_idle_s1/events.jsonl",
+      "substrate_reference_s1/events.jsonl",
+      "native_pod_reference_s1/events.jsonl"
+    ],
+    "resources": [],
+    "meta": [
+      "matrix_meta.json",
+      "native_pod_idle_s1/run_meta.json",
+      "substrate_idle_s1/run_meta.json",
+      "substrate_reference_s1/run_meta.json",
+      "native_pod_reference_s1/run_meta.json"
+    ],
+    "console": [
+      "substrate_reference_s1.console.log",
+      "native_pod_reference_s1.console.log",
+      "substrate_idle_s1.console.log",
+      "native_pod_idle_s1.console.log",
+      "substrate_reference_s1.console.log",
+      "native_pod_reference_s1.console.log",
+      "substrate_idle_s1.console.log",
+      "native_pod_idle_s1.console.log"
+    ],
+    "gate": [
+      "validation_gate.json"
+    ]
+  }
+}
+{
+  "cells": [
+    {
+      "file": "native_pod_idle_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    },
+    {
+      "file": "native_pod_reference_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    },
+    {
+      "file": "substrate_idle_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    },
+    {
+      "file": "substrate_reference_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    }
+  ],
+  "gate": {
+    "schema": "scenario_a_validation_gate_v1",
+    "gate_pass": true,
+    "full_campaign_gate": false,
+    "git_sha": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+    "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+    "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+    "config_sha256": "2ad3a8b38fad6ac8098f8f3626a24fc91fedec43fd2c5c0ca141b6c1c5e78a4d",
+    "platforms": [
+      "native_pod",
+      "substrate"
+    ],
+    "modes": [
+      "reference",
+      "idle"
+    ],
+    "expected_cell_count": 4,
+    "cells": [
+      {
+        "cell": "native_pod_idle_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_idle_s1"
+      },
+      {
+        "cell": "native_pod_reference_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_reference_s1"
+      },
+      {
+        "cell": "substrate_idle_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_idle_s1"
+      },
+      {
+        "cell": "substrate_reference_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_reference_s1"
+      }
+    ],
+    "environment": {
+      "hostname": "virtual-158-8-1",
+      "kubeconfig": "/etc/kubernetes/admin.conf"
+    },
+    "matrix_campaign": "scenario_a_ghcr_validation_20261213T160651Z",
+    "finished_utc": "2026-12-13T16:33:23Z",
+    "matrix_meta": {
+      "hostname": "virtual-158-8-1",
+      "kubeconfig": "/etc/kubernetes/admin.conf",
+      "workload_variant": "ghcr_status_api"
+    }
+  },
+  "matrix_rc": 0
+}
+2026-12-13T17:33:24+01:00 CAMPAIGN_STATUS=PASS
+2026-12-13T17:33:24+01:00 phase=campaign_pipeline_done
+2026-12-13T17:33:24+01:00 phase=release_reservation
+Deleting the job = 4385057 ...REGISTERED.
+The job(s) [ 4385057 ] will be deleted in the near future.
+2026-12-13T17:33:24+01:00 phase=all_done

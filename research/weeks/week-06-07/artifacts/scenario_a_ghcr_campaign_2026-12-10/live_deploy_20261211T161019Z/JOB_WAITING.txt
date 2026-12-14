@@ -1,0 +1,7 @@
+job=4382249
+scheduled_start=2026-12-12T08:32:01+01:00
+walltime=04:00:00
+git_sha=29b0039896d5332c2e9c2c2d339cb63a59f3dd6d
+note=tip_29b0039_includes_corrected_runsc_not_749bbaf
+enoslib_deploy_pid=1060057
+at=2026-12-11T17:15:36+01:00

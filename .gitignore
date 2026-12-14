@@ -41,3 +41,14 @@ artifacts/**/image/*.tar.gz
 **/.docker/config.json
 deploy/cluster-enoslib/.ephemeral_ssh/
 deploy/cluster-enoslib-day/.ephemeral_ssh/
+deploy/cluster-enoslib/archive_pre_deploy_*/
+deploy/cluster-enoslib-day/archive_pre_deploy_*/
+# Node lists / inventory are reservation-local and may contain live IPs only;
+# keep scripts/docs tracked, ignore runtime leftovers.
+deploy/cluster-enoslib-day/cp_node_list
+deploy/cluster-enoslib-day/all_node_list
+deploy/cluster-enoslib-day/kubefed_inventory_*.ini
+deploy/cluster-enoslib/cp_node_list
+deploy/cluster-enoslib/all_node_list
+deploy/cluster-enoslib/kubefed_inventory_*.ini
+*.full_ansi.bak

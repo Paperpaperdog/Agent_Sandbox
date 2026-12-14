@@ -1,0 +1,4 @@
+virtual-158-8-1
+NAME              STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                CONTAINER-RUNTIME
+virtual-158-8-1   Ready    control-plane   113s   v1.36.2   10.158.8.1    <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1
+virtual-158-8-2   Ready    <none>          102s   v1.36.2   10.158.8.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.73+deb13-amd64 (amd64)   containerd://2.3.1

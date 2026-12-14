@@ -1,0 +1,106 @@
+{
+  "started_utc": "2026-12-13T16:06:26Z",
+  "git_sha_env": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+  "git_sha_tree": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+  "expected_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "out": "results/substrate_smoke_20261213T160627Z",
+  "acquire": {
+    "identity": "scenario-a-sweperf/django-d07cd0cc",
+    "actor": "django-d07cd0cc",
+    "actor_uid": "5161e233-0c23-4bc8-a354-2735da967eed",
+    "assigned_node": "virtual-158-8-2",
+    "base_url": "http://127.0.0.1:18081"
+  },
+  "health": {
+    "status": "UP",
+    "total_steps": 15,
+    "last_completed_step": 0
+  },
+  "trace_sha256_verify": {
+    "ok": true,
+    "actual": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "failure_class": "",
+    "runsc_exit_128_stdout_accepted": true,
+    "expected": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "ssh_target": "10.158.8.2",
+    "runsc_root": "/var/lib/ate/actors/5161e233-0c23-4bc8-a354-2735da967eed/runsc-state",
+    "runsc_bin": "/var/lib/ate/actors/5161e233-0c23-4bc8-a354-2735da967eed/sandbox-assets/gvisor/runsc",
+    "assigned_node": "virtual-158-8-2",
+    "runsc_exec_rc": 128,
+    "runsc_stderr": "RUNSC_DIAG rc=128 err=waiting on pid 3: sandbox is not running"
+  },
+  "replay_submit": {
+    "job_id": "edbcfec4-8a6e-49db-8962-b65adb62aa83",
+    "start": 1,
+    "end": 4
+  },
+  "replay_terminal": {
+    "job_id": "edbcfec4-8a6e-49db-8962-b65adb62aa83",
+    "status": "COMPLETED",
+    "execution_duration_ms": 912.55,
+    "exit_code": 0,
+    "completed_step": 4
+  },
+  "completed_steps_check": {
+    "exit_code": 0,
+    "completed_step": 4,
+    "ok": true
+  },
+  "lifecycle": {
+    "exists": true,
+    "actor": "django-d07cd0cc",
+    "uid": "5161e233-0c23-4bc8-a354-2735da967eed",
+    "state": "ACTOR_STATE_RUNNING",
+    "assigned_node": "virtual-158-8-2",
+    "worker_pod": "sweperf-5589d757f8-k49zl",
+    "worker_namespace": "scenario-a-sweperf",
+    "native_idle_policy": {
+      "suspend_policy": "client_explicit_SuspendActor_only",
+      "auto_suspend_on_idle": false,
+      "wakeupProbe": "httpGet /health port 80 timeoutSeconds 60",
+      "wakeupProbe_semantics": "one_shot_on_ResumeActor_not_continuous_poll",
+      "snapshot_fidelity": "SNAPSHOT_FIDELITY_MEMORY",
+      "client_transport_paused_during_idle": true,
+      "auto_resume_sandbox_during_verify": false,
+      "idle_observation": "kubectl_get_actor_and_worker_cgroup_ssh_every_5s"
+    }
+  },
+  "resource_sample": {
+    "actor_state": "ACTOR_STATE_RUNNING",
+    "worker_pod": "sweperf-5589d757f8-k49zl",
+    "assigned_node": "virtual-158-8-2",
+    "source": "worker_pod_cgroup_v2_ssh",
+    "accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
+    "top_worker_raw": "{\n  \"workers\": [\n    {\n      \"pod\": \"sweperf-5589d757f8-k49zl\",\n      \"pool\": \"sweperf\",\n      \"class\": \"gvisor\",\n      \"status\": \"ASSIGNED(1/1000)\",\n      \"cpu\": \"metrics unavailable\",\n      \"memory\": \"metrics unavailable\",\n      \"namespace\": \"scenario-a-sweperf\"\n    }\n  ]\n}\n",
+    "namespace": "scenario-a-sweperf",
+    "pod": "sweperf-5589d757f8-k49zl",
+    "uid": "fde1873e-4365-40a9-bb47-58ebcfc66404",
+    "node_name": "virtual-158-8-2",
+    "node_ip": "10.158.8.2",
+    "phase": "Running",
+    "qos": "burstable",
+    "cgroup_path": "/sys/fs/cgroup/kubepods/burstable/podfde1873e-4365-40a9-bb47-58ebcfc66404",
+    "cgroup_identity": "fde1873e-4365-40a9-bb47-58ebcfc66404:/sys/fs/cgroup/kubepods/burstable/podfde1873e-4365-40a9-bb47-58ebcfc66404",
+    "cpu_usage_seconds": 1.709961,
+    "memory_bytes": 76144640.0,
+    "actor_sandbox_cgroup": {
+      "available": false,
+      "reason": "kubectl_exec_failed_rc=1",
+      "detail": "error: Internal error occurred: Internal error occurred: error executing command in container: failed to exec in container: failed to start exec \"0493a344dd99773954d6b54cad319c05c05e8aeea257f9efef8c36fc67392053\": OCI runtime exec failed: exec failed: unable to start container process: exec: \"bash\": executable file not found in $PATH",
+      "accounting_boundary": "actor_sandbox_cgroup_inside_worker_ns"
+    }
+  },
+  "cleanup": {
+    "logical_deleted": true,
+    "physically_reclaimed": true,
+    "actor": "django-d07cd0cc",
+    "uid": "5161e233-0c23-4bc8-a354-2735da967eed",
+    "delete_rc": 0,
+    "delete_stderr": "Warning: no --token-file given; acting as the shared identity system:serviceaccount:ate-system:ate-client rather than as yourself. Pass --token-file to act as yourself.\n",
+    "actor_dir_absent": true
+  },
+  "ok": true,
+  "finished_utc": "2026-12-13T16:06:50Z"
+}
+PRESERVED /root/preserve/smoke/substrate_smoke_20261213T160627Z

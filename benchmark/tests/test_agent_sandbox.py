@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -239,7 +240,10 @@ class AgentSandboxAdapterTests(unittest.TestCase):
         self.assertIn("ValidationError", exec_cmd.call_args.args[-1])
 
     def test_resource_sampling_uses_backing_pod_cgroup_counters(self) -> None:
-        adapter = AgentSandboxAdapter()
+        # Ambient KUBECONFIG (set during live preflight) must not change this case.
+        with patch.dict(os.environ, {"KUBECONFIG": ""}, clear=False):
+            os.environ.pop("KUBECONFIG", None)
+            adapter = AgentSandboxAdapter()
         handle = LogicalHandle(
             platform="agent_sandbox",
             identity="benchmark/sweperf-test",
@@ -263,6 +267,28 @@ class AgentSandboxAdapterTests(unittest.TestCase):
         )
         self.assertEqual(result["cpu_usage_seconds"], 2.5)
         self.assertEqual(result["source"], "cgroup_v2_ssh")
+
+    def test_resource_sampling_forwards_explicit_kubeconfig(self) -> None:
+        adapter = AgentSandboxAdapter(kubeconfig="/etc/kubernetes/admin.conf")
+        handle = LogicalHandle(
+            platform="agent_sandbox",
+            identity="benchmark/sweperf-test",
+            meta={"namespace": "benchmark", "sandbox": "sweperf-test"},
+        )
+        with (
+            patch.object(adapter, "_pod_name", return_value="sweperf-test-pod"),
+            patch(
+                "benchmark.adapters.agent_sandbox.sample_native_pod_resources",
+                return_value={"cpu_usage_seconds": 1.0, "source": "cgroup_v2_ssh"},
+            ) as sample,
+        ):
+            adapter.sample_resources(handle)
+        sample.assert_called_once_with(
+            ["kubectl", "--kubeconfig", "/etc/kubernetes/admin.conf"],
+            "benchmark",
+            "sweperf-test-pod",
+            ssh_user="root",
+        )
 
     def test_release_probes_cgroup_and_does_not_equate_pod_notfound(self) -> None:
         adapter = AgentSandboxAdapter(namespace="benchmark", delete_timeout_s=0.01)

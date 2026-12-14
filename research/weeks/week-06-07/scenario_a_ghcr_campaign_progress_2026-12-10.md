@@ -167,20 +167,68 @@ Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
 runsc harden: accept exit-128 **only** with well-formed `/trace.json` sha line; preserve `RUNSC_DIAG`; reject other non-zero exits even if stdout looks hashed.
 
-**Live follow-ups blocked:** no active OAR reservation (do not create without auth).
+### Authorized revalidation — OAR `4382249` — **FAILED** (2026-12-11)
+
+| Item | Value |
+| --- | --- |
+| Tip | `29b0039` (runsc-128 fix) |
+| Job | `4382249` on `paradoxe-14` (started early 19:08, walltime kill 23:08) |
+| Failure | `02-prepare.sh` **CP→worker ephemeral SSH** `Permission denied` (`10.158.12.1`→`.2`) |
+| Secondary | deploy wrapper `set -e` skipped `deploy.exit` → orchestrator waited until WALLTIME |
+| Cells | none (no Substrate / smoke / matrix) |
+| Evidence | `live_deploy_20261211T161019Z/` |
+
+**Regression fixes (pre-retry):** `02-prepare.sh` now mints a fresh key, installs pubkey with retries, and uses explicit `-i /root/.ssh/id_ed25519 -o IdentitiesOnly=yes` for CP→worker; `run_deploy_capture_exit.sh` always records `deploy.exit`; unit tests in `benchmark/tests/test_enoslib_prepare.py` (8 OK; full suite **96 OK**).
+
+### Authorized retry — OAR `4385057` (2026-12-13) — **PASS**
+
+| Item | Value |
+| --- | --- |
+| Job | `4385057` on `paradoxe-27` (`rennes-paradoxe-bjin-00`, 4h) |
+| Window | 2026-12-13 16:13:16 → 17:33:26 (released after preserve) |
+| CP / worker | `10.158.8.1` / `10.158.8.2` (`virtual-158-8-*`) Ready |
+| Tip at run | `29b0039` + working-tree prepare/capture/`ssh -n`/KUBECONFIG-test fixes (rsync’d) |
+| Substrate | pin `90c70ed…`; lifecycle verification passed (Counter 1→2) |
+| Preflight | GHCR pull both nodes; cgroup v2; offline suite OK after AS KUBECONFIG isolation fix |
+| Smoke | `ok: true` (health, runtime trace SHA-256, first replay segment, lifecycle, cleanup) |
+| Matrix | `scenario_a_ghcr_validation_20261213T160651Z` |
+| Preserve | `preserve_20261213T144052Z/` (frontend NFS; per-cell + smoke) |
+| Evidence | `live_deploy_20261213T144052Z/` (`CAMPAIGN_STATUS=PASS`) |
+
+Four cells (`STOP_ON_FAIL=1`, `REQUIRE_TRACE=1`, frozen GHCR status-API):
+
+| Cell | Verdict |
+| --- | --- |
+| `native_pod` reference | **PASS** (`run_rc=0` `accept_rc=0`) |
+| `native_pod` idle | **PASS** |
+| `substrate` reference | **PASS** |
+| `substrate` idle | **PASS** |
+
+`validation_gate.json`: `gate_pass=true`, `full_campaign_gate=false` (NP+Substrate only).  
+`MATRIX_EXIT=0`. Finished 2026-12-13T17:33:24+01:00. Reservation released after durable preserve verified.
+
+**Ops notes from this run (fixed before/during resume):**
+1. CP→worker SSH now uses explicit `-i` + `IdentitiesOnly` (regressed on `4382249`).
+2. `run_deploy_capture_exit.sh` always writes `deploy.exit`.
+3. Substrate poll must not self-match `pgrep -f deploy-all` (use `[d]eploy/...` / log-pass break).
+4. Preflight remote `ssh` inside a stdin-fed script needs `ssh -n`.
+5. AS unit test must isolate ambient `KUBECONFIG` during live preflight.
+
+Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
 ## Status matrix
 
 | Capability | Implemented | Offline-tested | Live-validated |
 | --- | --- | --- | --- |
-| Status-API launch paths (NP/Substrate/AS) | yes | yes | NP+Substrate PASS on `4381822`; AS not live |
-| Config / provenance / trace verify | yes | yes (88) | live PASS (incl. Substrate runtime trace) |
+| Status-API launch paths (NP/Substrate/AS) | yes | yes | NP+Substrate PASS on `4381822` and `4385057`; AS not live |
+| Config / provenance / trace verify | yes | yes (97) | live PASS (incl. Substrate runtime trace) |
 | Shared Substrate runsc/SSH helper + exit-128 CONTENT keep | yes | yes | live smoke+matrix PASS |
-| Hard-fail artifact preserve | yes | yes | live NFS preserve after smoke + matrix |
+| Hard-fail artifact preserve | yes | yes | live NFS preserve after smoke + each cell |
 | Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | NP+Substrate reclaim fields in cell dirs; AS not live |
-| Matrix runner + acceptance + repeat gate | yes | yes | `gate_pass=true` (2×2); full five-platform gate still open |
+| Matrix runner + acceptance + repeat gate | yes | yes | `gate_pass=true` (2×2) on `4385057`; full five-platform gate still open |
 | Raw idle samples + identity-safe integrals | yes | yes | idle cells PASS with preserved run dirs |
-| NP/Substrate four-cell validation | yes | yes | **PASS** (all four) |
+| NP/Substrate four-cell validation | yes | yes | **PASS** (all four) on `4385057` |
+| EnOSlib prepare CP→worker SSH + deploy.exit capture | yes | yes (`test_enoslib_prepare`) | live PASS on `4385057` |
 | Agent Sandbox validation | coordinate with Natalia | — | not started |
 | 50-run campaign | intentionally not started | — | — |
 

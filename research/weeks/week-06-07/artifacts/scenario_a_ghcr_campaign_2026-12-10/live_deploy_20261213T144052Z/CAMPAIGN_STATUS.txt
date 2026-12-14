@@ -1,0 +1,10 @@
+status=PASS
+finished_at=2026-12-13T17:33:24+01:00
+preserve=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261213T144052Z
+out_root=results/scenario_a_ghcr_validation_20261213T160651Z
+matrix_stamp=20261213T160651Z
+git_sha=29b0039896d5332c2e9c2c2d339cb63a59f3dd6d
+job=4385057
+substrate_pin=90c70ed99d806e449f2061c81c67e1be0adc6e67
+cp=10.158.8.1
+worker=10.158.8.2

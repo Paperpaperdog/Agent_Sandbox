@@ -1,0 +1,78 @@
+2026-12-13T15:41:34+01:00 health oar=Waiting orch=alive
+2026-12-13T15:42:34+01:00 health oar=Waiting orch=alive
+2026-12-13T15:43:34+01:00 health oar=Waiting orch=alive
+2026-12-13T15:44:34+01:00 health oar=Waiting orch=alive
+2026-12-13T15:45:35+01:00 health oar=Waiting orch=alive
+2026-12-13T15:46:35+01:00 health oar=Waiting orch=alive
+2026-12-13T15:47:35+01:00 health oar=Waiting orch=alive
+2026-12-13T15:48:35+01:00 health oar=Waiting orch=alive
+2026-12-13T15:49:35+01:00 health oar=Waiting orch=alive
+2026-12-13T15:50:36+01:00 health oar=Waiting orch=alive
+2026-12-13T15:51:36+01:00 health oar=Waiting orch=alive
+2026-12-13T15:52:36+01:00 health oar=Waiting orch=alive
+2026-12-13T15:53:36+01:00 health oar=Waiting orch=alive
+2026-12-13T15:54:36+01:00 health oar=Waiting orch=alive
+2026-12-13T15:55:37+01:00 health oar=Waiting orch=alive
+2026-12-13T15:56:37+01:00 health oar=Waiting orch=alive
+2026-12-13T15:57:37+01:00 health oar=Waiting orch=alive
+2026-12-13T15:58:37+01:00 health oar=Waiting orch=alive
+2026-12-13T15:59:37+01:00 health oar=Waiting orch=alive
+2026-12-13T16:00:38+01:00 health oar=Waiting orch=alive
+2026-12-13T16:01:38+01:00 health oar=Waiting orch=alive
+2026-12-13T16:02:38+01:00 health oar=Waiting orch=alive
+2026-12-13T16:03:38+01:00 health oar=Waiting orch=alive
+2026-12-13T16:04:38+01:00 health oar=Waiting orch=alive
+2026-12-13T16:05:39+01:00 health oar=Waiting orch=alive
+2026-12-13T16:06:39+01:00 health oar=Waiting orch=alive
+2026-12-13T16:07:39+01:00 health oar=Waiting orch=alive
+2026-12-13T16:08:39+01:00 health oar=Waiting orch=alive
+2026-12-13T16:09:39+01:00 health oar=Waiting orch=alive
+2026-12-13T16:10:40+01:00 health oar=Waiting orch=alive
+2026-12-13T16:11:40+01:00 health oar=Waiting orch=alive
+2026-12-13T16:12:40+01:00 health oar=Waiting orch=alive
+2026-12-13T16:13:40+01:00 TICK OAR_RUNNING orch=alive
+2026-12-13T16:13:40+01:00 progress | 2026-12-13T16:11:35+01:00 waiting_deploy poll=61 oar_state=Waiting
+2026-12-13T16:15:40+01:00 progress | 2026-12-13T16:11:35+01:00 waiting_deploy poll=61 oar_state=Waiting
+2026-12-13T16:17:40+01:00 progress | 2026-12-13T16:16:37+01:00 waiting_deploy poll=71 oar_state=Running
+2026-12-13T16:19:40+01:00 progress | 2026-12-13T16:19:23+01:00 substrate_poll=2 state=RUNNING tail=[grid5000] waiting for certificate APIs after kube-apiserver restart
+2026-12-13T16:19:40+01:00 TICK MILESTONE 2026-12-13T16:18:42+01:00 phase=rsync_ok
+2026-12-13T16:21:40+01:00 progress | 2026-12-13T16:21:24+01:00 substrate_poll=6 state=RUNNING tail=[grid5000] running deploy-podcertificate-controller (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-podcertificate-controller.log)
+2026-12-13T16:23:40+01:00 progress | 2026-12-13T16:23:25+01:00 substrate_poll=10 state=RUNNING tail=[grid5000] running deploy-ate-system (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-ate-system.log)
+2026-12-13T16:25:40+01:00 progress | 2026-12-13T16:25:26+01:00 substrate_poll=14 state=RUNNING tail=[grid5000] running deploy-counter-demo (log: /root/sandbox-platforms/substrate/deploy/substrate/.logs/deploy-counter-demo.log)
+2026-12-13T16:27:40+01:00 progress | 2026-12-13T16:27:28+01:00 substrate_poll=18 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:29:40+01:00 progress | 2026-12-13T16:29:30+01:00 substrate_poll=22 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:31:40+01:00 progress | 2026-12-13T16:31:32+01:00 substrate_poll=26 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:33:40+01:00 progress | 2026-12-13T16:33:33+01:00 substrate_poll=30 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:35:40+01:00 progress | 2026-12-13T16:35:35+01:00 substrate_poll=34 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:37:40+01:00 progress | 2026-12-13T16:37:37+01:00 substrate_poll=38 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:39:40+01:00 progress | 2026-12-13T16:39:39+01:00 substrate_poll=42 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:41:40+01:00 progress | 2026-12-13T16:41:10+01:00 substrate_poll=45 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:43:41+01:00 progress | 2026-12-13T16:43:12+01:00 substrate_poll=49 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:45:41+01:00 progress | 2026-12-13T16:45:14+01:00 substrate_poll=53 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:47:41+01:00 progress | 2026-12-13T16:47:16+01:00 substrate_poll=57 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:49:41+01:00 progress | 2026-12-13T16:49:18+01:00 substrate_poll=61 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:51:41+01:00 progress | 2026-12-13T16:51:19+01:00 substrate_poll=65 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:53:41+01:00 progress | 2026-12-13T16:53:21+01:00 substrate_poll=69 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:55:41+01:00 progress | 2026-12-13T16:55:23+01:00 substrate_poll=73 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:57:41+01:00 progress | 2026-12-13T16:57:25+01:00 substrate_poll=77 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T16:59:41+01:00 progress | 2026-12-13T16:59:27+01:00 substrate_poll=81 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T17:01:41+01:00 progress | 2026-12-13T17:01:29+01:00 substrate_poll=85 state=RUNNING tail=[grid5000] test actor left suspended for inspection: grid5000-counter-check-20261213152539-43736 (name in /root/sandbox-platforms/substrate/deploy/substrate/.state/last-verify-actor.txt)
+2026-12-13T17:03:41+01:00 progress | 2026-12-13T17:03:40+01:00 phase=nodes CP=10.158.8.1 W=10.158.8.2
+2026-12-13T17:05:41+01:00 progress | 2026-12-13T17:05:12+01:00 phase=preflight
+2026-12-13T17:05:41+01:00 TICK MILESTONE 2026-12-13T17:05:12+01:00 phase=substrate_ok
+2026-12-13T17:07:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:07:41+01:00 TICK MILESTONE 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:09:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:11:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:13:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:15:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:17:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:19:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:21:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:23:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:25:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:27:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:29:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:31:41+01:00 progress | 2026-12-13T17:06:51+01:00 phase=four_cell
+2026-12-13T17:33:41+01:00 progress | 2026-12-13T17:33:24+01:00 phase=all_done
+2026-12-13T17:33:41+01:00 TICK CAMPAIGN_DONE status=PASS;finished_at=2026-12-13T17:33:24+01:00;preserve=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261213T144052Z;out_root=results/scenario_a_ghcr_validation_20261213T160651Z;matrix_stamp=20261213T160651Z;git_sha=29b0039896d5332c2e9c2c2d339cb63a59f3dd6d;job=4385057;substrate_pin=90c70ed99d806e449f2061c81c67e1be0adc6e67;cp=10.158.8.1;worker=10.158.8.2;

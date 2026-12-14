@@ -1,0 +1,84 @@
+{
+  "cells": [
+    {
+      "file": "native_pod_idle_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    },
+    {
+      "file": "native_pod_reference_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    },
+    {
+      "file": "substrate_idle_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    },
+    {
+      "file": "substrate_reference_s1.acceptance.json",
+      "verdict": "PASS",
+      "reasons": [],
+      "classification": null
+    }
+  ],
+  "gate": {
+    "schema": "scenario_a_validation_gate_v1",
+    "gate_pass": true,
+    "full_campaign_gate": false,
+    "git_sha": "29b0039896d5332c2e9c2c2d339cb63a59f3dd6d",
+    "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b",
+    "config": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+    "config_sha256": "2ad3a8b38fad6ac8098f8f3626a24fc91fedec43fd2c5c0ca141b6c1c5e78a4d",
+    "platforms": [
+      "native_pod",
+      "substrate"
+    ],
+    "modes": [
+      "reference",
+      "idle"
+    ],
+    "expected_cell_count": 4,
+    "cells": [
+      {
+        "cell": "native_pod_idle_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_idle_s1"
+      },
+      {
+        "cell": "native_pod_reference_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/native_pod_reference_s1"
+      },
+      {
+        "cell": "substrate_idle_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_idle_s1"
+      },
+      {
+        "cell": "substrate_reference_s1",
+        "verdict": "PASS",
+        "exit_code": 0,
+        "run_dir": "results/scenario_a_ghcr_validation_20261213T160651Z/substrate_reference_s1"
+      }
+    ],
+    "environment": {
+      "hostname": "virtual-158-8-1",
+      "kubeconfig": "/etc/kubernetes/admin.conf"
+    },
+    "matrix_campaign": "scenario_a_ghcr_validation_20261213T160651Z",
+    "finished_utc": "2026-12-13T16:33:23Z",
+    "matrix_meta": {
+      "hostname": "virtual-158-8-1",
+      "kubeconfig": "/etc/kubernetes/admin.conf",
+      "workload_variant": "ghcr_status_api"
+    }
+  },
+  "matrix_rc": 0
+}

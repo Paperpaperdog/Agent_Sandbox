@@ -1,0 +1,7 @@
+job=4385057
+scheduled_start=2026-12-13T16:14:53+01:00
+walltime=04:00:00
+git_sha=29b0039896d5332c2e9c2c2d339cb63a59f3dd6d
+fixes=cp_worker_ssh_IdentitiesOnly+deploy_exit_capture
+offline=96_OK
+at=2026-12-13T15:41:34+01:00

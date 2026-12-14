@@ -1,0 +1,86 @@
+2026-12-11T17:15:58+01:00 HEALTH oar=Waiting orch=alive waiting_until_0820
+2026-12-11T17:16:09+01:00 health oar=Waiting orch=alive
+2026-12-11T17:46:09+01:00 health oar=Waiting orch=alive
+2026-12-11T18:16:10+01:00 health oar=Waiting orch=alive
+2026-12-11T18:46:10+01:00 health oar=Waiting orch=alive
+2026-12-11T19:16:10+01:00 TICK OAR_RUNNING orch=alive
+2026-12-11T19:16:10+01:00 progress oar=Running | 2026-12-11T19:11:21+01:00 waiting_deploy poll=231 oar_state=Running
+2026-12-11T19:19:10+01:00 progress oar=Running | MISSING
+2026-12-11T19:22:11+01:00 progress oar=Running | 2026-12-11T19:21:25+01:00 waiting_deploy poll=251 oar_state=Running
+2026-12-11T19:25:11+01:00 progress oar=Running | 2026-12-11T19:21:25+01:00 waiting_deploy poll=251 oar_state=Running
+2026-12-11T19:28:11+01:00 progress oar=Running | 2026-12-11T19:26:27+01:00 waiting_deploy poll=261 oar_state=Running
+2026-12-11T19:31:11+01:00 progress oar=Running | 2026-12-11T19:26:27+01:00 waiting_deploy poll=261 oar_state=Running
+2026-12-11T19:34:11+01:00 progress oar=Running | 2026-12-11T19:31:29+01:00 waiting_deploy poll=271 oar_state=Running
+2026-12-11T19:37:12+01:00 progress oar=Running | 2026-12-11T19:36:31+01:00 waiting_deploy poll=281 oar_state=Running
+2026-12-11T19:40:12+01:00 progress oar=Running | 2026-12-11T19:36:31+01:00 waiting_deploy poll=281 oar_state=Running
+2026-12-11T19:43:12+01:00 progress oar=Running | 2026-12-11T19:41:33+01:00 waiting_deploy poll=291 oar_state=Running
+2026-12-11T19:46:12+01:00 progress oar=Running | 2026-12-11T19:41:33+01:00 waiting_deploy poll=291 oar_state=Running
+2026-12-11T19:49:13+01:00 progress oar=Running | 2026-12-11T19:46:35+01:00 waiting_deploy poll=301 oar_state=Running
+2026-12-11T19:52:13+01:00 progress oar=Running | 2026-12-11T19:51:37+01:00 waiting_deploy poll=311 oar_state=Running
+2026-12-11T19:55:13+01:00 progress oar=Running | 2026-12-11T19:51:37+01:00 waiting_deploy poll=311 oar_state=Running
+2026-12-11T19:58:13+01:00 progress oar=Running | 2026-12-11T19:56:39+01:00 waiting_deploy poll=321 oar_state=Running
+2026-12-11T20:01:13+01:00 progress oar=Running | 2026-12-11T19:56:39+01:00 waiting_deploy poll=321 oar_state=Running
+2026-12-11T20:04:14+01:00 progress oar=Running | 2026-12-11T20:01:41+01:00 waiting_deploy poll=331 oar_state=Running
+2026-12-11T20:07:14+01:00 progress oar=Running | 2026-12-11T20:06:43+01:00 waiting_deploy poll=341 oar_state=Running
+2026-12-11T20:10:14+01:00 progress oar=Running | 2026-12-11T20:06:43+01:00 waiting_deploy poll=341 oar_state=Running
+2026-12-11T20:13:14+01:00 progress oar=Running | 2026-12-11T20:11:45+01:00 waiting_deploy poll=351 oar_state=Running
+2026-12-11T20:16:14+01:00 progress oar=Running | 2026-12-11T20:11:45+01:00 waiting_deploy poll=351 oar_state=Running
+2026-12-11T20:19:15+01:00 progress oar=Running | 2026-12-11T20:16:47+01:00 waiting_deploy poll=361 oar_state=Running
+2026-12-11T20:22:15+01:00 progress oar=Running | 2026-12-11T20:21:49+01:00 waiting_deploy poll=371 oar_state=Running
+2026-12-11T20:25:15+01:00 progress oar=Running | 2026-12-11T20:21:49+01:00 waiting_deploy poll=371 oar_state=Running
+2026-12-11T20:28:15+01:00 progress oar=Running | 2026-12-11T20:26:51+01:00 waiting_deploy poll=381 oar_state=Running
+2026-12-11T20:31:16+01:00 progress oar=Running | 2026-12-11T20:26:51+01:00 waiting_deploy poll=381 oar_state=Running
+2026-12-11T20:34:16+01:00 progress oar=Running | 2026-12-11T20:31:53+01:00 waiting_deploy poll=391 oar_state=Running
+2026-12-11T20:37:16+01:00 progress oar=Running | MISSING
+2026-12-11T20:40:16+01:00 progress oar=Running | MISSING
+2026-12-11T20:43:16+01:00 progress oar=Running | 2026-12-11T20:41:57+01:00 waiting_deploy poll=411 oar_state=Running
+2026-12-11T20:46:17+01:00 progress oar=Running | 2026-12-11T20:41:57+01:00 waiting_deploy poll=411 oar_state=Running
+2026-12-11T20:49:17+01:00 progress oar=Running | 2026-12-11T20:46:59+01:00 waiting_deploy poll=421 oar_state=Running
+2026-12-11T20:52:17+01:00 progress oar=Running | 2026-12-11T20:52:01+01:00 waiting_deploy poll=431 oar_state=Running
+2026-12-11T20:55:17+01:00 progress oar=Running | 2026-12-11T20:52:01+01:00 waiting_deploy poll=431 oar_state=Running
+2026-12-11T20:58:17+01:00 progress oar=Running | 2026-12-11T20:57:03+01:00 waiting_deploy poll=441 oar_state=Running
+2026-12-11T21:01:18+01:00 progress oar=Running | 2026-12-11T20:57:03+01:00 waiting_deploy poll=441 oar_state=Running
+2026-12-11T21:04:18+01:00 progress oar=Running | 2026-12-11T21:02:06+01:00 waiting_deploy poll=451 oar_state=Running
+2026-12-11T21:07:18+01:00 progress oar=Running | MISSING
+2026-12-11T21:10:18+01:00 progress oar=Running | MISSING
+2026-12-11T21:13:19+01:00 progress oar=Running | 2026-12-11T21:12:10+01:00 waiting_deploy poll=471 oar_state=Running
+2026-12-11T21:16:19+01:00 progress oar=Running | 2026-12-11T21:12:10+01:00 waiting_deploy poll=471 oar_state=Running
+2026-12-11T21:19:19+01:00 progress oar=Running | 2026-12-11T21:17:12+01:00 waiting_deploy poll=481 oar_state=Running
+2026-12-11T21:22:19+01:00 progress oar=Running | MISSING
+2026-12-11T21:25:19+01:00 progress oar=Running | MISSING
+2026-12-11T21:28:20+01:00 progress oar=Running | 2026-12-11T21:27:16+01:00 waiting_deploy poll=501 oar_state=Running
+2026-12-11T21:31:20+01:00 progress oar=Running | 2026-12-11T21:27:16+01:00 waiting_deploy poll=501 oar_state=Running
+2026-12-11T21:34:20+01:00 progress oar=Running | 2026-12-11T21:32:18+01:00 waiting_deploy poll=511 oar_state=Running
+2026-12-11T21:37:20+01:00 progress oar=Running | 2026-12-11T21:37:20+01:00 waiting_deploy poll=521 oar_state=Running
+2026-12-11T21:40:20+01:00 progress oar=Running | 2026-12-11T21:37:20+01:00 waiting_deploy poll=521 oar_state=Running
+2026-12-11T21:43:21+01:00 progress oar=Running | 2026-12-11T21:42:22+01:00 waiting_deploy poll=531 oar_state=Running
+2026-12-11T21:46:21+01:00 progress oar=Running | 2026-12-11T21:42:22+01:00 waiting_deploy poll=531 oar_state=Running
+2026-12-11T21:49:21+01:00 progress oar=Running | 2026-12-11T21:47:24+01:00 waiting_deploy poll=541 oar_state=Running
+2026-12-11T21:52:21+01:00 progress oar=Running | 2026-12-11T21:47:24+01:00 waiting_deploy poll=541 oar_state=Running
+2026-12-11T21:55:21+01:00 progress oar=Running | 2026-12-11T21:52:26+01:00 waiting_deploy poll=551 oar_state=Running
+2026-12-11T21:58:22+01:00 progress oar=Running | 2026-12-11T21:57:28+01:00 waiting_deploy poll=561 oar_state=Running
+2026-12-11T22:01:22+01:00 progress oar=Running | 2026-12-11T21:57:28+01:00 waiting_deploy poll=561 oar_state=Running
+2026-12-11T22:04:22+01:00 progress oar=Running | 2026-12-11T22:02:30+01:00 waiting_deploy poll=571 oar_state=Running
+2026-12-11T22:07:22+01:00 progress oar=Running | 2026-12-11T22:02:30+01:00 waiting_deploy poll=571 oar_state=Running
+2026-12-11T22:10:23+01:00 progress oar=Running | 2026-12-11T22:07:32+01:00 waiting_deploy poll=581 oar_state=Running
+2026-12-11T22:13:23+01:00 progress oar=Running | 2026-12-11T22:12:34+01:00 waiting_deploy poll=591 oar_state=Running
+2026-12-11T22:16:23+01:00 progress oar=Running | 2026-12-11T22:12:34+01:00 waiting_deploy poll=591 oar_state=Running
+2026-12-11T22:19:23+01:00 progress oar=Running | 2026-12-11T22:17:36+01:00 waiting_deploy poll=601 oar_state=Running
+2026-12-11T22:22:23+01:00 progress oar=Running | 2026-12-11T22:17:36+01:00 waiting_deploy poll=601 oar_state=Running
+2026-12-11T22:25:24+01:00 progress oar=Running | 2026-12-11T22:22:38+01:00 waiting_deploy poll=611 oar_state=Running
+2026-12-11T22:28:24+01:00 progress oar=Running | MISSING
+2026-12-11T22:31:24+01:00 progress oar=Running | MISSING
+2026-12-11T22:34:24+01:00 progress oar=Running | 2026-12-11T22:32:43+01:00 waiting_deploy poll=631 oar_state=Running
+2026-12-11T22:37:24+01:00 progress oar=Running | 2026-12-11T22:32:43+01:00 waiting_deploy poll=631 oar_state=Running
+2026-12-11T22:40:25+01:00 progress oar=Running | 2026-12-11T22:37:45+01:00 waiting_deploy poll=641 oar_state=Running
+2026-12-11T22:43:25+01:00 progress oar=Running | MISSING
+2026-12-11T22:46:25+01:00 progress oar=Running | MISSING
+2026-12-11T22:49:25+01:00 progress oar=Running | MISSING
+2026-12-11T22:52:26+01:00 progress oar=Running | MISSING
+2026-12-11T22:55:26+01:00 progress oar=Running | 2026-12-11T22:52:51+01:00 waiting_deploy poll=671 oar_state=Running
+2026-12-11T22:58:26+01:00 progress oar=Running | 2026-12-11T22:57:53+01:00 waiting_deploy poll=681 oar_state=Running
+2026-12-11T23:01:26+01:00 progress oar=Running | 2026-12-11T22:57:53+01:00 waiting_deploy poll=681 oar_state=Running
+2026-12-11T23:04:26+01:00 progress oar=Running | 2026-12-11T23:02:56+01:00 waiting_deploy poll=691 oar_state=Running
+2026-12-11T23:07:27+01:00 progress oar=Running | 2026-12-11T23:02:56+01:00 waiting_deploy poll=691 oar_state=Running
+2026-12-11T23:10:27+01:00 progress oar=Error | 2026-12-11T23:09:13+01:00 FAIL: OAR job 4382249 entered Error before deploy.exit
+2026-12-11T23:10:27+01:00 TICK CAMPAIGN_FAILED status=FAILED;error=OAR job 4382249 entered Error before deploy.exit;at=2026-12-11T23:09:13+01:00;git_sha=29b0039896d5332c2e9c2c2d339cb63a59f3dd6d;preserve=/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261211T161019Z;job=4382249;

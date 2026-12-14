@@ -1,0 +1,7 @@
+.ephemeral_ssh/
+archive_pre_deploy_*/
+cp_node_list
+all_node_list
+kubefed_inventory_*.ini
+__pycache__/
+*.pyc
