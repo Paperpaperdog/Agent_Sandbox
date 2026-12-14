@@ -1,0 +1,39 @@
+{
+  "canonical_pinned_image": "us-docker.pkg.dev/gke-substrate-release/benchmark/sweperf@sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea",
+  "configured_trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+  "digest_label": "ghcr_public_rebuilt_status_api_fast_nc_v1",
+  "effective_container_command": [
+    "python3",
+    "/status_api_shim.py",
+    "/trace.json"
+  ],
+  "expected_trace_sha256_runtime_verified": true,
+  "experiment_kind": "native_idle",
+  "historical_default_command": [
+    "python3",
+    "/replay.py",
+    "/trace.json"
+  ],
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+  "kubeconfig": "/etc/kubernetes/admin.conf",
+  "mode": "idle",
+  "note": "Regenerated/GHCR status-API success is not digest equivalence with the AR pin",
+  "observe_native_idle_policy": true,
+  "platform": "opensandbox_fast",
+  "python_executable": "/root/venv-osb/bin/python3",
+  "python_version": "3.13.5",
+  "require_replay_exit_status": true,
+  "resources_requested": {
+    "cpu": "2",
+    "disk": "2Gi",
+    "memory": "4Gi"
+  },
+  "run_id": "56606c15840b",
+  "status_api_shim_command": [
+    "python3",
+    "/status_api_shim.py",
+    "/trace.json"
+  ],
+  "updated_utc": "2026-12-14T16:50:06Z",
+  "workload_variant": "ghcr_status_api"
+}

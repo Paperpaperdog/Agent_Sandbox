@@ -1,0 +1,5 @@
+# Minimal Fast Sandbox derivative adding only netcat-openbsd (`nc`), required by
+# opensandbox/fsb-sandboxtemplate-builder:release-1.2.0 guest init (SANDBOX_STARTUP_FAILED nc_missing).
+# Published digest: ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52
+FROM ghcr.io/natynaro/sweperf-django-11099@sha256:6103c724feecbed5877c3a16637280b2c128f8fbe7be137361af4ae846b1377b
+RUN apt-get update && apt-get install -y --no-install-recommends netcat-openbsd && rm -rf /var/lib/apt/lists/*

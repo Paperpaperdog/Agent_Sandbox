@@ -18,6 +18,7 @@ CP_HOST="$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpat
 [[ -n "$CP_HOST" ]] || CP_HOST="$(hostname -f)"
 
 mkdir -p "${FSB_MOUNT}/minio"
+chown -R 10001:10001 "${FSB_MOUNT}/minio"
 kubectl get ns "$DP" >/dev/null 2>&1 || kubectl create namespace "$DP"
 
 log "Applying RustFS Deployment (service name: minio) on ${CP_HOST}"
@@ -188,8 +189,9 @@ kubectl -n "$DP" create secret docker-registry registry-rustfs \
   --docker-password="$SK" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-kubectl delete pod -n "$NS" -l component=firecracker-runtime --wait=false 2>/dev/null || \
-  kubectl delete pods -n "$NS" -l app.kubernetes.io/component=firecracker-runtime --wait=false 2>/dev/null || true
+kubectl delete pods -n "$NS" -l app.kubernetes.io/name=firecracker-runtime --wait=false 2>/dev/null || true
+kubectl delete pods -n "$NS" -l component=firecracker-runtime --wait=false 2>/dev/null || true
+kubectl delete pods -n "$NS" -l app.kubernetes.io/component=firecracker-runtime --wait=false 2>/dev/null || true
 
 log "Artifact store ready at ${ENDPOINT} bucket=${BUCKET}"
-log "Next: bash 06-apply-sandbox-pool.sh"
+log "Next: bash apply-sandbox-pool.sh"

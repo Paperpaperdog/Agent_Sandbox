@@ -1,0 +1,27 @@
+{
+  "phase": "validation",
+  "repeats": 1,
+  "config": "/tmp/scenario_a_ghcr_status_api_fast_nc.yaml",
+  "config_sha256": "2f6afb3ee7b5f3ce241b7e431bb51a8c1aa523d77f049872ecfe46bf7f34e8a6",
+  "git_sha": "ea1e753",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+  "started_utc": "2026-12-14T16:49:26Z",
+  "hostname": "paradoxe-58.rennes.grid5000.fr",
+  "kubeconfig": "/etc/kubernetes/admin.conf",
+  "preserve_dir": "/root/preserve/fast_bm_20261214T164926Z",
+  "require_preserve": true,
+  "platforms": [
+    "opensandbox_fast"
+  ],
+  "modes": [
+    "reference",
+    "idle"
+  ],
+  "workload_variant": "ghcr_status_api",
+  "dry_run": false,
+  "stop_on_fail": true,
+  "campaign_id": "fast_bm_20261214T164926Z",
+  "validation_gate_report": null,
+  "approve_repeats": false,
+  "kubectl_version_json": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"31\",\n    \"gitVersion\": \"v1.31.13\",\n    \"gitCommit\": \"c601ba40fa8f2254acd93bb31a02a6eb24948ec5\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2025-09-09T23:00:39Z\",\n    \"goVersion\": \"go1.23.12\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  },\n  \"kustomizeVersion\": \"v5.4.2\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"31\",\n    \"gitVersion\": \"v1.31.13\",\n    \"gitCommit\": \"c601ba40fa8f2254acd93bb31a02a6eb24948ec5\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2025-09-09T22:51:58Z\",\n    \"goVersion\": \"go1.23.12\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/amd64\"\n  }\n}\n"
+}

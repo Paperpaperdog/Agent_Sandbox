@@ -6,12 +6,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import time
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from benchmark.runtime_env import load_environment_file
 
@@ -63,6 +68,7 @@ def main() -> int:
     command = list(workload.get("container_command") or [])
     cpu = str(resources.get("cpu") or "2")
     memory = str(resources.get("memory") or "4Gi")
+    disk = str(resources.get("disk") or "2Gi")
     if not image or not command:
         raise SystemExit("config must contain workload.image and container_command")
 
@@ -92,13 +98,13 @@ def main() -> int:
             image=image,
             publish=args.publish,
             format=args.format,
-            resource_limits={"cpu": cpu, "memory": memory, "disk": "2Gi"},
+            resource_limits={"cpu": cpu, "memory": memory, "disk": disk},
             entrypoint=command,
             env={"SWEPERF_DISABLE_INTERNAL_SLEEP": "1"},
             metadata={
                 "scenario": "scenario-a",
-                "provenance": str(cfg.get("provenance_label") or ""),
-                "trace_sha256": str(workload.get("trace_sha256") or ""),
+                "provenance": str(cfg.get("provenance_label") or "")[:63],
+                "trace_sha256": str(workload.get("trace_sha256") or "")[:32],
             },
             readiness=TemplateReadiness(warmup_seconds=15),
         )
@@ -128,7 +134,7 @@ def main() -> int:
                     "resource_limits": {
                         "cpu": cpu,
                         "memory": memory,
-                        "disk": "2Gi",
+                        "disk": disk,
                     },
                     "phase": phase,
                     "manifest_ref": status.get("manifestRef"),

@@ -10,10 +10,21 @@ ensure_kubeconfig
 
 DP="${DATAPLANE_NS}"
 POOL="${POOL_NAME}"
+POOL_MIN="${POOL_MIN:-2}"
+POOL_MAX="${POOL_MAX:-2}"
+POOL_MAX_SANDBOXES_PER_POD="${POOL_MAX_SANDBOXES_PER_POD:-5}"
+POOL_SANDBOX_CPU="${POOL_SANDBOX_CPU:-1}"
+POOL_SANDBOX_MEMORY="${POOL_SANDBOX_MEMORY:-512Mi}"
+POOL_SANDBOX_PIDS="${POOL_SANDBOX_PIDS:-128}"
+FASTLET_CPU_REQUEST="${FASTLET_CPU_REQUEST:-500m}"
+FASTLET_MEMORY_REQUEST="${FASTLET_MEMORY_REQUEST:-1Gi}"
+FASTLET_CPU_LIMIT="${FASTLET_CPU_LIMIT:-4}"
+FASTLET_MEMORY_LIMIT="${FASTLET_MEMORY_LIMIT:-8Gi}"
+SNAPSHOT_SPILL_SIZE="${SNAPSHOT_SPILL_SIZE:-4Gi}"
 
 # Ensure publish secret exists where templates land
 kubectl -n "$DP" get secret sandbox-oss-credentials >/dev/null 2>&1 || \
-  die "missing sandbox-oss-credentials in ${DP}; run 05-setup-artifact-store.sh first"
+  die "missing sandbox-oss-credentials in ${DP}; run setup-artifact-store.sh first"
 
 log "Applying SandboxPool ${DP}/${POOL}"
 cat <<YAML | kubectl apply -f -
@@ -25,15 +36,15 @@ metadata:
 spec:
   runtime: firecracker
   capacity:
-    poolMin: 2
-    poolMax: 2
+    poolMin: ${POOL_MIN}
+    poolMax: ${POOL_MAX}
     bufferMin: 0
     bufferMax: 0
-  maxSandboxesPerPod: 5
+  maxSandboxesPerPod: ${POOL_MAX_SANDBOXES_PER_POD}
   sandboxResources:
-    cpu: "1"
-    memory: 512Mi
-    pids: 128
+    cpu: "${POOL_SANDBOX_CPU}"
+    memory: ${POOL_SANDBOX_MEMORY}
+    pids: ${POOL_SANDBOX_PIDS}
   infraComponents:
   - name: egress
     delivery: host-process
@@ -67,11 +78,11 @@ spec:
           mountPath: /spill
         resources:
           requests:
-            cpu: 500m
-            memory: 1Gi
+            cpu: ${FASTLET_CPU_REQUEST}
+            memory: ${FASTLET_MEMORY_REQUEST}
           limits:
-            cpu: "4"
-            memory: 8Gi
+            cpu: "${FASTLET_CPU_LIMIT}"
+            memory: ${FASTLET_MEMORY_LIMIT}
       - name: egress
         image: ${EGRESS_IMAGE}
         imagePullPolicy: IfNotPresent
@@ -107,7 +118,7 @@ spec:
       - name: snapshot-spill
         emptyDir:
           medium: Memory
-          sizeLimit: 4Gi
+          sizeLimit: ${SNAPSHOT_SPILL_SIZE}
       - name: egress-vault
         emptyDir: {}
       nodeSelector:
@@ -130,4 +141,4 @@ YAML
 wait_pool_ready "$DP" "$POOL" 72
 kubectl get sandboxpool "$POOL" -n "$DP" -o wide
 kubectl get pods -n "$DP" -o wide
-log "Next: bash 07-smoke-fsb.sh"
+log "Next: bash smoke-fsb.sh"

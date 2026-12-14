@@ -37,14 +37,14 @@ apt-get install -y -qq apt-transport-https ca-certificates curl gpg xfsprogs \
 # Local XFS volume for Fast Sandbox state (reflink-capable).
 if [[ -b "$XFS_DEVICE" ]]; then
   if ! findmnt "$FSB_MOUNT" >/dev/null 2>&1; then
-    if ! blkid "$XFS_DEVICE" >/dev/null 2>&1; then
-      mkfs.xfs -f "$XFS_DEVICE"
+    FSTYPE="$(blkid -s TYPE -o value "$XFS_DEVICE" 2>/dev/null || true)"
+    if [[ "$FSTYPE" != "xfs" ]]; then
+      mkfs.xfs -f -m reflink=1,crc=1 "$XFS_DEVICE"
     fi
     mkdir -p "$FSB_MOUNT"
     UUID=$(blkid -s UUID -o value "$XFS_DEVICE")
-    if ! grep -q "$FSB_MOUNT" /etc/fstab; then
-      echo "UUID=$UUID $FSB_MOUNT xfs defaults,nofail 0 2" >>/etc/fstab
-    fi
+    sed -i "\|${FSB_MOUNT}|d" /etc/fstab
+    echo "UUID=$UUID $FSB_MOUNT xfs defaults,nofail 0 2" >>/etc/fstab
     mount "$FSB_MOUNT" || mount "$XFS_DEVICE" "$FSB_MOUNT"
   fi
   mkdir -p "$FSB_MOUNT/firecracker"

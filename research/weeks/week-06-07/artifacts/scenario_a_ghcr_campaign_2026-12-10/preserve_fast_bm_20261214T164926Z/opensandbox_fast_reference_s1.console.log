@@ -1,0 +1,73 @@
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=2 cause=status_503 status=503 backoff=1.000s request_id=f86faabed087402ea01701bb856d3088
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=3 cause=status_503 status=503 backoff=1.000s request_id=b8ce0741180c4a589514c24e70d19579
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=4 cause=status_503 status=503 backoff=1.000s request_id=294342e5f4f6481cb8aff69684edb2ec
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=2 cause=status_503 status=503 backoff=1.000s request_id=4c50fca2e9d14691a0d84f80ea5810e8
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=3 cause=status_503 status=503 backoff=1.000s request_id=1335d796baae463dbd4b542dbc8e6a10
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=4 cause=status_503 status=503 backoff=1.000s request_id=dbd10feb169b46b8867f4ecc550ad468
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=2 cause=status_503 status=503 backoff=1.000s request_id=3033585030cd449e83d767910b16a7ed
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=3 cause=status_503 status=503 backoff=1.000s request_id=aeabcd68cce34c21967da0f70eabb2c6
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=4 cause=status_503 status=503 backoff=1.000s request_id=b395e68557e842b1b862a8f98b70afec
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=2 cause=status_503 status=503 backoff=1.000s request_id=d58397b812754bc88171e99b1a255010
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=3 cause=status_503 status=503 backoff=1.000s request_id=c0f27e346c0c42e5b78080ebc2cc299a
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=4 cause=status_503 status=503 backoff=1.000s request_id=478dd6658d4e4638b501f536ce616c1e
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=2 cause=status_503 status=503 backoff=1.000s request_id=bf9b7f27a8474e6c8f57188e69f278c6
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=3 cause=status_503 status=503 backoff=1.000s request_id=4d2dc5ec9ce04bc18864d096a1bb01ad
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=4 cause=status_503 status=503 backoff=1.000s request_id=27dcc40fc61946119f801d1293e8b398
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=2 cause=status_503 status=503 backoff=1.000s request_id=07451f80fa644ae9b59aae7ea87d3461
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=3 cause=status_503 status=503 backoff=1.000s request_id=454d99bd9f1f46f98a875f7d8568568d
+retrying GET http://localhost:8080/v1/sandboxes/fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea/proxy/44772/ping: attempt=4 cause=status_503 status=503 backoff=1.000s request_id=294341b6efa04fc8be0094b78817b97a
+Failed to get sandbox info fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea: Get sandbox fsb-64cf30f0-2ff7-4e4f-8d52-8e387a6a29ea failed: Sandbox not found. | [FSB::SANDBOX_NOT_FOUND] Sandbox not found. | request_id=5d362309ac964a4cacd3cd99430336c3
+{
+  "run_id": "5b71e9b28120",
+  "event_count": 45,
+  "counts": {
+    "run_begin": 1,
+    "acquire_begin": 1,
+    "acquire_end": 1,
+    "acquire": 1,
+    "trace_sha256_verify": 1,
+    "resource_sample": 5,
+    "lifecycle_observe": 1,
+    "replay_cycle_1_begin": 1,
+    "replay_submit": 4,
+    "replay_terminal": 4,
+    "replay_cycle_1_end": 1,
+    "common_first_exec_latency": 1,
+    "verify_cycle_1_begin": 1,
+    "verify": 4,
+    "verify_cycle_1_end": 1,
+    "replay_cycle_2_begin": 1,
+    "replay_cycle_2_end": 1,
+    "verify_cycle_2_begin": 1,
+    "verify_cycle_2_end": 1,
+    "replay_cycle_3_begin": 1,
+    "replay_cycle_3_end": 1,
+    "verify_cycle_3_begin": 1,
+    "verify_cycle_3_end": 1,
+    "replay_cycle_4_begin": 1,
+    "replay_cycle_4_end": 1,
+    "verify_cycle_4_begin": 1,
+    "verify_cycle_4_end": 1,
+    "workload_success": 1,
+    "cleanup_begin": 1,
+    "cleanup_end": 1,
+    "release": 1,
+    "run_success": 1
+  },
+  "run_dir": "results/fast_bm_20261214T164926Z/opensandbox_fast_reference_s1",
+  "digest_label": "ghcr_public_rebuilt_status_api_fast_nc_v1",
+  "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+  "mode": "reference",
+  "experiment_kind": "native_idle",
+  "effective_container_command": [
+    "python3",
+    "/status_api_shim.py",
+    "/trace.json"
+  ],
+  "resources_requested": {
+    "cpu": "2",
+    "memory": "4Gi",
+    "disk": "2Gi"
+  },
+  "workload_variant": "ghcr_status_api"
+}

@@ -26,10 +26,13 @@ git fetch --depth 1 origin "${OPENSANDBOX_REPO_REF}"
 git checkout --detach FETCH_HEAD
 log "OpenSandbox source: $(git rev-parse HEAD) (requested ${OPENSANDBOX_REPO_REF})"
 
-kubectl get ns "${SYSTEM_NS}" >/dev/null 2>&1 || kubectl create namespace "${SYSTEM_NS}"
-kubectl get ns "${DATAPLANE_NS}" >/dev/null 2>&1 || kubectl create namespace "${DATAPLANE_NS}"
-# BatchSandbox default ns still useful for non-fsb smoke
-kubectl get ns opensandbox >/dev/null 2>&1 || kubectl create namespace opensandbox
+for ns in "${SYSTEM_NS}" "${DATAPLANE_NS}" opensandbox; do
+  kubectl get ns "$ns" >/dev/null 2>&1 || kubectl create namespace "$ns"
+  kubectl label ns "$ns" app.kubernetes.io/managed-by=Helm --overwrite >/dev/null
+  kubectl annotate ns "$ns" \
+    meta.helm.sh/release-name=opensandbox \
+    meta.helm.sh/release-namespace="${SYSTEM_NS}" --overwrite >/dev/null
+done
 
 API_KEY="${OPEN_SANDBOX_API_KEY:-$(openssl rand -hex 32)}"
 SIGN_KEY="${OPEN_SANDBOX_SIGN_KEY:-$(openssl rand -base64 32 | tr -d '\n')}"
@@ -103,18 +106,6 @@ opensandbox-server:
     [egress]
     image = "${EGRESS_IMAGE}"
     mode = "dns+nft"
-
-    [ingress]
-    mode = "gateway"
-
-    gateway.address = "opensandbox-ingress-gateway.${SYSTEM_NS}.svc"
-    gateway.route.mode = "header"
-
-    [ingress.secure_access]
-    active_key = "a"
-    [[ingress.secure_access.keys]]
-    key_id = "a"
-    key = "${SIGN_KEY}"
 fast-sandbox:
   enabled: true
   artifactStore:
@@ -148,4 +139,4 @@ done
 
 kubectl get pods -n "${SYSTEM_NS}" -o wide
 kubectl get nodes --show-labels | head -5 || true
-log "Next: bash 05-setup-artifact-store.sh"
+log "Next: bash setup-artifact-store.sh"
