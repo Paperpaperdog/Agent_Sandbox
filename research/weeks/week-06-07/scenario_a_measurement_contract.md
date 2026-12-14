@@ -1,7 +1,7 @@
 # Scenario A measurement contract (controlled experiments)
 
 **Original scope:** Path C regen django-11099, label `not_digest_verified`.  
-**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation (Dec 11 / Dec 13); Agent Sandbox and both OpenSandbox adapters remain pending live validation.
+**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation (Dec 11 / Dec 13). Agent Sandbox and OpenSandbox Batch reference/idle cells passed live validation on OAR `4385937` (Dec 14) after OpenSandbox capacity relief. OpenSandbox Fast remains pending (bare-metal). A single eight-cell VM stratum matrix on one clean SHA is still required for the formal VM gate.
 
 ## Frozen workload contract (do not change for this campaign)
 

@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "required_gi": 4.5,
+  "workers": [
+    {
+      "node": "virtual-158-28-2",
+      "allocatable_gi": 15.523696899414062,
+      "requested_gi": 1.0625,
+      "free_gi": 14.461196899414062,
+      "ok": true
+    }
+  ]
+}

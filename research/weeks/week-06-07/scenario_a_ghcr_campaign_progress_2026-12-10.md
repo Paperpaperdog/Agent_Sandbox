@@ -216,20 +216,39 @@ Four cells (`STOP_ON_FAIL=1`, `REQUIRE_TRACE=1`, frozen GHCR status-API):
 
 Do **not** set `APPROVE_REPEATS=1` until a **five-platform** gate is PASS.
 
+### Authorized AS + Batch — OAR `4385937` (2026-12-14) — **PASS** (retry)
+
+| Item | Value |
+| --- | --- |
+| Tip at run | `2b5ec12` |
+| Job | `4385937` on `paradoxe-37` (8h walltime) |
+| CP / worker | `10.158.28.1` / `10.158.28.2` Ready |
+| First AS reference | **FAIL** Pending / `Insufficient memory` (OS gateway×2+server @4Gi) |
+| Relief | gateway×1, gateway/server requests 512Mi, worker image pre-pull |
+| Matrix AS | `…T135213Z` reference+idle **PASS** |
+| Matrix Batch | `…T140610Z` reference+idle **PASS** |
+| Preserve | `~/preserve/scenario_a_as_batch_20261214T125243Z/` + `preserve_20261214T125243Z/` |
+| Analysis | [`scenario_a_as_batch_validation_analysis_2026-12-14.md`](scenario_a_as_batch_validation_analysis_2026-12-14.md) |
+
+Do **not** set `APPROVE_REPEATS=1`. Eight-cell VM stratum matrix still needs
+explicit authorization on a clean tip that includes capacity-relief install defaults.
+
 ## Status matrix
 
 | Capability | Implemented | Offline-tested | Live-validated |
 | --- | --- | --- | --- |
-| Status-API launch paths (NP/Substrate/AS) | yes | yes | NP+Substrate PASS on `4381822` and `4385057`; AS not live |
-| Config / provenance / trace verify | yes | yes (97) | live PASS (incl. Substrate runtime trace) |
+| Status-API launch paths (NP/Substrate/AS/Batch) | yes | yes | NP+Substrate PASS on `4381822`/`4385057`; AS+Batch PASS on `4385937` |
+| Config / provenance / trace verify | yes | yes | live PASS (incl. Substrate runtime trace; AS/Batch Dec 14) |
 | Shared Substrate runsc/SSH helper + exit-128 CONTENT keep | yes | yes | live smoke+matrix PASS |
 | Hard-fail artifact preserve | yes | yes | live NFS preserve after smoke + each cell |
-| Cleanup vs success + cgroup reclaim (incl. AS) | yes | yes | NP+Substrate reclaim fields in cell dirs; AS not live |
-| Matrix runner + acceptance + repeat gate | yes | yes | `gate_pass=true` (2×2) on `4385057`; full five-platform gate still open |
+| Cleanup vs success + cgroup reclaim (incl. AS/Batch) | yes | yes | NP+Substrate+AS+Batch reclaim fields in cell dirs |
+| Matrix runner + acceptance + repeat gate | yes | yes | 2×2 gates PASS; eight-cell VM + five-platform still open |
 | Raw idle samples + identity-safe integrals | yes | yes | idle cells PASS with preserved run dirs |
 | NP/Substrate four-cell validation | yes | yes | **PASS** (all four) on `4385057` |
-| EnOSlib prepare CP→worker SSH + deploy.exit capture | yes | yes (`test_enoslib_prepare`) | live PASS on `4385057` |
-| Agent Sandbox validation | coordinate with Natalia | — | not started |
+| EnOSlib prepare CP→worker SSH + deploy.exit capture | yes | yes (`test_enoslib_prepare`) | live PASS on `4385057` / `4385937` |
+| Agent Sandbox validation | yes | yes | **PASS** ref+idle on `4385937` (after OS mem relief) |
+| OpenSandbox Batch validation | yes | yes (+ capacity relief) | **PASS** ref+idle on `4385937` |
+| OpenSandbox control-plane capacity preflight | yes | yes (`test_cluster_capacity_preflight`) | required when OS co-located with 4Gi workloads |
 | 50-run campaign | intentionally not started | — | — |
 
 ## Distinction from historical Path C evidence

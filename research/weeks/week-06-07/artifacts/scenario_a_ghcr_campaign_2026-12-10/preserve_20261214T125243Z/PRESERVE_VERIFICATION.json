@@ -1,0 +1,71 @@
+{
+  "schema": "scenario_a_preserve_verification_v1",
+  "verified_at_utc": "2026-12-14T14:36:53Z",
+  "home_preserve": "/home/bjin/preserve/scenario_a_as_batch_20261214T125243Z",
+  "research_preserve": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_20261214T125243Z",
+  "campaign_git_tip_at_run": "2b5ec12ab2322cae7fec5267198517cb610af7d6",
+  "campaign_status_commit": "ae7668238f28c0ff48bb7fe1063a5a88fa5bb842",
+  "oar_job": "4385937",
+  "cells": {
+    "FAIL": [
+      "matrix_agent_sandbox_20261214T132405Z/agent_sandbox_reference"
+    ],
+    "PASS": [
+      "matrix_agent_sandbox_20261214T135213Z/reference",
+      "matrix_agent_sandbox_20261214T135213Z/idle",
+      "matrix_opensandbox_batch_20261214T140610Z/reference",
+      "matrix_opensandbox_batch_20261214T140610Z/idle"
+    ]
+  },
+  "matrix_reports_present": [
+    "matrix_agent_sandbox_20261214T132405Z/out/matrix_meta.json",
+    "matrix_agent_sandbox_20261214T132405Z/out/validation_gate.json",
+    "matrix_agent_sandbox_20261214T132405Z/out/matrix_report.json",
+    "matrix_agent_sandbox_20261214T135213Z/out/matrix_meta.json",
+    "matrix_agent_sandbox_20261214T135213Z/out/validation_gate.json",
+    "matrix_agent_sandbox_20261214T135213Z/out/matrix_report.json",
+    "matrix_opensandbox_batch_20261214T140610Z/out/matrix_meta.json",
+    "matrix_opensandbox_batch_20261214T140610Z/out/validation_gate.json",
+    "matrix_opensandbox_batch_20261214T140610Z/out/matrix_report.json"
+  ],
+  "matrix_reports_missing": [],
+  "home_research_identity": [
+    {
+      "path": "matrix_agent_sandbox_20261214T135213Z/out/agent_sandbox_reference_s1/events.jsonl",
+      "home_exists": true,
+      "research_exists": true,
+      "byte_identical": true,
+      "sha256": "aac9c5218b6e9619d75e093f821be90886a00d8b422f7c4897e6d579c7e48824"
+    },
+    {
+      "path": "matrix_agent_sandbox_20261214T135213Z/out/agent_sandbox_idle_s1/events.jsonl",
+      "home_exists": true,
+      "research_exists": true,
+      "byte_identical": true,
+      "sha256": "dfe97aa4e20b50fb7a7bb07b03866768e406ac355cb141485488bfa9072f7bcb"
+    },
+    {
+      "path": "matrix_opensandbox_batch_20261214T140610Z/out/opensandbox_batch_reference_s1/events.jsonl",
+      "home_exists": true,
+      "research_exists": true,
+      "byte_identical": true,
+      "sha256": "2370c36fedd4788091e392444432eee3e851bbfd49df8e91ad230d2b5e552b74"
+    },
+    {
+      "path": "matrix_opensandbox_batch_20261214T140610Z/out/opensandbox_batch_idle_s1/events.jsonl",
+      "home_exists": true,
+      "research_exists": true,
+      "byte_identical": true,
+      "sha256": "5169489a7bf82ae4d972cd92adafef2caf6c304d5fe9dc3f7a4efd7277be89fd"
+    },
+    {
+      "path": "matrix_agent_sandbox_20261214T132405Z/out/agent_sandbox_reference_s1/events.jsonl",
+      "home_exists": true,
+      "research_exists": true,
+      "byte_identical": true,
+      "sha256": "ecd4b4ea79b520a423d7cca582dd6d6c6563de25684f4af300aad7abb19c15aa"
+    }
+  ],
+  "manifest_entries": 49,
+  "ok": true
+}

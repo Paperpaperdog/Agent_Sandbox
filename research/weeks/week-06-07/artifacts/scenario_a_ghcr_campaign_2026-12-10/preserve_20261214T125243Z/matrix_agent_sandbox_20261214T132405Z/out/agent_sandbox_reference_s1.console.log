@@ -1,0 +1,2 @@
+RUN FAILED: Sandbox sweperf-34546e200f did not become Ready within 180s: Pod exists with phase: Pending
+events preserved under: /root/Agent_Sandbox/results/scenario_a_as_validation_20261214T132405Z/agent_sandbox_reference_s1

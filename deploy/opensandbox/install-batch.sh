@@ -8,6 +8,15 @@ REPO_URL="${OPENSANDBOX_REPO_URL:-https://github.com/opensandbox-group/OpenSandb
 REPO_REF="${OPENSANDBOX_REPO_REF:-release-1.3.0}"
 SYSTEM_NS="${OPENSANDBOX_SYSTEM_NS:-opensandbox-system}"
 APP_NS="${OPENSANDBOX_APP_NS:-opensandbox}"
+# Scenario A VM-stratum defaults: keep OpenSandbox control-plane memory small
+# enough that a Guaranteed 4Gi Agent Sandbox / Batch workload still schedules on
+# a single ~16Gi EnOSlib worker. Override explicitly if you need chart defaults.
+GATEWAY_REPLICAS="${OPENSANDBOX_GATEWAY_REPLICAS:-1}"
+GATEWAY_MEMORY_REQUEST="${OPENSANDBOX_GATEWAY_MEMORY_REQUEST:-512Mi}"
+GATEWAY_CPU_REQUEST="${OPENSANDBOX_GATEWAY_CPU_REQUEST:-100m}"
+SERVER_MEMORY_REQUEST="${OPENSANDBOX_SERVER_MEMORY_REQUEST:-512Mi}"
+SERVER_CPU_REQUEST="${OPENSANDBOX_SERVER_CPU_REQUEST:-100m}"
+APPLY_CAPACITY_RELIEF="${OPENSANDBOX_APPLY_CAPACITY_RELIEF:-1}"
 
 if ! command -v kubectl >/dev/null 2>&1; then
   echo "kubectl not found. Run this script on the Kubernetes control plane." >&2
@@ -83,6 +92,19 @@ rm -f "$TMP_CM"
 
 kubectl rollout restart "deployment/opensandbox-server" -n "$SYSTEM_NS" || true
 kubectl rollout status "deployment/opensandbox-server" -n "$SYSTEM_NS" --timeout=180s || true
+
+if [[ "$APPLY_CAPACITY_RELIEF" == "1" ]]; then
+  echo "Applying Scenario A capacity relief on OpenSandbox control plane:"
+  echo "  gateway replicas=$GATEWAY_REPLICAS request=${GATEWAY_CPU_REQUEST}/${GATEWAY_MEMORY_REQUEST}"
+  echo "  server request=${SERVER_CPU_REQUEST}/${SERVER_MEMORY_REQUEST}"
+  kubectl -n "$SYSTEM_NS" scale "deploy/opensandbox-ingress-gateway" --replicas="$GATEWAY_REPLICAS"
+  kubectl -n "$SYSTEM_NS" patch "deploy/opensandbox-ingress-gateway" --type=strategic -p \
+    "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"main\",\"resources\":{\"requests\":{\"cpu\":\"${GATEWAY_CPU_REQUEST}\",\"memory\":\"${GATEWAY_MEMORY_REQUEST}\"}}}]}}}}"
+  kubectl -n "$SYSTEM_NS" patch "deploy/opensandbox-server" --type=strategic -p \
+    "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"main\",\"resources\":{\"requests\":{\"cpu\":\"${SERVER_CPU_REQUEST}\",\"memory\":\"${SERVER_MEMORY_REQUEST}\"}}}]}}}}"
+  kubectl -n "$SYSTEM_NS" rollout status "deploy/opensandbox-ingress-gateway" --timeout=180s || true
+  kubectl -n "$SYSTEM_NS" rollout status "deploy/opensandbox-server" --timeout=180s || true
+fi
 
 echo
 echo "Pods in $SYSTEM_NS:"

@@ -24,3 +24,11 @@ First AS attempt (`…T132405Z`) **FAIL**ed: worker OOM scheduling (`Insufficien
 
 - `create-cluster.py`: truncate `cp_node_list` / `all_node_list` (stale append → No route)
 - `install-batch.sh`: callable `re.sub` for API key (digit-prefix backref bug)
+
+
+## Post-campaign analysis artifacts
+
+- `cell_metrics_20261214.json` / `cell_metrics_historical_np_substrate.json`
+- `capacity_preflight_now.json`
+- Research preserve mirror: `../preserve_20261214T125243Z/` (`PRESERVE_VERIFICATION.json`)
+- Analysis: `../../scenario_a_as_batch_validation_analysis_2026-12-14.md`
