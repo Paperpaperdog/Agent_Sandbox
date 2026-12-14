@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import sys
 import uuid
 from pathlib import Path
@@ -14,6 +15,8 @@ import yaml
 
 from benchmark.adapters.agent_sandbox import AgentSandboxAdapter
 from benchmark.adapters.native_pod import NativePodAdapter
+from benchmark.adapters.opensandbox_batch import OpenSandboxBatchAdapter
+from benchmark.adapters.opensandbox_fast import OpenSandboxFastAdapter
 from benchmark.adapters.substrate import SubstrateAdapter
 from benchmark.adapters.workload_launch import (
     GHCR_STATUS_API_IMAGE,
@@ -25,6 +28,7 @@ from benchmark.adapters.workload_launch import (
     resolve_container_command,
 )
 from benchmark.metrics.recorder import EventRecorder
+from benchmark.runtime_env import load_environment_file
 from benchmark.scenarios.scenario_a import (
     EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
     EXPERIMENT_NATIVE_IDLE,
@@ -46,9 +50,13 @@ PINNED_IMAGE = (
     "sha256:7e4baaf61a7482d6d09e2fcccecd1529f47488aa52821d507cc8d6ad0ba31eea"
 )
 
-KNOWN_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
-# Reserved for Natalia's future adapters; accepted by the matrix runner once registered.
-FUTURE_PLATFORMS = ("opensandbox_batch", "opensandbox_fast")
+KNOWN_PLATFORMS = (
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch",
+    "opensandbox_fast",
+)
 
 
 def _load_config(path: Path | None) -> dict[str, Any]:
@@ -86,6 +94,12 @@ def main() -> int:
     )
     parser.add_argument("--run-dir", type=Path, default=None)
     parser.add_argument("--config", type=Path, default=None, help="YAML config (pinned or regen)")
+    parser.add_argument(
+        "--env-file",
+        type=Path,
+        default=None,
+        help="Local KEY=VALUE runtime file (secrets and live IDs; never commit)",
+    )
     parser.add_argument("--image", default=None, help="Override workload image reference")
     parser.add_argument(
         "--require-replay-exit-status",
@@ -112,6 +126,9 @@ def main() -> int:
         help="Skip in-sandbox Django ASCIIUsernameValidator checks",
     )
     args = parser.parse_args()
+
+    if args.env_file is not None:
+        load_environment_file(args.env_file)
 
     if args.mode == "explicit_suspend_resume" and args.platform != "substrate":
         print("REFUSING: explicit_suspend_resume is Substrate-only", file=sys.stderr)
@@ -242,12 +259,24 @@ def main() -> int:
             digest_label=digest_label,
             allow_auto_resume_sandbox=(experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME),
         )
-    else:
+    elif args.platform == "agent_sandbox":
         platform_cfg = dict((cfg.get("platform") or {}).get("agent_sandbox") or {})
         if args.kubeconfig:
             platform_cfg["kubeconfig"] = args.kubeconfig
         platform_cfg.pop("image", None)
         adapter = AgentSandboxAdapter(**platform_cfg)
+    elif args.platform == "opensandbox_batch":
+        platform_cfg = dict((cfg.get("platform") or {}).get("opensandbox_batch") or {})
+        if args.kubeconfig:
+            platform_cfg["kubeconfig"] = args.kubeconfig
+        platform_cfg.pop("image", None)
+        adapter = OpenSandboxBatchAdapter(**platform_cfg)
+    else:
+        platform_cfg = dict((cfg.get("platform") or {}).get("opensandbox_fast") or {})
+        if args.kubeconfig:
+            platform_cfg["kubeconfig"] = args.kubeconfig
+        platform_cfg.pop("image", None)
+        adapter = OpenSandboxFastAdapter(**platform_cfg)
 
     idle_seconds = args.idle_seconds
     if idle_seconds is None:
@@ -294,6 +323,8 @@ def main() -> int:
         status_api_shim_command=STATUS_API_SHIM_COMMAND,
         resources_requested=resources_cfg,
         kubeconfig=args.kubeconfig,
+        python_executable=sys.executable,
+        python_version=platform.python_version(),
         note=(
             "Regenerated/GHCR status-API success is not digest equivalence with the AR pin"
         ),

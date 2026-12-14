@@ -28,6 +28,7 @@ venv/
 # Digested image extract stays local until licensing/redistribution is reviewed.
 benchmark/workloads/sweperf/trace.json
 benchmark/workloads/sweperf/.cache/
+benchmark/configs/runtime.env
 /results/
 # Large regenerated OCI tar stays local; provenance/sources under artifacts/ may be committed carefully.
 artifacts/**/image/*.tar

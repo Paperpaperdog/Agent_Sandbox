@@ -15,6 +15,7 @@
 #   PLATFORMS                Space-separated platforms
 #   MODES                    Space-separated modes
 #   KUBECONFIG               Passed through to kubectl / adapters
+#   ENV_FILE                 Local runtime.env with secrets/live IDs (not committed)
 #   GIT_SHA                  Override git HEAD when the working tree has no .git (required non-empty)
 #   STOP_ON_FAIL             1 for validation (default); 0 to continue after failures
 #   APPROVE_REPEATS          Must be 1 for pilot / repeats>1 AND a matching PASS gate
@@ -47,6 +48,18 @@ REQUIRE_TRACE=${REQUIRE_TRACE:-1}
 WORKLOAD_VARIANT=${WORKLOAD_VARIANT:-ghcr_status_api}
 GIT_SHA=${GIT_SHA:-}
 REQUIRE_PRESERVE=${REQUIRE_PRESERVE:-}
+ENV_FILE=${ENV_FILE:-}
+
+if [[ -n "$ENV_FILE" ]]; then
+  if [[ ! -f "$ENV_FILE" ]]; then
+    echo "REFUSING: ENV_FILE does not exist: $ENV_FILE" >&2
+    exit 2
+  fi
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
 
 if [[ -z "$STOP_ON_FAIL" ]]; then
   if [[ "$PHASE" == "validation" ]]; then
@@ -109,6 +122,8 @@ git_sha = (os.environ.get("GIT_SHA") or "").strip() or git_head_sha(Path("$ROOT"
 env = {
   "hostname": __import__("platform").node(),
   "kubeconfig": os.environ.get("KUBECONFIG") or "",
+  "python_executable": sys.executable,
+  "python_version": platform.python_version(),
 }
 missing = missing_campaign_provenance(
   git_sha=git_sha,
@@ -139,19 +154,12 @@ if not result.ok:
 PY
 fi
 
-KNOWN_NOW="native_pod substrate agent_sandbox"
-FUTURE="opensandbox_batch opensandbox_fast"
+KNOWN_NOW="native_pod substrate agent_sandbox opensandbox_batch opensandbox_fast"
 for p in $PLATFORMS; do
-  case " $KNOWN_NOW $FUTURE " in
+  case " $KNOWN_NOW " in
     *" $p "*) ;;
     *)
       echo "REFUSING: unknown platform '$p'" >&2
-      exit 2
-      ;;
-  esac
-  case " $FUTURE " in
-    *" $p "*)
-      echo "REFUSING: platform '$p' is reserved but not registered in benchmark.run yet" >&2
       exit 2
       ;;
   esac
@@ -306,6 +314,7 @@ run_one() {
     --workload-variant "$WORKLOAD_VARIANT" \
     --config "$CONFIG" \
     --run-dir "$dir" \
+    ${ENV_FILE:+--env-file "$ENV_FILE"} \
     ${KUBECONFIG:+--kubeconfig "$KUBECONFIG"} \
     >"$dir.console.log" 2>&1
   local rc=$?

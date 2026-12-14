@@ -11,7 +11,13 @@ from typing import Any, Dict, List, Mapping, Sequence
 
 
 # Platforms currently runnable in benchmark.run.
-REGISTERED_PLATFORMS = ("native_pod", "substrate", "agent_sandbox")
+REGISTERED_PLATFORMS = (
+    "native_pod",
+    "substrate",
+    "agent_sandbox",
+    "opensandbox_batch",
+    "opensandbox_fast",
+)
 # Full five-platform campaign required before authorizing repeated experiments.
 FULL_CAMPAIGN_PLATFORMS = (
     "native_pod",

@@ -70,3 +70,7 @@ template / create / exec / destroy smoke.
 4. Prefer RustFS on Grid'5000 if Quay MinIO pulls fail.
 
 Knobs: [`../config.env.example`](../config.env.example).
+`OPENSANDBOX_REPO_REF` pins the server/controller source ref; it defaults to
+`release-1.3.0`. The installer checks out that exact ref before applying the
+chart. Keep the Python SDK pin in `benchmark/requirements.txt` separate from
+the server/controller ref.

@@ -25,6 +25,7 @@ workload:
 resources:
   cpu: "2"
   memory: "4Gi"
+  disk: "2Gi"
 
 platform:
   native_pod:
@@ -40,3 +41,19 @@ platform:
     replay_port: 80
     poll_interval_s: 0.5
     ready_timeout_s: 180
+  opensandbox_batch:
+    domain: localhost:8080
+    namespace: opensandbox
+    system_namespace: opensandbox-system
+    use_server_proxy: false
+    ready_timeout_s: 300
+    reclaim_timeout_s: 120
+  opensandbox_fast:
+    domain: localhost:8080
+    namespace: opensandbox-dataplane
+    system_namespace: opensandbox-system
+    # Set OPENSANDBOX_FAST_TEMPLATE_ID or template_id here before a live Fast run.
+    template_id: ""
+    use_server_proxy: false
+    ready_timeout_s: 600
+    reclaim_timeout_s: 120

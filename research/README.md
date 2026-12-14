@@ -7,11 +7,16 @@
 
 This directory places the **full research plan next to its Grid'5000 deployment implementation**. It is a dated, reviewable copy, **not** a replacement for the canonical proposal repository and **not** automatically synchronized. The current deployment scripts live under [`deploy/`](../deploy) (cluster bootstrap + four platforms).
 
-## Active implementation status — updated 9 December 2026
+## Active implementation status — updated 13 December 2026
 
 [**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) is the detailed, dated plan based on the Week 5 protocol. Its original 6 December task brief and checklist are historical; use the 9 December status addendum at the top and the active next steps at the end for current work.
 
-The shared driver, cumulative verifier, event/resource recorder, and Native Pod, Substrate, and SIGs Agent Sandbox adapters are implemented in `benchmark/`. Native Pod and Substrate reference/idle pilots exist for the old `261fcc3…` regenerated image. The published status-API derivative of Natyn's cleaned-trace image (`6103c724…`) passed a local one-step smoke test; its digest and trace SHA are pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../benchmark/configs/scenario_a_ghcr_status_api.yaml). **Still pending:** full four-cycle cluster runs using this shared image/config, including the first common-driver Agent Sandbox run. The canonical Artifact Registry image remains blocked by IAM. OpenSandbox Batch/Fast adapters and Scenarios B/C are later work.
+The shared driver, cumulative verifier, event/resource recorder, and five
+platform adapters are implemented in `benchmark/`. Native Pod and Substrate
+reference/idle cells passed live validation with the pinned GHCR status-API
+derivative (`6103c724…`) on OAR `4381822`. Agent Sandbox and both OpenSandbox
+adapters still need live validation. The canonical Artifact Registry image
+remains blocked by IAM. The full ten-cell gate and Scenarios B/C remain open.
 
 The sections below preserve the **historical Week 4 snapshot**: its earlier Scenario A two-turn design and initial adapter ordering are superseded for this implementation phase; Scenario B and optional C are unchanged.
 

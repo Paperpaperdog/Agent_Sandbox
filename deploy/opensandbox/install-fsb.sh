@@ -13,6 +13,7 @@ require_cmd git
 require_cmd openssl
 
 WORKDIR="${OPENSANDBOX_WORKDIR}"
+OPENSANDBOX_REPO_REF="${OPENSANDBOX_REPO_REF:-release-1.3.0}"
 mkdir -p "$(dirname "$WORKDIR")"
 if [[ ! -d "${WORKDIR}/.git" ]]; then
   log "Cloning OpenSandbox -> ${WORKDIR}"
@@ -21,6 +22,9 @@ else
   log "Using existing clone ${WORKDIR}"
 fi
 cd "$WORKDIR"
+git fetch --depth 1 origin "${OPENSANDBOX_REPO_REF}"
+git checkout --detach FETCH_HEAD
+log "OpenSandbox source: $(git rev-parse HEAD) (requested ${OPENSANDBOX_REPO_REF})"
 
 kubectl get ns "${SYSTEM_NS}" >/dev/null 2>&1 || kubectl create namespace "${SYSTEM_NS}"
 kubectl get ns "${DATAPLANE_NS}" >/dev/null 2>&1 || kubectl create namespace "${DATAPLANE_NS}"
