@@ -11,7 +11,10 @@ images are separately labeled and must not be described as digest-equivalent.
 
 ```bash
 cd ~/Agent_Sandbox
-python3 -m pip install -r benchmark/requirements.txt
+# Prefer the pinned interpreter from PYTHON_VERSION.txt (3.14):
+#   uv python install 3.14
+#   uv venv --python 3.14 .venv && source .venv/bin/activate
+python3.14 -m pip install -r benchmark/requirements.txt
 # 1) Registry auth (needs your GCP login or SA key) — see workloads/sweperf/AUTH.md
 export PATH="$HOME/tools/google-cloud-sdk/bin:$PATH"
 bash benchmark/workloads/sweperf/configure_registry_auth.sh --no-browser
@@ -21,8 +24,9 @@ bash benchmark/workloads/sweperf/inspect_artifact.sh
 
 `benchmark/requirements.in` lists direct dependencies; `requirements.txt` is
 the exact lock for the tested Python version in `PYTHON_VERSION.txt` (3.14).
-Rebuild the lock only with a reviewed Python version and record the Python
-executable/version in the run metadata.
+Do not run the campaign suite on a mismatched interpreter (for example system
+3.13.5). Rebuild the lock only with a reviewed Python version and record the
+Python executable/version in the run metadata.
 
 ## Local runtime environment file
 
@@ -57,7 +61,7 @@ commands if the image cannot be pulled.
 
 ```bash
 cd ~/Agent_Sandbox
-PYTHONPATH=. python3 -m unittest discover -s benchmark/tests -v
+PYTHONPATH=. python3.14 -m unittest discover -s benchmark/tests -v
 ```
 
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,

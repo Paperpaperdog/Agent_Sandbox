@@ -480,6 +480,77 @@ def verify_stratum_gate(
     )
 
 
+def _stratum_cell_reasons(
+    doc: Mapping[str, Any],
+    *,
+    label: str,
+    platforms: Sequence[str],
+    modes: Sequence[str] = FULL_CAMPAIGN_MODES,
+) -> List[str]:
+    """Validate exact cells, modes, exit codes, and durable artifact pointers."""
+    reasons: List[str] = []
+    gate_modes = list(doc.get("modes") or [])
+    if gate_modes != list(modes):
+        reasons.append(f"{label}_modes_mismatch:{gate_modes}")
+    expected = expected_cell_ids(platforms, modes)
+    documented = list(doc.get("expected_cells") or [])
+    if documented and documented != expected:
+        reasons.append(f"{label}_expected_cells_mismatch")
+    if int(doc.get("expected_cell_count") or 0) != len(expected):
+        reasons.append(f"{label}_expected_cell_count_mismatch")
+    cells = list(doc.get("cells") or [])
+    observed = [str(c.get("cell") or "") for c in cells]
+    if len(observed) != len(set(observed)):
+        reasons.append(f"{label}_duplicate_cells")
+    extras = sorted(set(observed) - set(expected))
+    if extras:
+        reasons.append(f"{label}_unexpected_cells:{extras}")
+    by_cell = {str(c.get("cell") or ""): c for c in cells}
+    for cell_id in expected:
+        row = by_cell.get(cell_id)
+        if row is None:
+            reasons.append(f"{label}_missing_cell:{cell_id}")
+            continue
+        if row.get("verdict") != "PASS":
+            reasons.append(f"{label}_cell_not_pass:{cell_id}:{row.get('verdict')}")
+        if row.get("exit_code") not in (0,):
+            reasons.append(f"{label}_cell_nonzero_exit:{cell_id}:{row.get('exit_code')}")
+        run_dir = str(row.get("run_dir") or "").strip()
+        if not run_dir:
+            reasons.append(f"{label}_cell_missing_run_dir:{cell_id}")
+    env = doc.get("environment") or {}
+    for key in ("hostname", "kubeconfig", "stratum_host_class"):
+        if not str(env.get(key) or "").strip():
+            reasons.append(f"{label}_environment_{key}_missing")
+    want_class = "bare_metal" if label == "bare_metal" else "vm"
+    if str(env.get("stratum_host_class") or "") and str(
+        env.get("stratum_host_class") or ""
+    ) != want_class:
+        reasons.append(
+            f"{label}_environment_stratum_host_class_mismatch:"
+            f"{env.get('stratum_host_class')!r}"
+        )
+    # Durable primary artifact evidence when the stratum gate records it.
+    preserve = doc.get("preserve") or doc.get("durable_artifacts") or {}
+    if isinstance(preserve, Mapping) and preserve:
+        if preserve.get("verified") is False:
+            reasons.append(f"{label}_durable_artifacts_not_verified")
+        for key in ("matrix_report", "validation_gate", "preserve_dir"):
+            if key in preserve and not str(preserve.get(key) or "").strip():
+                reasons.append(f"{label}_durable_artifact_{key}_missing")
+    return reasons
+
+
+def platforms_match_authorized_stratum(
+    platforms: Sequence[str],
+    *,
+    stratum: str,
+) -> bool:
+    """True iff the platform set exactly matches an authorized environment stratum."""
+    key = str(stratum or "").strip().lower().replace("-", "_")
+    return list(platforms) == list(STRATUM_PLATFORMS.get(key) or ())
+
+
 def build_aggregate_campaign_gate_document(
     *,
     vm_gate: Mapping[str, Any],
@@ -525,6 +596,21 @@ def build_aggregate_campaign_gate_document(
         if str(vm_gate.get(key) or "") != str(bare_metal_gate.get(key) or ""):
             reasons.append(f"cross_stratum_{key}_mismatch")
 
+    reasons.extend(
+        _stratum_cell_reasons(
+            vm_gate, label="vm", platforms=VM_STRATUM_PLATFORMS
+        )
+    )
+    reasons.extend(
+        _stratum_cell_reasons(
+            bare_metal_gate,
+            label="bare_metal",
+            platforms=BARE_METAL_STRATUM_PLATFORMS,
+        )
+    )
+
+    vm_expected = expected_cell_ids(VM_STRATUM_PLATFORMS, FULL_CAMPAIGN_MODES)
+    bm_expected = expected_cell_ids(BARE_METAL_STRATUM_PLATFORMS, FULL_CAMPAIGN_MODES)
     return {
         "schema": AGGREGATE_GATE_SCHEMA,
         "gate_pass": not reasons,
@@ -534,15 +620,39 @@ def build_aggregate_campaign_gate_document(
         "config_sha256": config_digest,
         "trace_sha256": trace_sha256,
         "idle_duration_s": idle_duration_s,
+        "modes": list(FULL_CAMPAIGN_MODES),
+        "authorized_strata": {
+            "vm": list(VM_STRATUM_PLATFORMS),
+            "bare_metal": list(BARE_METAL_STRATUM_PLATFORMS),
+        },
+        "expected_cells": vm_expected + bm_expected,
         "vm_stratum": {
             "gate_pass": bool(vm_gate.get("gate_pass")),
             "platforms": list(vm_gate.get("platforms") or []),
+            "modes": list(vm_gate.get("modes") or []),
             "expected_cell_count": vm_gate.get("expected_cell_count"),
+            "expected_cells": vm_expected,
+            "cells": list(vm_gate.get("cells") or []),
+            "environment": dict(vm_gate.get("environment") or {}),
+            "preserve": dict(
+                (vm_gate.get("preserve") or vm_gate.get("durable_artifacts") or {})
+            ),
         },
         "bare_metal_stratum": {
             "gate_pass": bool(bare_metal_gate.get("gate_pass")),
             "platforms": list(bare_metal_gate.get("platforms") or []),
+            "modes": list(bare_metal_gate.get("modes") or []),
             "expected_cell_count": bare_metal_gate.get("expected_cell_count"),
+            "expected_cells": bm_expected,
+            "cells": list(bare_metal_gate.get("cells") or []),
+            "environment": dict(bare_metal_gate.get("environment") or {}),
+            "preserve": dict(
+                (
+                    bare_metal_gate.get("preserve")
+                    or bare_metal_gate.get("durable_artifacts")
+                    or {}
+                )
+            ),
         },
         "reasons": reasons,
     }
@@ -556,8 +666,15 @@ def verify_aggregate_campaign_gate(
     config_digest: str,
     trace_sha256: str,
     idle_duration_s: float | int,
+    repeat_platforms: Sequence[str] | None = None,
+    repeat_stratum: str | None = None,
 ) -> GateCheckResult:
-    """Authorize five-platform repeats only when both strata PASS with matching contract."""
+    """Authorize five-platform repeats only when both strata PASS with matching contract.
+
+    When ``repeat_platforms`` / ``repeat_stratum`` are provided, also require that
+    the requested repeated run matches an authorized environment stratum exactly
+    (VM eight-cell set or bare-metal Fast-only set). Mixing strata is rejected.
+    """
     path = Path(gate_path)
     expected = expected_cell_ids(FULL_CAMPAIGN_PLATFORMS, FULL_CAMPAIGN_MODES)
     if not path.exists():
@@ -608,17 +725,74 @@ def verify_aggregate_campaign_gate(
             reasons.append("idle_duration_mismatch")
     except (TypeError, ValueError):
         reasons.append("idle_duration_mismatch")
+    if list(doc.get("modes") or []) and list(doc.get("modes") or []) != list(
+        FULL_CAMPAIGN_MODES
+    ):
+        reasons.append("aggregate_modes_mismatch")
     for r in doc.get("reasons") or []:
         reasons.append(f"embedded:{r}")
-    # Reject FAIL/BLOCKED/incomplete embedded strata summaries.
-    for label in ("vm_stratum", "bare_metal_stratum"):
+    # Re-validate underlying stratum summaries embedded in the aggregate doc.
+    for label, platforms in (
+        ("vm_stratum", VM_STRATUM_PLATFORMS),
+        ("bare_metal_stratum", BARE_METAL_STRATUM_PLATFORMS),
+    ):
         block = doc.get(label) or {}
         if not block.get("gate_pass"):
             reasons.append(f"{label}_not_pass")
+        # Reconstruct a minimal stratum-shaped doc for cell/env checks.
+        reconstructed = {
+            "modes": block.get("modes") or list(FULL_CAMPAIGN_MODES),
+            "expected_cells": block.get("expected_cells")
+            or expected_cell_ids(platforms, FULL_CAMPAIGN_MODES),
+            "expected_cell_count": block.get("expected_cell_count")
+            or len(platforms) * len(FULL_CAMPAIGN_MODES),
+            "cells": block.get("cells") or [],
+            "environment": block.get("environment") or {},
+            "preserve": block.get("preserve") or {},
+        }
+        short = "vm" if label.startswith("vm") else "bare_metal"
+        reasons.extend(
+            _stratum_cell_reasons(
+                reconstructed, label=short, platforms=platforms
+            )
+        )
+
+    # Repeated runs must target exactly one authorized stratum.
+    if repeat_stratum is not None or repeat_platforms is not None:
+        stratum = (repeat_stratum or "").strip().lower().replace("-", "_")
+        plats = list(repeat_platforms or [])
+        authorized = doc.get("authorized_strata") or {
+            "vm": list(VM_STRATUM_PLATFORMS),
+            "bare_metal": list(BARE_METAL_STRATUM_PLATFORMS),
+        }
+        if stratum and stratum not in ("vm", "bare_metal"):
+            reasons.append(f"repeat_unknown_stratum:{stratum}")
+        elif stratum:
+            auth_plats = list(authorized.get(stratum) or [])
+            if plats and list(plats) != auth_plats:
+                reasons.append(
+                    f"repeat_stratum_platform_mismatch:stratum={stratum}"
+                )
+            elif not plats and not platforms_match_authorized_stratum(
+                auth_plats, stratum=stratum
+            ):
+                reasons.append(f"repeat_stratum_unauthorized:{stratum}")
+        elif plats:
+            matched = [
+                name
+                for name, auth in authorized.items()
+                if list(plats) == list(auth)
+            ]
+            if len(matched) != 1:
+                reasons.append(
+                    "repeat_platforms_not_exact_authorized_stratum:"
+                    f"{plats}"
+                )
+
     return GateCheckResult(
         ok=not reasons,
         reasons=sorted(set(reasons)),
         expected_cells=expected,
-        observed_cells=[],
+        observed_cells=list(doc.get("expected_cells") or []),
         details={"gate_path": str(path), "schema": doc.get("schema")},
     )

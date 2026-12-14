@@ -190,6 +190,188 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         )
         return handle
 
+    def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
+        """Passive Batch lifecycle via Kubernetes CR/Pod — never SDK reconnect."""
+        if self._transport_paused and self._sandbox is None:
+            return self._observe_lifecycle_via_k8s(handle, passive=True)
+        # Prefer K8s even with transport up so lifecycle identity stays consistent.
+        k8s = self._observe_lifecycle_via_k8s(handle, passive=False)
+        if k8s.get("exists") is not None or k8s.get("unavailable_reason"):
+            return k8s
+        return super().observe_lifecycle(handle)
+
+    def _observe_lifecycle_via_k8s(
+        self, handle: LogicalHandle, *, passive: bool
+    ) -> Dict[str, Any]:
+        sandbox_id = str(handle.meta.get("sandbox_id") or "")
+        namespace = str(handle.meta.get("namespace", self.namespace))
+        base: Dict[str, Any] = {
+            "sandbox_id": sandbox_id,
+            "namespace": namespace,
+            "passive": passive,
+            "source": "kubernetes_batchsandbox_cr_pod",
+            "origin": handle.meta.get("origin"),
+            "native_idle_policy": handle.meta.get("native_idle_policy"),
+        }
+        if not sandbox_id:
+            return {
+                **base,
+                "exists": None,
+                "state": None,
+                "unavailable_reason": "batchsandbox_id_missing",
+            }
+        try:
+            cr = self._kubectl(
+                "get",
+                "batchsandbox",
+                sandbox_id,
+                "-n",
+                namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+        except (OSError, FileNotFoundError) as exc:
+            return {
+                **base,
+                "exists": None,
+                "state": None,
+                "unavailable_reason": f"kubectl_unavailable:{exc}",
+            }
+        if kubectl_not_found(cr):
+            return {
+                **base,
+                "exists": False,
+                "state": "NotFound",
+                "cr_present": False,
+            }
+        if cr.returncode != 0:
+            return {
+                **base,
+                "exists": None,
+                "state": None,
+                "unavailable_reason": "batchsandbox_get_failed",
+                "detail": (cr.stderr or cr.stdout or "")[:400],
+            }
+        try:
+            data = json.loads(cr.stdout)
+        except json.JSONDecodeError:
+            return {
+                **base,
+                "exists": None,
+                "state": None,
+                "unavailable_reason": "batchsandbox_json_parse_failure",
+            }
+        meta = data.get("metadata") or {}
+        status = data.get("status") or {}
+        phase = (
+            status.get("phase")
+            or status.get("state")
+            or status.get("status")
+            or None
+        )
+        uid = str(meta.get("uid") or handle.meta.get("batchsandbox_uid") or "")
+        pod_names = list(handle.meta.get("batchsandbox_pod_names") or [])
+        pod_snapshots: list[Dict[str, Any]] = []
+        for pod in pod_names:
+            got = self._kubectl(
+                "get",
+                "pod",
+                pod,
+                "-n",
+                namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+            if kubectl_not_found(got):
+                pod_snapshots.append(
+                    {"pod": pod, "exists": False, "phase": "NotFound"}
+                )
+                continue
+            if got.returncode != 0:
+                pod_snapshots.append(
+                    {
+                        "pod": pod,
+                        "exists": None,
+                        "phase": None,
+                        "unavailable_reason": "pod_get_failed",
+                        "detail": (got.stderr or got.stdout or "")[:300],
+                    }
+                )
+                continue
+            try:
+                pdata = json.loads(got.stdout)
+            except json.JSONDecodeError:
+                pod_snapshots.append(
+                    {
+                        "pod": pod,
+                        "exists": None,
+                        "phase": None,
+                        "unavailable_reason": "pod_json_parse_failure",
+                    }
+                )
+                continue
+            pmeta = pdata.get("metadata") or {}
+            pstatus = pdata.get("status") or {}
+            pod_snapshots.append(
+                {
+                    "pod": pod,
+                    "exists": True,
+                    "phase": pstatus.get("phase"),
+                    "uid": pmeta.get("uid"),
+                    "node_name": (pdata.get("spec") or {}).get("nodeName"),
+                }
+            )
+        # If we have no cached pod names, attempt owner-ref discovery once.
+        if not pod_names and uid:
+            pods = self._kubectl(
+                "get",
+                "pods",
+                "-n",
+                namespace,
+                "-o",
+                "json",
+                check=False,
+            )
+            if pods.returncode == 0:
+                try:
+                    pod_data = json.loads(pods.stdout)
+                except json.JSONDecodeError:
+                    pod_data = {}
+                for item in pod_data.get("items") or []:
+                    refs = ((item.get("metadata") or {}).get("ownerReferences") or [])
+                    if any(str(ref.get("uid") or "") == uid for ref in refs):
+                        name = str((item.get("metadata") or {}).get("name") or "")
+                        pstatus = item.get("status") or {}
+                        if name:
+                            pod_snapshots.append(
+                                {
+                                    "pod": name,
+                                    "exists": True,
+                                    "phase": pstatus.get("phase"),
+                                    "uid": (item.get("metadata") or {}).get("uid"),
+                                    "node_name": (item.get("spec") or {}).get(
+                                        "nodeName"
+                                    ),
+                                }
+                            )
+        unknown_pods = [p for p in pod_snapshots if p.get("exists") is None]
+        return {
+            **base,
+            "exists": True,
+            "state": phase,
+            "cr_present": True,
+            "cr_uid": uid,
+            "pods": pod_snapshots,
+            "pod_phases": [p.get("phase") for p in pod_snapshots],
+            "unavailable_reason": (
+                "batchsandbox_pod_observation_incomplete"
+                if unknown_pods
+                else None
+            ),
+        }
+
     def sample_resources(self, handle: LogicalHandle) -> Dict[str, Any]:
         """Prefer passive Batch pod-cgroup samples over SDK guest estimates.
 

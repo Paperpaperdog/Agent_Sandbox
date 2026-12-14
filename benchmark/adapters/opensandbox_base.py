@@ -421,11 +421,13 @@ class OpenSandboxAdapterBase:
 
     def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
         if self._transport_paused and self._sandbox is None:
-            # Passive idle must stay passive: no SDK reconnect / health polling.
+            # Passive idle: no SDK reconnect. Subclasses (Batch) should override
+            # with host/API CR observations; default stays explicitly unknown.
             return {
-                "exists": True,
+                "exists": None,
                 "sandbox_id": handle.meta.get("sandbox_id"),
-                "state": "TRANSPORT_PAUSED_PASSIVE",
+                "state": None,
+                "unavailable_reason": "sdk_transport_paused_lifecycle_unknown",
                 "reason": "sdk_transport_paused_no_reconnect",
                 "passive": True,
                 "origin": handle.meta.get("origin"),

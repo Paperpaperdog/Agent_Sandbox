@@ -53,3 +53,4 @@ deploy/cluster-enoslib/cp_node_list
 deploy/cluster-enoslib/all_node_list
 deploy/cluster-enoslib/kubefed_inventory_*.ini
 *.full_ansi.bak
+.venv-py314/

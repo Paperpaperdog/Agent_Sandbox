@@ -59,8 +59,8 @@ During each idle window the driver passively records:
 | Native Pod | pod cgroup (`cgroup_v2_ssh`) | Guaranteed QoS workload pod |
 | Substrate | worker-pod cgroup (`worker_pod_cgroup_v2_ssh`) | Not actor-isolated; actor-leaf probe is **opt-in** (`SUBSTRATE_ACTOR_CGROUP_PROBE`) diagnostic only |
 | Agent Sandbox | sandbox/pod cgroup (adapter-defined) | Pending live validation |
-| OpenSandbox Batch | Batch pod cgroup preferred | SDK guest `%` integral is estimate-only |
-| OpenSandbox Fast | host Firecracker observation preferred | SDK guest estimate secondary; reclaim host probe pending |
+| OpenSandbox Batch | Batch pod cgroup preferred; lifecycle via K8s CR/Pod (no SDK reconnect while paused) | SDK guest `%` integral is estimate-only |
+| OpenSandbox Fast | host Firecracker observation preferred (lifecycle + CPU/mem + reclaim; Natalia) | SDK guest estimate secondary; idle acceptance needs all three host paths |
 
 `kubectl top` / Metrics API absence is recorded as `unavailable_reason`; Substrate uses `kubectl-ate top worker` for status plus worker-pod cgroup counters.
 

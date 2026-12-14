@@ -15,10 +15,14 @@ idle.
 
 - `_transport_paused` flag set by `pause_transport()`
 - `_current_sandbox()` refuses reconnect while paused
-- `observe_lifecycle()` / `sample_resources()` return passive/unavailable payloads
+- Base `observe_lifecycle()` while paused returns **unknown**
+  (`exists=None`, `unavailable_reason=sdk_transport_paused_lifecycle_unknown`)
+- Batch overrides with **passive Kubernetes BatchSandbox CR + Pod** observation
+  (no SDK reconnect); missing kubectl/API evidence stays `exists=None`
+- `sample_resources()` returns unavailable / pod-cgroup while paused
 - `ensure_transport()` clears the flag before reconnect + `/health`
 
-**Regression:** `test_pause_transport_blocks_sdk_reconnect_during_idle` in
+**Regression:** pause + K8s lifecycle tests in
 `benchmark/tests/test_opensandbox_batch.py`.
 
 ## B. Resource accounting — guest estimate vs host cgroup
@@ -26,34 +30,41 @@ idle.
 | Backend | Preferred boundary | Secondary |
 | --- | --- | --- |
 | Batch | host pod-cgroup via SSH (`opensandbox_batch_pod_cgroup_v2_ssh`) | SDK guest `%` integral, labeled `cpu_usage_seconds_estimate=True` |
-| Fast | host Firecracker process/cgroup observation (pending) | SDK guest metrics (labeled estimate) |
+| Fast | **host Firecracker CPU/memory observation (pending Natalia)** | SDK guest metrics (labeled estimate) |
 
-Batch `sample_resources()` now prefers pod-cgroup and stays passive while paused.
+Batch `sample_resources()` prefers pod-cgroup and stays passive while paused.
 Guest fallbacks must keep `accounting_boundary=opensandbox_sdk_guest_metrics` and
 must not be pooled with Native Pod / Substrate host cgroup integrals.
 
-## C. Fast physical reclaim (acceptance stays BLOCKED)
+## C. Fast idle acceptance completeness (critical)
 
-CR NotFound alone is **insufficient**. Acceptance requires
-`physically_reclaimed=True` with host evidence.
+**Implementing reclaim alone will not satisfy idle acceptance.** Fast native-idle
+requires all of:
 
-**Required interface** (stubbed in `OpenSandboxFastAdapter`):
+1. **Passive lifecycle observation** during transport-paused idle (CR / node /
+   Firecracker identity continuity) — **no SDK reconnect**.
+2. **Host-side Firecracker CPU/memory sampling** for idle integrals (not SDK
+   guest percentage estimates).
+3. **Physical reclaim** after CR Gone: host process/cgroup absence proof.
+
+Until (1)–(3) are complete, Fast reference/idle cells remain non-authorizing
+for the bare-metal stratum / aggregate gate. Do not weaken acceptance.
+
+### Required interfaces (stubs / hooks on this branch)
 
 1. `_capture_fast_host_reclaim_identities(handle)` — before destroy; capture
    `cr_uid`, `node_name`, and any controller-exposed pid/cgroup/vm fields.
 2. `_probe_fast_host_physical_reclaim(handle, identities)` — after CR Gone;
-   return:
-   - `physically_reclaimed=True` only if Firecracker guest process **and**
-     relevant cgroup are absent;
-   - `False` if still present;
-   - `None` + `unavailable_reason` on SSH/permission/path failure.
-
-Until (2) is implemented, Fast idle/reference reclaim remains BLOCKED. Do not
-weaken acceptance criteria.
+   return `physically_reclaimed` True/False/None with explicit reasons.
+3. **Still needed from Natalia:**
+   - `observe_lifecycle` passive Fast path (K8s CR + host VM/process evidence)
+   - `sample_resources` host Firecracker/cgroup counters while transport paused
+   - Wire (2) to real host SSH/process/cgroup absence checks
 
 ## Integration tests to keep green
 
 - Batch pause/reconnect refusal
+- Batch passive K8s lifecycle (Running / NotFound / kubectl unavailable → unknown)
 - Batch pod-cgroup preference while paused
-- Fast reclaim returns `physically_reclaimed is None` with explicit reason
+- Fast reclaim returns `physically_reclaimed is None` with explicit reason until host probe lands
 - Acceptance still BLOCKED when physical reclaim is `None`

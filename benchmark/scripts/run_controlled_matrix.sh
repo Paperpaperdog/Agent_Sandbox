@@ -156,6 +156,8 @@ if doc.get("schema") == AGGREGATE_GATE_SCHEMA:
     config_digest=config_sha256(config_path),
     trace_sha256=trace,
     idle_duration_s=idle,
+    repeat_platforms="$PLATFORMS".split(),
+    repeat_stratum=(os.environ.get("STRATUM_HOST_CLASS") or "").strip() or None,
   )
 else:
   # Legacy full five-platform gate still accepted; partial gates must not authorize.

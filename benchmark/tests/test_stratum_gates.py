@@ -310,6 +310,197 @@ class StratumGateTests(unittest.TestCase):
                 stale.reasons,
             )
 
+    def test_aggregate_rejects_missing_cell_exit_and_run_dir(self) -> None:
+        modes = list(FULL_CAMPAIGN_MODES)
+        vm = build_stratum_gate_document(
+            stratum="vm",
+            matrix_report=_matrix_report(list(VM_STRATUM_PLATFORMS), modes),
+            matrix_meta={},
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_path="cfg.yaml",
+            config_digest="c" * 64,
+            modes=modes,
+            environment={
+                "hostname": "vm",
+                "kubeconfig": "/tmp/kvm",
+                "stratum_host_class": "vm",
+            },
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        bm = build_stratum_gate_document(
+            stratum="bare_metal",
+            matrix_report=_matrix_report(list(BARE_METAL_STRATUM_PLATFORMS), modes),
+            matrix_meta={},
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_path="cfg.yaml",
+            config_digest="c" * 64,
+            modes=modes,
+            environment={
+                "hostname": "bm",
+                "kubeconfig": "/tmp/kbm",
+                "stratum_host_class": "bare_metal",
+            },
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        # Corrupt one VM cell: nonzero exit and empty run_dir.
+        vm = dict(vm)
+        vm["cells"] = [dict(c) for c in vm["cells"]]
+        vm["cells"][0]["exit_code"] = 1
+        vm["cells"][0]["run_dir"] = ""
+        bad = build_aggregate_campaign_gate_document(
+            vm_gate=vm,
+            bare_metal_gate=bm,
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_digest="c" * 64,
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        self.assertFalse(bad["gate_pass"])
+        joined = " ".join(bad["reasons"])
+        self.assertIn("vm_cell_nonzero_exit", joined)
+        self.assertIn("vm_cell_missing_run_dir", joined)
+
+    def test_aggregate_rejects_repeat_platforms_outside_authorized_stratum(self) -> None:
+        modes = list(FULL_CAMPAIGN_MODES)
+        vm = build_stratum_gate_document(
+            stratum="vm",
+            matrix_report=_matrix_report(list(VM_STRATUM_PLATFORMS), modes),
+            matrix_meta={},
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_path="cfg.yaml",
+            config_digest="c" * 64,
+            modes=modes,
+            environment={
+                "hostname": "vm",
+                "kubeconfig": "/tmp/kvm",
+                "stratum_host_class": "vm",
+            },
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        bm = build_stratum_gate_document(
+            stratum="bare_metal",
+            matrix_report=_matrix_report(list(BARE_METAL_STRATUM_PLATFORMS), modes),
+            matrix_meta={},
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_path="cfg.yaml",
+            config_digest="c" * 64,
+            modes=modes,
+            environment={
+                "hostname": "bm",
+                "kubeconfig": "/tmp/kbm",
+                "stratum_host_class": "bare_metal",
+            },
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        agg = build_aggregate_campaign_gate_document(
+            vm_gate=vm,
+            bare_metal_gate=bm,
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_digest="c" * 64,
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        self.assertTrue(agg["gate_pass"], agg["reasons"])
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "aggregate.json"
+            path.write_text(json.dumps(agg))
+            # Mixing Fast into a VM repeat must fail.
+            mixed = verify_aggregate_campaign_gate(
+                path,
+                git_sha="abc",
+                image="img@sha256:dead",
+                config_digest="c" * 64,
+                trace_sha256="t" * 64,
+                idle_duration_s=243,
+                repeat_stratum="vm",
+                repeat_platforms=list(VM_STRATUM_PLATFORMS) + ["opensandbox_fast"],
+            )
+            self.assertFalse(mixed.ok)
+            self.assertTrue(
+                any("repeat" in r for r in mixed.reasons),
+                mixed.reasons,
+            )
+            # Exact VM stratum authorize OK.
+            ok = verify_aggregate_campaign_gate(
+                path,
+                git_sha="abc",
+                image="img@sha256:dead",
+                config_digest="c" * 64,
+                trace_sha256="t" * 64,
+                idle_duration_s=243,
+                repeat_stratum="vm",
+                repeat_platforms=list(VM_STRATUM_PLATFORMS),
+            )
+            self.assertTrue(ok.ok, ok.reasons)
+
+    def test_aggregate_rejects_durable_artifacts_not_verified(self) -> None:
+        modes = list(FULL_CAMPAIGN_MODES)
+        vm = build_stratum_gate_document(
+            stratum="vm",
+            matrix_report=_matrix_report(list(VM_STRATUM_PLATFORMS), modes),
+            matrix_meta={},
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_path="cfg.yaml",
+            config_digest="c" * 64,
+            modes=modes,
+            environment={
+                "hostname": "vm",
+                "kubeconfig": "/tmp/kvm",
+                "stratum_host_class": "vm",
+            },
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        bm = build_stratum_gate_document(
+            stratum="bare_metal",
+            matrix_report=_matrix_report(list(BARE_METAL_STRATUM_PLATFORMS), modes),
+            matrix_meta={},
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_path="cfg.yaml",
+            config_digest="c" * 64,
+            modes=modes,
+            environment={
+                "hostname": "bm",
+                "kubeconfig": "/tmp/kbm",
+                "stratum_host_class": "bare_metal",
+            },
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        vm = dict(vm)
+        vm["preserve"] = {
+            "verified": False,
+            "preserve_dir": "/nfs/x",
+            "matrix_report": "/nfs/x/matrix_report.json",
+            "validation_gate": "/nfs/x/vm_stratum_gate.json",
+        }
+        bad = build_aggregate_campaign_gate_document(
+            vm_gate=vm,
+            bare_metal_gate=bm,
+            git_sha="abc",
+            image="img@sha256:dead",
+            config_digest="c" * 64,
+            trace_sha256="t" * 64,
+            idle_duration_s=243,
+        )
+        self.assertFalse(bad["gate_pass"])
+        self.assertTrue(
+            any("durable_artifacts_not_verified" in r for r in bad["reasons"]),
+            bad["reasons"],
+        )
+
     def test_aggregate_rejects_incomplete_bare_metal(self) -> None:
         modes = list(FULL_CAMPAIGN_MODES)
         vm = build_stratum_gate_document(

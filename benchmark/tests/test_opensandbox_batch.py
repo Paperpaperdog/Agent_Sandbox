@@ -248,9 +248,28 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
         self.assertIsNone(adapter._sandbox)
         self.assertTrue(adapter._transport_paused)
 
+        def fake_kubectl(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if args[:2] == ("get", "batchsandbox"):
+                return subprocess.CompletedProcess(
+                    args,
+                    0,
+                    json.dumps(
+                        {
+                            "metadata": {"uid": "uid-1"},
+                            "status": {"phase": "Running"},
+                        }
+                    ),
+                    "",
+                )
+            return subprocess.CompletedProcess(args, 1, "", "not used")
+
+        adapter._kubectl = fake_kubectl  # type: ignore[method-assign]
         life = adapter.observe_lifecycle(handle)
         self.assertTrue(life.get("passive"))
-        self.assertEqual(life.get("state"), "TRANSPORT_PAUSED_PASSIVE")
+        self.assertTrue(life.get("exists"))
+        self.assertEqual(life.get("state"), "Running")
+        self.assertEqual(life.get("source"), "kubernetes_batchsandbox_cr_pod")
+        self.assertIsNone(life.get("unavailable_reason"))
 
         sample = adapter.sample_resources(handle)
         self.assertEqual(
@@ -266,6 +285,49 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
             out = adapter.ensure_transport(handle)
         self.assertFalse(adapter._transport_paused)
         self.assertIn("proxy_establish_s", out)
+
+    def test_passive_lifecycle_unknown_when_kubectl_unavailable(self) -> None:
+        adapter = OpenSandboxBatchAdapter(sdk=fake_sdk())
+        adapter._transport_paused = True
+        adapter._sandbox = None
+        handle = LogicalHandle(
+            platform="opensandbox_batch",
+            identity="opensandbox/sandbox-batch-1",
+            meta={"sandbox_id": "sandbox-batch-1", "namespace": "opensandbox"},
+        )
+
+        def boom(*_a: object, **_k: object) -> subprocess.CompletedProcess[str]:
+            raise FileNotFoundError("kubectl")
+
+        adapter._kubectl = boom  # type: ignore[method-assign]
+        life = adapter.observe_lifecycle(handle)
+        self.assertIsNone(life.get("exists"))
+        self.assertIsNone(life.get("state"))
+        self.assertIn("kubectl_unavailable", str(life.get("unavailable_reason")))
+        self.assertTrue(life.get("passive"))
+
+    def test_passive_lifecycle_notfound_is_exists_false(self) -> None:
+        adapter = OpenSandboxBatchAdapter(sdk=fake_sdk())
+        adapter._transport_paused = True
+        adapter._sandbox = None
+        handle = LogicalHandle(
+            platform="opensandbox_batch",
+            identity="opensandbox/sandbox-batch-1",
+            meta={"sandbox_id": "sandbox-batch-1", "namespace": "opensandbox"},
+        )
+
+        def fake_kubectl(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(
+                args,
+                1,
+                "",
+                'Error from server (NotFound): batchsandboxes "sandbox-batch-1" not found',
+            )
+
+        adapter._kubectl = fake_kubectl  # type: ignore[method-assign]
+        life = adapter.observe_lifecycle(handle)
+        self.assertFalse(life.get("exists"))
+        self.assertEqual(life.get("state"), "NotFound")
 
     def test_batch_sample_resources_prefers_pod_cgroup_while_paused(self) -> None:
         adapter = OpenSandboxBatchAdapter(sdk=fake_sdk(), ssh_user="root")
