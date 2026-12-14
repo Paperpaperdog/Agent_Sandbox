@@ -1,6 +1,6 @@
 # Scenario A — Final five-platform campaign plan (prep)
 
-**Proposed shared Git SHA:** `1e234118697f352be2e8ebac6b0e0d1d4006a899`  
+**Proposed shared Git SHA:** `471a021b216d394c5c9e05c3c0eb2a0307c435b2`  
 **Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs `9a1378d` + this prep on
 `feat/scenario-a-five-platform-integration-2026-12-14`.
 
