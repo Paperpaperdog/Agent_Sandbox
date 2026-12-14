@@ -8,7 +8,7 @@ gates.
 
 | Item | Proposed value |
 | --- | --- |
-| **Code tip (proposed shared Git SHA)** | `471a021b216d394c5c9e05c3c0eb2a0307c435b2` |
+| **Code tip (proposed shared Git SHA)** | `1e234118697f352be2e8ebac6b0e0d1d4006a899` |
 | Integration ancestor (Natalia Fast) | `fd001a9af8959451aed17bfdee5a7fd5bdb3286d` |
 | Docs ancestor | `9a1378dd813aa5e67627a8291f032545f69b2fe9` |
 | **Workload image** | `ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52` |
