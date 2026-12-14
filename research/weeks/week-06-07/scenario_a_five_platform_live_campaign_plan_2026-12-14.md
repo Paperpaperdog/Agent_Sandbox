@@ -1,6 +1,6 @@
 # Scenario A — Final five-platform campaign plan (freeze)
 
-**Shared Git SHA:** `9a66f28f60c66d5df3cd63767d7286fb4a4700a7`  
+**Shared Git SHA:** `55a10e0cddec365694a1b29a03ebe07370225184`  
 **Includes:** Natalia `fd001a9` (Fast host probes + bare-metal PASS) + docs `9a1378d` +
 final configuration freeze on `feat/scenario-a-five-platform-integration-2026-12-14`.
 
