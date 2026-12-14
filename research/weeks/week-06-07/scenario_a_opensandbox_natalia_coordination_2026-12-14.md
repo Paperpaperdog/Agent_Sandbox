@@ -65,9 +65,10 @@ for the bare-metal stratum / aggregate gate. Do not weaken acceptance.
 
 Dec 14 Batch idle/ref ran on control-plane `virtual-158-28-1` (Burstable)
 while NP/Sub/AS ran on worker `virtual-158-28-2`. Cause: default BatchSandbox
-template `tolerations: [{operator: Exists}]`. Next shared tip overlays a
-worker-pinned template (`placement_preflight --apply-batch-template`) and
-sets Batch `resource_requests` = limits. Freeze note:
+template `tolerations: [{operator: Exists}]`. Shared tip **`6bfa2f6`** overlays a
+worker-pinned template (`placement_preflight --apply-batch-template
+--probe-auth`) and sets Batch `resource_requests` = limits. Prefer landing Fast
+on top of this tip without changing the workload contract. Freeze note:
 `live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md`.
 
 ## Integration tests to keep green

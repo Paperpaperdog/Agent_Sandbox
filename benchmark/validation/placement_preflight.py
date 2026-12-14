@@ -23,7 +23,10 @@ from typing import Any, Mapping, Optional, Sequence
 
 from benchmark.adapters.placement import (
     ENV_WORKLOAD_NODE,
+    HOSTNAME_LABEL,
     batchsandbox_template_yaml,
+    evaluate_batch_template_text,
+    evaluate_worker_schedulable,
     is_control_plane_node,
     node_name,
     resolve_workload_node,
@@ -102,8 +105,10 @@ def evaluate_placement_preflight(
     )
     if node is None:
         return {"ok": False, "reasons": ["worker_missing_after_select"], "worker": worker}
-    if is_control_plane_node(node):
-        reasons.append("worker_is_control_plane")
+
+    sched = evaluate_worker_schedulable(node)
+    if not sched.get("ok"):
+        reasons.extend(str(r) for r in (sched.get("reasons") or []))
 
     alloc = ((node.get("status") or {}).get("allocatable") or {}).get("memory", "0")
     alloc_b = parse_k8s_quantity_to_bytes(alloc)
@@ -124,6 +129,7 @@ def evaluate_placement_preflight(
     return {
         "ok": not reasons,
         "worker": worker,
+        "worker_schedulable": sched,
         "control_plane_nodes": cp_nodes,
         "capacity": verdict.to_dict(),
         "reasons": reasons,
@@ -269,7 +275,132 @@ def apply_batchsandbox_template_overlay(
     result["applied"] = True
     result["volume_added"] = need_vol
     result["mount_added"] = need_mount
+    result["verification"] = verify_batchsandbox_template_overlay(
+        worker, kubectl=kubectl, system_namespace=system_namespace
+    )
+    if not result["verification"].get("ok"):
+        result["applied"] = False
     return result
+
+
+def verify_batchsandbox_template_overlay(
+    worker: str,
+    *,
+    kubectl: Sequence[str] = ("kubectl",),
+    system_namespace: str = SYSTEM_NS,
+) -> dict[str, Any]:
+    """Confirm ConfigMap content + server mount after overlay apply."""
+    reasons: list[str] = []
+    try:
+        cm = _kubectl_json(
+            ["-n", system_namespace, "get", "configmap", TEMPLATE_CM],
+            kubectl=kubectl,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "ok": False,
+            "reasons": [f"configmap_get_failed:{type(exc).__name__}"],
+        }
+    data = (cm.get("data") or {}).get(TEMPLATE_KEY) or ""
+    content = evaluate_batch_template_text(data, worker)
+    if not content.get("ok"):
+        reasons.extend(content.get("reasons") or [])
+
+    try:
+        deploy = _kubectl_json(
+            ["-n", system_namespace, "get", "deploy", SERVER_DEPLOY],
+            kubectl=kubectl,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "ok": False,
+            "content": content,
+            "reasons": reasons + [f"deploy_get_failed:{type(exc).__name__}"],
+        }
+    spec = ((deploy.get("spec") or {}).get("template") or {}).get("spec") or {}
+    volumes = list(spec.get("volumes") or [])
+    mounts = list((spec.get("containers") or [{}])[0].get("volumeMounts") or [])
+    has_vol = any(v.get("name") == "scenario-a-batch-tpl" for v in volumes)
+    has_mount = any(
+        m.get("name") == "scenario-a-batch-tpl" and m.get("mountPath") == TEMPLATE_MOUNT
+        for m in mounts
+    )
+    if not has_vol:
+        reasons.append("deploy_missing_template_volume")
+    if not has_mount:
+        reasons.append("deploy_missing_template_mount")
+    status = deploy.get("status") or {}
+    ready = int(status.get("readyReplicas") or 0)
+    desired = int(status.get("replicas") or status.get("updatedReplicas") or 0)
+    if desired and ready < desired:
+        reasons.append(f"server_rollout_incomplete:ready={ready}:desired={desired}")
+    return {
+        "ok": not reasons,
+        "content": content,
+        "volume_mounted": has_vol and has_mount,
+        "server_ready_replicas": ready,
+        "server_desired_replicas": desired,
+        "worker_pin_label": HOSTNAME_LABEL,
+        "reasons": reasons,
+    }
+
+
+def probe_opensandbox_auth(
+    *,
+    domain: str,
+    api_key: str,
+    protocol: str = "http",
+    timeout_s: float = 10.0,
+) -> dict[str, Any]:
+    """Verify OpenSandbox API key without creating a sandbox.
+
+    Calls ``GET /v1/sandboxes`` with ``OPEN-SANDBOX-API-KEY``. Never echoes the
+    key — only status / error class.
+    """
+    domain = str(domain or "").strip()
+    key = str(api_key or "").strip()
+    if not domain or not key:
+        return {
+            "ok": False,
+            "error": "opensandbox_credentials_missing_or_empty",
+            "http_status": None,
+        }
+    import urllib.error
+    import urllib.request
+
+    base = domain if "://" in domain else f"{protocol}://{domain}"
+    url = base.rstrip("/") + "/v1/sandboxes?limit=1"
+    req = urllib.request.Request(
+        url,
+        headers={"OPEN-SANDBOX-API-KEY": key, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            status = int(getattr(resp, "status", 200) or 200)
+            # Drain body; ignore contents (may list sandbox IDs only).
+            resp.read(256)
+            return {
+                "ok": 200 <= status < 300,
+                "http_status": status,
+                "endpoint": "/v1/sandboxes",
+            }
+    except urllib.error.HTTPError as exc:
+        return {
+            "ok": False,
+            "http_status": int(exc.code),
+            "error": "http_error",
+            "endpoint": "/v1/sandboxes",
+            "detail": str(exc.reason)[:120],
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "ok": False,
+            "http_status": None,
+            "error": type(exc).__name__,
+            "endpoint": "/v1/sandboxes",
+            "detail": str(exc)[:120],
+        }
 
 
 def run_live_preflight(
@@ -278,16 +409,18 @@ def run_live_preflight(
     required_bytes: int,
     preferred: str = "",
     apply_batch_template: bool = False,
+    probe_auth: bool = False,
     kubectl: Sequence[str] = ("kubectl",),
     environ: Optional[Mapping[str, str]] = None,
 ) -> dict[str, Any]:
-    cred = evaluate_credential_preflight(platforms, environ=environ)
+    env = environ or os.environ
+    cred = evaluate_credential_preflight(platforms, environ=env)
     nodes = _kubectl_json(["get", "nodes"], kubectl=kubectl)
     pods = _kubectl_json(["get", "pods", "-A"], kubectl=kubectl)
     place = evaluate_placement_preflight(
         nodes,
         pods,
-        preferred=preferred or str((environ or os.environ).get(ENV_WORKLOAD_NODE) or ""),
+        preferred=preferred or str(env.get(ENV_WORKLOAD_NODE) or ""),
         required_bytes=required_bytes,
     )
     doc: dict[str, Any] = {
@@ -301,6 +434,8 @@ def run_live_preflight(
                 str(place["worker"]),
                 kubectl=kubectl,
             )
+            if not doc["batch_template"].get("applied"):
+                doc["ok"] = False
         except Exception as exc:  # noqa: BLE001
             doc["ok"] = False
             doc["batch_template"] = {
@@ -308,6 +443,14 @@ def run_live_preflight(
                 "error": type(exc).__name__,
                 "detail": str(exc)[:300],
             }
+    if probe_auth and set(str(p).strip() for p in platforms) & OPENSANDBOX_PLATFORMS:
+        auth = probe_opensandbox_auth(
+            domain=str(env.get("OPEN_SANDBOX_DOMAIN") or ""),
+            api_key=str(env.get("OPEN_SANDBOX_API_KEY") or ""),
+        )
+        doc["opensandbox_auth"] = auth
+        if not auth.get("ok"):
+            doc["ok"] = False
     return doc
 
 
@@ -326,6 +469,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Overlay OpenSandbox BatchSandbox template with worker nodeSelector",
     )
+    parser.add_argument(
+        "--probe-auth",
+        action="store_true",
+        help="Probe OpenSandbox API auth (GET /v1/sandboxes; never prints the key)",
+    )
     parser.add_argument("--kubectl", action="store_true", help="Query live cluster")
     parser.add_argument(
         "--json-in",
@@ -340,21 +488,47 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.json_in:
         data = json.load(args.json_in)
-        cred = evaluate_credential_preflight(
-            platforms, environ=data.get("environ") or {}
-        )
+        env = data.get("environ") or {}
+        cred = evaluate_credential_preflight(platforms, environ=env)
         place = evaluate_placement_preflight(
             data.get("nodes") or {},
             data.get("pods") or {},
             preferred=args.workload_node or data.get("preferred") or "",
             required_bytes=required,
         )
-        doc = {"ok": bool(cred.get("ok") and place.get("ok")), "credentials": cred, "placement": place}
+        doc: dict[str, Any] = {
+            "ok": bool(cred.get("ok") and place.get("ok")),
+            "credentials": cred,
+            "placement": place,
+        }
         if args.apply_batch_template and place.get("worker"):
             doc["batch_template"] = apply_batchsandbox_template_overlay(
                 str(place["worker"]),
                 dry_run=True,
             )
+            # Offline: also validate the generated template text.
+            preview = evaluate_batch_template_text(
+                batchsandbox_template_yaml(str(place["worker"])),
+                str(place["worker"]),
+            )
+            doc["batch_template"]["verification"] = {
+                "ok": preview.get("ok"),
+                "content": preview,
+                "dry_run": True,
+            }
+            if not preview.get("ok"):
+                doc["ok"] = False
+        if args.probe_auth:
+            # Offline fixture may supply auth result without network I/O.
+            if "opensandbox_auth" in data:
+                doc["opensandbox_auth"] = data["opensandbox_auth"]
+            else:
+                doc["opensandbox_auth"] = probe_opensandbox_auth(
+                    domain=str(env.get("OPEN_SANDBOX_DOMAIN") or ""),
+                    api_key=str(env.get("OPEN_SANDBOX_API_KEY") or ""),
+                )
+            if not doc["opensandbox_auth"].get("ok"):
+                doc["ok"] = False
         json.dump(doc, sys.stdout, indent=2)
         sys.stdout.write("\n")
         return 0 if doc["ok"] else 2
@@ -376,6 +550,7 @@ def main(argv: list[str] | None = None) -> int:
         required_bytes=required,
         preferred=args.workload_node or worker,
         apply_batch_template=args.apply_batch_template,
+        probe_auth=args.probe_auth,
     )
     json.dump(doc, sys.stdout, indent=2)
     sys.stdout.write("\n")

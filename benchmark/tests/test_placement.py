@@ -11,6 +11,9 @@ from unittest import mock
 from benchmark.adapters.placement import (
     apply_node_selector,
     batchsandbox_template_yaml,
+    evaluate_batch_template_text,
+    evaluate_worker_schedulable,
+    inspect_pod_resources,
     qos_class,
     select_workload_node,
     verify_placement,
@@ -18,15 +21,24 @@ from benchmark.adapters.placement import (
 from benchmark.validation.placement_preflight import (
     evaluate_credential_preflight,
     evaluate_placement_preflight,
+    probe_opensandbox_auth,
 )
+from benchmark.validation.workload_smoke_inspect import inspect_from_json
 
 
-def _node(name: str, *, control_plane: bool = False, ready: bool = True) -> dict:
+def _node(
+    name: str,
+    *,
+    control_plane: bool = False,
+    ready: bool = True,
+    unschedulable: bool = False,
+) -> dict:
     labels = {}
     if control_plane:
         labels["node-role.kubernetes.io/control-plane"] = ""
     return {
         "metadata": {"name": name, "labels": labels},
+        "spec": {"unschedulable": unschedulable} if unschedulable else {},
         "status": {
             "conditions": [{"type": "Ready", "status": "True" if ready else "False"}],
             "allocatable": {"memory": "16Gi"},
@@ -77,6 +89,62 @@ class PlacementHelperTests(unittest.TestCase):
             verify_placement(
                 actual_node="cp", expected_node="worker-a", platform="opensandbox_batch"
             )
+
+    def test_worker_schedulable_rejects_cordoned(self) -> None:
+        ok = evaluate_worker_schedulable(_node("worker-a"))
+        self.assertTrue(ok["ok"])
+        bad = evaluate_worker_schedulable(_node("worker-a", unschedulable=True))
+        self.assertFalse(bad["ok"])
+        self.assertIn("cordoned_unschedulable", bad["reasons"])
+
+    def test_batch_template_text_validation(self) -> None:
+        good = batchsandbox_template_yaml("worker-a")
+        self.assertTrue(evaluate_batch_template_text(good, "worker-a")["ok"])
+        bad = good + "\n      tolerations:\n        - operator: Exists\n"
+        verdict = evaluate_batch_template_text(bad, "worker-a")
+        self.assertFalse(verdict["ok"])
+        self.assertIn("exists_toleration_present", verdict["reasons"])
+
+    def test_inspect_pod_includes_init_containers_for_qos(self) -> None:
+        pod = {
+            "spec": {
+                "nodeName": "worker-a",
+                "nodeSelector": {"kubernetes.io/hostname": "worker-a"},
+                "initContainers": [
+                    {
+                        "name": "execd-init",
+                        "image": "execd:test",
+                        "resources": {
+                            "requests": {"cpu": "100m", "memory": "64Mi"},
+                            "limits": {"cpu": "100m", "memory": "64Mi"},
+                        },
+                    }
+                ],
+                "containers": [
+                    {
+                        "name": "main",
+                        "image": "sweperf:test",
+                        "resources": {
+                            "requests": {"cpu": "2", "memory": "4Gi"},
+                            "limits": {"cpu": "2", "memory": "4Gi"},
+                        },
+                    }
+                ],
+            },
+            "status": {"phase": "Running", "qosClass": "Guaranteed"},
+        }
+        summary = inspect_pod_resources(pod)
+        self.assertEqual(summary["qos"], "Guaranteed")
+        self.assertEqual(len(summary["containers"]), 2)
+        self.assertFalse(summary["has_exists_toleration"])
+        # Injected init with unmatched requests makes derived Burstable.
+        pod["spec"]["initContainers"][0]["resources"] = {
+            "requests": {"cpu": "100m", "memory": "64Mi"},
+            "limits": {"cpu": "500m", "memory": "256Mi"},
+        }
+        pod["status"].pop("qosClass", None)
+        summary2 = inspect_pod_resources(pod)
+        self.assertEqual(summary2["qos_derived"], "Burstable")
 
 
 class PlacementPreflightTests(unittest.TestCase):
@@ -141,6 +209,7 @@ class PlacementPreflightTests(unittest.TestCase):
             },
             "pods": {"items": []},
             "preferred": "worker-a",
+            "opensandbox_auth": {"ok": True, "http_status": 200, "endpoint": "/v1/sandboxes"},
         }
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "fix.json"
@@ -154,6 +223,7 @@ class PlacementPreflightTests(unittest.TestCase):
                     "--platforms",
                     "opensandbox_batch",
                     "--apply-batch-template",
+                    "--probe-auth",
                 ],
                 cwd=str(root),
                 capture_output=True,
@@ -166,6 +236,38 @@ class PlacementPreflightTests(unittest.TestCase):
         self.assertTrue(doc["ok"])
         self.assertEqual(doc["placement"]["worker"], "worker-a")
         self.assertTrue(doc["batch_template"]["dry_run"])
+        self.assertTrue(doc["batch_template"]["verification"]["ok"])
+        self.assertTrue(doc["opensandbox_auth"]["ok"])
+        dumped = json.dumps(doc["opensandbox_auth"])
+        self.assertNotIn("OPEN_SANDBOX_API_KEY", dumped)
+        self.assertNotIn('"api_key"', dumped)
+
+    def test_auth_probe_missing_credentials(self) -> None:
+        doc = probe_opensandbox_auth(domain="", api_key="")
+        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["error"], "opensandbox_credentials_missing_or_empty")
+
+    def test_smoke_inspect_from_json(self) -> None:
+        pod = {
+            "metadata": {"name": "p1", "namespace": "ns"},
+            "spec": {
+                "nodeName": "worker-a",
+                "containers": [
+                    {
+                        "name": "main",
+                        "resources": {
+                            "requests": {"cpu": "2", "memory": "4Gi"},
+                            "limits": {"cpu": "2", "memory": "4Gi"},
+                        },
+                    }
+                ],
+            },
+            "status": {"phase": "Running", "qosClass": "Guaranteed"},
+        }
+        doc = inspect_from_json(pod, expected_node="worker-a", platform="native_pod")
+        self.assertTrue(doc["ok"])
+        self.assertTrue(doc["placement_ok"])
+        self.assertEqual(doc["qos"], "Guaranteed")
 
 
 if __name__ == "__main__":

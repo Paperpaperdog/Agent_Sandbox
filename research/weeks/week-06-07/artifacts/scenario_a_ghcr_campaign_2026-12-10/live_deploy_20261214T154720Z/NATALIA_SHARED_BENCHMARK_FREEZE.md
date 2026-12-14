@@ -1,10 +1,27 @@
-# Natalia coordination — shared benchmark freeze (post Dec 14 eight-cell)
+# Natalia coordination — final shared campaign SHA (VM stratum)
 
-**Purpose:** Reconfirm the shared Scenario A workload contract before the next
-**unbroken** eight-cell VM validation. Historical stamp `ea1e753` /
-`PASS_WITH_BATCH_RETRY` is preserved; do not rewrite its gate.
+**Purpose:** Freeze the **code tip** and **workload contract** for the next
+unbroken eight-cell VM validation so Fast integration can land without forcing
+a second VM revalidation.
 
-## Freeze (unchanged workload contract)
+Historical evidence on tip `ea1e753` / OAR `4385937` remains
+**`PASS_WITH_BATCH_RETRY`**; do **not** rewrite its failed `vm_stratum_gate`.
+
+## Proposed shared tip (coordinate confirmation)
+
+| Item | Value |
+| --- | --- |
+| **Proposed campaign Git SHA** | `6bfa2f6d0efc5a1f7f1c7b15deddb275da9a9e53` |
+| Branch | `feat/scenario-a-five-platform-integration-2026-12-14` |
+| Why this tip | runtime.env hardening + worker placement pin + Batch template overlay + credential/placement preflight (149 offline tests) |
+
+**Ask Natalia:** Confirm `6bfa2f6` (or a fast-forward descendant that does **not**
+change the workload contract below) as the shared tip before any authorized
+live eight-cell. Prefer merging Fast host-probe work **on top of** this tip
+without touching image / trace / idle / steps, so VM stratum does not need
+re-running solely for Fast.
+
+## Frozen workload contract (must not change)
 
 | Item | Value |
 | --- | --- |
@@ -16,28 +33,21 @@
 | Substrate pin | `90c70ed99d806e449f2061c81c67e1be0adc6e67` |
 | `APPROVE_REPEATS` | **0** (disabled) |
 
-Integration tip after placement/env hardening supersedes `ea1e753` for **code**
-only. The frozen image / trace / idle / steps must stay identical; coordinate
-the final shared tip SHA with Natalia once this hardening lands on
-`feat/scenario-a-five-platform-integration-2026-12-14`.
+## Scope split
 
-## Alignment check (Natalia branch)
+| Stratum | Platforms | Gate |
+| --- | --- | --- |
+| VM (this prep) | NP, Substrate, AS, OpenSandbox Batch | unbroken 8-cell on shared tip |
+| Bare-metal | OpenSandbox Fast | separate; Natalia host FC probes |
 
-Workload `image`, `trace_sha256`, `expected_steps`, cycle ranges, and
-`idle_gap_seconds` remain the shared contract documented in
-[`scenario_a_opensandbox_natalia_coordination_2026-12-14.md`](../../../scenario_a_opensandbox_natalia_coordination_2026-12-14.md).
-OpenSandbox Batch passive idle + host accounting boundaries unchanged. Fast
-host probes stay bare-metal / out of VM eight-cell scope.
+## Dec 14 disclosure (still valid)
 
-## Dec 14 disclosure for Natalia
+Batch on CP `virtual-158-28-1` (Burstable) vs NP/Sub/AS on worker
+`virtual-158-28-2`. Next joint run requires worker pin for all four platforms
+(`placement_preflight --apply-batch-template`).
 
-Batch cells on OAR `4385937` ran on control-plane `virtual-158-28-1` (Burstable)
-while NP/Sub/AS ran on worker `virtual-158-28-2`. Next joint validation requires
-worker-pinned placement for all four platforms (see measurement contract).
+## Decision pending Natalia ack
 
-## Decision
-
-Keep historical `PASS_WITH_BATCH_RETRY` evidence as-is. Next live eight-cell
-needs a clean tip with runtime.env + placement hardening, placement/credential
-preflight, and explicit authorization — no new OAR and no `APPROVE_REPEATS`
-until authorized.
+- Shared tip: **`6bfa2f6`** (or agreed fast-forward with identical workload contract)
+- No new OAR / no live matrix / no `APPROVE_REPEATS` until explicitly authorized
+- Preserve all historical artifacts and `PASS_WITH_BATCH_RETRY`

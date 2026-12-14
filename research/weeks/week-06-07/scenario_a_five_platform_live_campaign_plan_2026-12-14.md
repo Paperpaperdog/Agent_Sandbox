@@ -1,85 +1,113 @@
-# Scenario A — Next unbroken eight-cell validation plan
+# Scenario A — Final unbroken eight-cell VM validation (prep)
 
-**Branch:** `feat/scenario-a-five-platform-integration-2026-12-14`  
+**Branch tip (proposed shared SHA):** `6bfa2f6d0efc5a1f7f1c7b15deddb275da9a9e53`  
+**Natalia freeze:** [`NATALIA_SHARED_BENCHMARK_FREEZE.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md)
+
 **Do not create a new OAR reservation without explicit authorization.**  
 **Do not launch live experiments until authorized.**  
-**Keep `APPROVE_REPEATS` disabled** (do not set `APPROVE_REPEATS=1`).  
+**Keep `APPROVE_REPEATS` disabled.**  
 **Do not modify the frozen workload contract** (image / trace / 15 steps / 243 s idle).  
-**Do not retroactively mark** the failed `…T150902Z` `vm_stratum_gate` as PASS.
+**Do not retroactively mark** the failed `…T150902Z` `vm_stratum_gate` as PASS.  
+Preserve historical **`PASS_WITH_BATCH_RETRY`** evidence.
 
-Frozen contract (unchanged): GHCR status-API image digest `6103c724…`, trace
-`67e2693…`, 15 steps / 4 cycles, idle 243 s. Substrate pin
-`90c70ed99d806e449f2061c81c67e1be0adc6e67`.
+Frozen contract: GHCR `6103c724…`, trace `67e2693…`, 15 steps / 4 cycles, idle
+243 s. Substrate pin `90c70ed99d806e449f2061c81c67e1be0adc6e67`. Config SHA
+`ed498424…`.
 
-## Completed (historical — preserve)
+## Historical (preserve)
 
-| Campaign | Cells | Result |
-| --- | --- | --- |
-| Dec 11 / 13 | NP + Substrate × ref/idle | PASS |
-| Dec 14 OAR `4385937` AS+Batch | AS + Batch × ref/idle | PASS after OS capacity relief |
-| Dec 14 eight-cell tip `ea1e753` | 8/8 across two stamps | **`PASS_WITH_BATCH_RETRY`** (original `vm_stratum_gate` false) |
+| Campaign | Result |
+| --- | --- |
+| Dec 11 / 13 NP+Substrate | PASS |
+| Dec 14 AS+Batch (after capacity relief) | PASS |
+| Dec 14 eight-cell tip `ea1e753` | **`PASS_WITH_BATCH_RETRY`** (8/8 across two stamps; original `vm_stratum_gate` false) |
 
-Analysis:
-[`scenario_a_vm_eight_cell_analysis_2026-12-14.md`](scenario_a_vm_eight_cell_analysis_2026-12-14.md).
+## Coordination with Natalia (before live)
 
-## Why a new unbroken eight-cell is required
+1. Confirm shared campaign SHA **`6bfa2f6`** (or a fast-forward that does not
+   change the workload contract) so Fast integration can merge afterward
+   without forcing a second VM eight-cell.
+2. Keep Fast host probes on the bare-metal stratum only.
+3. Ack placement disclosure: Dec 14 Batch on CP vs worker for NP/Sub/AS.
 
-1. Mid-campaign empty `OPEN_SANDBOX_API_KEY=` from `runtime.env` scrub → Batch
-   FAIL then authorized retry (not a single-stamp gate).
-2. Batch pods on **control-plane** (`virtual-158-28-1`, Burstable) vs NP/Sub/AS
-   on **worker** (`virtual-158-28-2`) — placement/QoS confound for latency and
-   resource integrals.
-3. Hardening now in tree: runtime.env cannot override `GIT_SHA` /
-   `APPROVE_REPEATS`; credential + placement preflight; worker `nodeSelector`
-   for all four platforms; Batch template overlay without `tolerations:
-   Exists`; Batch `resource_requests` = limits (Guaranteed).
+## Preflight checklist (authorized reservation only — do not run yet)
 
-## Clean SHA precondition (required before any further live matrix)
-
-1. Tip includes placement + runtime.env hardening and offline suite green.
-2. Working tree clean for claimed `GIT_SHA`.
-3. `benchmark/configs/runtime.env` present (gitignored) with **non-empty**
-   OpenSandbox API key + domain (matrix refuses empty).
-4. Durable `PRESERVE_DIR` on NFS/frontend; `REQUIRE_PRESERVE=1`.
-5. Python 3.14 per `benchmark/PYTHON_VERSION.txt`.
-6. Natalia freeze note agrees on shared tip SHA + unchanged workload contract.
-
-## Exact unbroken eight-cell execution plan (authorization required)
-
-Target platforms: `native_pod`, `substrate`, `agent_sandbox`, `opensandbox_batch`
-× modes `reference`, `idle` (8 cells). `STRATUM_HOST_CLASS=vm`.
-`STOP_ON_FAIL=1`. **No** `APPROVE_REPEATS`.
-
-### 1) Preflight (same reservation)
+Export once (clean tree; `GIT_SHA` must equal `git rev-parse HEAD`):
 
 ```bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
-export GIT_SHA=$(git rev-parse HEAD)   # must match clean tip
+export GIT_SHA=$(git rev-parse HEAD)   # expect 6bfa2f6… or agreed tip
 export STRATUM_HOST_CLASS=vm
 export PRESERVE_DIR=/path/to/nfs/preserve_vm_eight_cell_$(date -u +%Y%m%dT%H%M%SZ)
 export ENV_FILE=benchmark/configs/runtime.env
 export CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml
-# Optional pin; default = first Ready non-control-plane node
-# export SCENARIO_A_WORKLOAD_NODE=virtual-XXX-Y-2
-
-kubectl get nodes -o wide
-
-PYTHONPATH=. python3 benchmark/scripts/cluster_capacity_preflight.py --kubectl \
-  --required-memory 4Gi --margin-memory 512Mi
-
-# Credentials + worker selection + Batch template overlay (no Exists toleration)
-PYTHONPATH=. python3 benchmark/scripts/placement_preflight.py --kubectl \
-  --platforms "native_pod substrate agent_sandbox opensandbox_batch" \
-  --apply-batch-template
-
-kubectl -n opensandbox-system get deploy opensandbox-ingress-gateway opensandbox-server \
-  -o custom-columns=NAME:.metadata.name,REPLICAS:.spec.replicas,REQ:.spec.template.spec.containers[0].resources.requests
-
-# Pre-pull frozen image on worker; AS CRDs Ready; Batch API health via port-forward
-# Substrate: deploy + pin SUBSTRATE_EXPECTED_COMMIT=90c70ed… ; Counter lifecycle smoke
+# export SCENARIO_A_WORKLOAD_NODE=<Ready worker>   # optional explicit pin
 ```
 
-### 2) Single eight-cell matrix
+### 1) Worker Ready and schedulable
+
+```bash
+kubectl get nodes -o wide
+PYTHONPATH=. python3 benchmark/scripts/cluster_capacity_preflight.py --kubectl \
+  --required-memory 4Gi --margin-memory 512Mi
+```
+
+Placement preflight must report `worker_schedulable.ok=true` (Ready, not
+cordoned, not control-plane).
+
+### 2) Credentials + Batch template overlay rollout + OpenSandbox auth
+
+```bash
+PYTHONPATH=. python3 benchmark/scripts/placement_preflight.py --kubectl \
+  --platforms "native_pod substrate agent_sandbox opensandbox_batch" \
+  --apply-batch-template \
+  --probe-auth
+```
+
+Require JSON: `ok=true`, `batch_template.applied=true`,
+`batch_template.verification.ok=true` (ConfigMap pin, no `Exists` toleration,
+server mount + ready replicas), `opensandbox_auth.ok=true` (GET `/v1/sandboxes`
+with `OPEN-SANDBOX-API-KEY`; key never printed).
+
+Also confirm OS capacity relief still applied:
+
+```bash
+kubectl -n opensandbox-system get deploy opensandbox-ingress-gateway opensandbox-server \
+  -o custom-columns=NAME:.metadata.name,REPLICAS:.spec.replicas,REQ:.spec.template.spec.containers[0].resources.requests
+```
+
+### 3) Live smoke — inspect placement, requests/limits, QoS (all containers)
+
+After short create/smoke per platform (authorized only), inspect the workload
+pod (include OpenSandbox execd **init** / injected containers):
+
+```bash
+# Example after a smoke pod exists:
+PYTHONPATH=. python3 benchmark/scripts/workload_smoke_inspect.py --kubectl \
+  --namespace <ns> --pod <name> \
+  --expected-node "$SCENARIO_A_WORKLOAD_NODE" \
+  --platform <native_pod|agent_sandbox|opensandbox_batch|substrate>
+```
+
+Pass criteria per smoke pod:
+
+- `node_name` == intended worker (`placement_ok`)
+- `qos` == `Guaranteed` (or document why an injected container forces otherwise
+  before matrix)
+- Per-container `requests`/`limits` recorded for **init + app** containers
+- `has_exists_toleration` == false for Batch
+
+Substrate: confirm `assigned_node` == intended worker after actor resume.
+Pre-pull frozen image on the worker; AS CRDs Ready; Substrate pin
+`SUBSTRATE_EXPECTED_COMMIT=90c70ed…`.
+
+### 4) OpenSandbox authentication before matrix
+
+Already covered by `--probe-auth` above. Do **not** start the matrix if auth
+probe fails or `OPEN_SANDBOX_API_KEY` / `DOMAIN` are empty. Matrix also
+fail-closes on empty credentials at startup.
+
+## Single unbroken eight-cell (authorization required)
 
 ```bash
 STRATUM_HOST_CLASS=vm \
@@ -88,6 +116,7 @@ MODES="reference idle" \
 STOP_ON_FAIL=1 REQUIRE_TRACE=1 REQUIRE_PRESERVE=1 \
 APPROVE_REPEATS=0 \
 GIT_SHA=$(git rev-parse HEAD) \
+SCENARIO_A_WORKLOAD_NODE="$SCENARIO_A_WORKLOAD_NODE" \
 PRESERVE_DIR="$PRESERVE_DIR" \
 ENV_FILE=benchmark/configs/runtime.env \
 CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml \
@@ -95,35 +124,19 @@ OUT_ROOT=results/scenario_a_vm_eight_cell_$(date -u +%Y%m%dT%H%M%SZ) \
   ./benchmark/scripts/run_controlled_matrix.sh validation
 ```
 
-Expect under `OUT_ROOT` and `PRESERVE_DIR`: eight `*.acceptance.json`,
-`validation_gate.json`, `vm_stratum_gate.json` with **gate_pass true**, and
-per-cell `expected_node` / observed node equal to the intended worker.
+Expect: eight PASS cells, `vm_stratum_gate.json` with `gate_pass: true`, durable
+preserve, every cell `expected_node` == observed worker.
 
-### 3) Stop conditions
+## Stop conditions
 
-- Dirty tree under claimed `GIT_SHA`
-- Empty OpenSandbox credentials / `runtime.env` orchestration-key rejection
-- Capacity or placement preflight fail / Batch still on control-plane
-- Preserve failure (exit 13) or missing primary artifacts
-- FAIL / BLOCKED under `STOP_ON_FAIL=1`
-- Transport reconnect during OpenSandbox idle
-- Mixing VM and bare-metal results into one homogeneous table
-- Enabling `APPROVE_REPEATS` without aggregate PASS + explicit authorization
+- Natalia shared-SHA not confirmed / dirty tree / tip ≠ agreed SHA
+- Worker not Ready/schedulable; Batch overlay verification fail; auth probe fail
+- Smoke shows CP placement, Exists toleration, or unexpected Burstable QoS
+- Preserve failure; FAIL/BLOCKED under `STOP_ON_FAIL=1`
+- Enabling `APPROVE_REPEATS` without aggregate PASS + authorization
 
-## Later phases (not authorized by this document)
+## Later (not this prep)
 
-### Bare-metal OpenSandbox Fast
-
-Requires separate KVM/Firecracker/XFS environment. Blocked on Natalia’s host
-Firecracker resource sampling + physical reclaim. Use matrix with
-`PLATFORMS="opensandbox_fast"` and `STRATUM_HOST_CLASS=bare_metal`.
-
-### Substrate explicit suspend/resume
-
-Mechanism experiment only — separate from native-idle matrix cells.
-
-### Aggregate gate → repeats
-
-Only after VM eight-cell **and** bare-metal two-cell stratum gates PASS with
-matching frozen contract. Build `aggregate_campaign_gate.json`. Keep
-`APPROVE_REPEATS` disabled until explicitly authorized.
+- Bare-metal OpenSandbox Fast (Natalia host FC probes)
+- Substrate explicit suspend/resume (mechanism only)
+- Aggregate gate → repeats only after VM + bare-metal stratum PASS
