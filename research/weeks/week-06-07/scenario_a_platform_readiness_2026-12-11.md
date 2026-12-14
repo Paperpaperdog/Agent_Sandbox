@@ -1,4 +1,4 @@
-# Scenario A five-platform readiness (updated 14 December 2026, post AS/Batch)
+# Scenario A five-platform readiness (updated 14 December 2026, post Fast bare-metal PASS)
 
 **Full gate platforms** (`benchmark/validation/gate.py` `FULL_CAMPAIGN_PLATFORMS`):
 `native_pod`, `substrate`, `agent_sandbox`, `opensandbox_batch`, `opensandbox_fast`
@@ -29,6 +29,18 @@ Batch retry `…T162349Z` PASS. Combined coverage **8/8 PASS** on one tip with
 `PASS_WITH_BATCH_RETRY` (not a single unbroken `vm_stratum_gate`). See
 [`scenario_a_vm_eight_cell_analysis_2026-12-14.md`](scenario_a_vm_eight_cell_analysis_2026-12-14.md).
 
+**Bare-metal Fast validation (2026-12-14, OAR `4386202`):** OpenSandbox Fast
+**2/2 PASS** (`reference` + `idle`) on `paradoxe-58/59` with coherent
+`release-1.2.0` stack, passive CR+host lifecycle, host Firecracker process
+CPU/memory (`opensandbox_fast_firecracker_proc_ssh`, coverage `1.0`), and
+verified host physical reclaim (`physically_reclaimed=true`, `process_present=false`,
+`vm_state_dir_present=false`). Landed in commit **`fd001a9`** (on top of
+`0abba21`/`d0a8072`, without modifying `scenario_a_ghcr_status_api.yaml`).
+Used minimal `+netcat-openbsd` derivative (`12fbe34d…`) because
+`fsb-sandboxtemplate-builder:release-1.2.0` failed unconditionally on `6103c724…`
+(`SANDBOX_STARTUP_FAILED nc_missing`). See
+[`scenario_a_fast_baremetal_validation_analysis_2026-12-14.md`](scenario_a_fast_baremetal_validation_analysis_2026-12-14.md).
+
 ## Readiness matrix
 
 | Platform | Adapter | Offline tests | GHCR / Status API | Reclaim contract | Live validated | Blockers / owners |
@@ -37,7 +49,7 @@ Batch retry `…T162349Z` PASS. Combined coverage **8/8 PASS** on one tip with
 | substrate | yes | yes (incl. sh actor probe) | yes | actor Gone + actor dir; worker cgroup ≠ actor | **PASS** ref+idle | Actor-leaf probe opt-in; disclose worker-pod accounting |
 | agent_sandbox | yes | yes | yes (shim) | Pod NotFound ≠ physical | **PASS** ref+idle (OAR `4385937`) | Include in eight-cell VM matrix; capacity preflight required when OS co-located |
 | opensandbox_batch | yes | yes (+ pause/pod-cgroup) | yes | BatchSandbox CR + pods + cgroup | **PASS** ref+idle (OAR `4385937`) | Install defaults: gateway×1 / 512Mi requests; confirm passive idle |
-| opensandbox_fast | yes | yes | yes (template verify) | CR Gone + **host FC reclaim** (pending → BLOCKED) | **No** | Natalia host probe; bare-metal stratum; exact template |
+| opensandbox_fast | yes (`fd001a9`) | yes (20/20 OK) | yes (`12fbe34d…` `+nc` template verify) | CR Gone + host Firecracker process/cgroup/jail | **PASS** ref+idle (OAR `4386202`, bare-metal) | Clean-SHA rerun + digest alignment (`12fbe34d…` vs `6103c724…`) for aggregate gate |
 
 ## Validation procedure (remaining)
 
@@ -46,7 +58,7 @@ Batch retry `…T162349Z` PASS. Combined coverage **8/8 PASS** on one tip with
 3. ~~Eight-cell VM stratum on `ea1e753`~~ **done with Batch retry** (`PASS_WITH_BATCH_RETRY`).
    Optional follow-up: one unbroken eight-cell matrix after `runtime.env` key hygiene
    (still requires explicit authorization).
-4. Fast bare-metal template build + ref/idle; reclaim remains BLOCKED until host probe.
+4. ~~Fast bare-metal host probes + template build + ref/idle~~ **done** (Dec 14, OAR `4386202`, commit `fd001a9`, `+nc` derivative `12fbe34d…`). Re-run on clean committed SHA after VM/bare-metal digest alignment (`12fbe34d…` vs `6103c724…`).
 5. Substrate `explicit_suspend_resume` as a separate mechanism experiment.
 6. After VM + bare-metal stratum gates → aggregate gate → only then consider
    `APPROVE_REPEATS` (still requires explicit authorization).
@@ -60,8 +72,9 @@ See [`scenario_a_opensandbox_natalia_coordination_2026-12-14.md`](scenario_a_ope
 - [x] Passive idle reconnect refusal (integration branch)
 - [x] Batch pod-cgroup preference interface
 - [x] Live Batch ref+idle validation (Dec 14)
-- [ ] Fast host Firecracker reclaim probe implementation
-- [ ] Confirm whether further Batch/Fast adapter edits are in flight on her branch
+- [x] Fast passive CR+host lifecycle, host Firecracker CPU/memory, and tri-state physical reclaim (`fd001a9`, 20/20 offline tests OK)
+- [x] Live Fast bare-metal ref+idle validation PASS (Dec 14, OAR `4386202`, `bare_metal_stratum_gate.json` `gate_pass=true`)
+- [ ] Joint decision with Bingrui on adopting `12fbe34d…` (`+netcat-openbsd`) across both strata for clean-SHA aggregate gate
 
 ## Provenance caveat
 

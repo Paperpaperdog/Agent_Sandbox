@@ -3,9 +3,11 @@
 Cross-platform Scenario A driver, workloads, verifiers and adapters.
 
 This directory contains the shared Scenario A driver, trace-derived verifier,
-resource recorder, and adapters for Native Pod, Agent Substrate, and SIGs Agent
-Sandbox. The canonical Artifact Registry image remains IAM-blocked; regenerated
-images are separately labeled and must not be described as digest-equivalent.
+resource recorder, validation/stratum gates, and adapters for all five
+platforms: Native Pod, Agent Substrate, SIGs Agent Sandbox, OpenSandbox Batch,
+and OpenSandbox Fast. The canonical Artifact Registry image remains IAM-blocked;
+regenerated images are separately labeled and must not be described as
+digest-equivalent.
 
 ## Quick start (T1)
 
@@ -65,10 +67,14 @@ PYTHONPATH=. python3.14 -m unittest discover -s benchmark/tests -v
 ```
 
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
-`metrics/recorder.py`, and adapters for Native Pod, Substrate, Agent Sandbox,
-OpenSandbox Batch, and OpenSandbox Fast. Native Pod and Substrate have live
-reference/idle PASS cells with the pinned GHCR status-API derivative. Agent
-Sandbox and both OpenSandbox adapters still need live validation.
+`metrics/recorder.py`, `validation/{acceptance,gate,capacity_preflight,extract_cell_metrics}.py`,
+and adapters for Native Pod, Substrate, Agent Sandbox, OpenSandbox Batch, and
+OpenSandbox Fast. All four VM-stratum platforms have live `reference`/`idle`
+PASS evidence with `6103c724…` (OAR `4381822` / `4385057` / `4385937`), and
+OpenSandbox Fast has live bare-metal `reference`/`idle` PASS evidence (OAR
+`4386202`, commit `fd001a9`) using the minimal `+netcat-openbsd` derivative
+`12fbe34d…` (see `workloads/sweperf/Dockerfile.status-api-fast-nc`). Clean-SHA
+cross-stratum digest alignment and repeated runs remain pending.
 
 ```bash
 # Live attempt only on a Ready cluster with image access:
@@ -127,10 +133,15 @@ Save the printed `template_id` in `runtime.env` as
 `OPENSANDBOX_FAST_TEMPLATE_ID`.
 
 The Fast template is verified against the configured image, entrypoint,
-`SWEPERF_DISABLE_INTERNAL_SLEEP=1`, and 2 CPU / 4 GiB resource limits before
-the timed sandbox acquisition. Template creation remains a separate setup
-step. Fast live validation requires the bare-metal KVM/Firecracker/XFS stratum;
-do not pool those measurements with EnOSlib VM cells as one matched dataset.
+`SWEPERF_DISABLE_INTERNAL_SLEEP=1`, and 2 CPU / 4 GiB / 2 GiB resource limits
+before the timed sandbox acquisition. Template creation remains a separate setup
+step. Fast live validation requires the bare-metal KVM/Firecracker/XFS stratum
+(set `OPEN_SANDBOX_USE_SERVER_PROXY=1` when connecting via `port-forward` to
+`svc/opensandbox-server`); do not pool those measurements with EnOSlib VM cells
+as one matched dataset. Note that `fsb-sandboxtemplate-builder:release-1.2.0`
+requires `netcat-openbsd` (`nc`) inside the OCI image (`SANDBOX_STARTUP_FAILED nc_missing`
+on `6103c724…`), captured in `workloads/sweperf/Dockerfile.status-api-fast-nc`
+(`12fbe34d…`).
 
 ### GHCR artifact and strict replay results
 
@@ -143,10 +154,12 @@ do not pool those measurements with EnOSlib VM cells as one matched dataset.
 - Local one-step smoke: passed with `COMPLETED`, `exit_code=0`, `completed_step=1`
 
 The derivative adds per-job result fields to `/status`; it does not change the
-trace. Both GHCR images are regenerated artifacts, not equivalent to the
-inaccessible canonical Artifact Registry image. Native Pod and Substrate
-four-cycle reference/idle cells have live PASS evidence; Agent Sandbox and
-OpenSandbox live validation remain pending.
+trace. Both GHCR images (and the Fast `+netcat-openbsd` derivative `12fbe34d…`)
+are regenerated artifacts, not equivalent to the inaccessible canonical Artifact
+Registry image. All five platforms now have live `reference`/`idle` validation
+PASS evidence across their respective strata (VM: NP, Substrate, AS, Batch;
+bare-metal: Fast); clean-SHA cross-stratum digest alignment and formal repeats
+(`APPROVE_REPEATS`) remain pending.
 
 Run all platforms from the repository root using the same pinned config:
 

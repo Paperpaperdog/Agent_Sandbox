@@ -7,16 +7,19 @@
 
 This directory places the **full research plan next to its Grid'5000 deployment implementation**. It is a dated, reviewable copy, **not** a replacement for the canonical proposal repository and **not** automatically synchronized. The current deployment scripts live under [`deploy/`](../deploy) (cluster bootstrap + four platforms).
 
-## Active implementation status — updated 13 December 2026
+## Active implementation status — updated 14 December 2026
 
-[**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) is the detailed, dated plan based on the Week 5 protocol. Its original 6 December task brief and checklist are historical; use the 9 December status addendum at the top and the active next steps at the end for current work.
+[**Scenario A implementation and validation roadmap**](weeks/week-06-07/scenario_a_implementation_plan.md) is the detailed, dated plan based on the Week 5 protocol. For current five-platform status, use [`scenario_a_platform_readiness_2026-12-11.md`](weeks/week-06-07/scenario_a_platform_readiness_2026-12-11.md) and the Dec 14 validation analyses ([AS + Batch](weeks/week-06-07/scenario_a_as_batch_validation_analysis_2026-12-14.md), [Fast bare-metal](weeks/week-06-07/scenario_a_fast_baremetal_validation_analysis_2026-12-14.md)).
 
-The shared driver, cumulative verifier, event/resource recorder, and five
-platform adapters are implemented in `benchmark/`. Native Pod and Substrate
-reference/idle cells passed live validation with the pinned GHCR status-API
-derivative (`6103c724…`) on OAR `4381822`. Agent Sandbox and both OpenSandbox
-adapters still need live validation. The canonical Artifact Registry image
-remains blocked by IAM. The full ten-cell gate and Scenarios B/C remain open.
+The shared driver, cumulative verifier, event/resource recorder, stratum gates,
+and all five platform adapters are implemented in `benchmark/` and now have
+live `reference` + `idle` validation PASS evidence:
+- **VM stratum:** Native Pod, Substrate, Agent Sandbox, and OpenSandbox Batch (`6103c724…`, OAR `4381822` / `4385057` / `4385937`).
+- **Bare-metal stratum:** OpenSandbox Fast (`release-1.2.0`, OAR `4386202`, commit `fd001a9`, `bare_metal_stratum_gate.json` `gate_pass=true`) using the minimal `+netcat-openbsd` derivative `12fbe34d…` (`6103c724…` failed Fast guest init with `SANDBOX_STARTUP_FAILED nc_missing`).
+
+The canonical Artifact Registry image remains blocked by IAM. Clean-SHA
+cross-stratum digest alignment, the aggregate campaign gate, formal repeats
+(`APPROVE_REPEATS`), and Scenarios B/C remain open.
 
 The sections below preserve the **historical Week 4 snapshot**: its earlier Scenario A two-turn design and initial adapter ordering are superseded for this implementation phase; Scenario B and optional C are unchanged.
 
@@ -86,7 +89,7 @@ Record actual cache/warm-pool preparation, CNI/runtime, image and resource setti
 
 ## 6. Historical implementation status versus proposed experiments (23 November 2026 snapshot)
 
-> This section and the proposed gates in Section 7 are preserved from the Week 4 research snapshot. They predate the Scenario A `benchmark/` implementation and are not the current engineering checklist. See the [active implementation status above](#active-implementation-status--updated-9-december-2026) and [Week 6–7 roadmap](weeks/week-06-07/scenario_a_implementation_plan.md).
+> This section and the proposed gates in Section 7 are preserved from the Week 4 research snapshot. They predate the Scenario A `benchmark/` implementation and are not the current engineering checklist. See the [active implementation status above](#active-implementation-status--updated-14-december-2026) and [Week 6–7 roadmap](weeks/week-06-07/scenario_a_implementation_plan.md).
 
 **Repository source status (23 November 2026):** EnOSlib/VM Kubernetes bootstrap exists; the Agent Sandbox and OpenSandbox install helpers exist; Agent Substrate has automated multi-phase installation and Counter Actor suspend/resume smoke-test **code**, with source/version capture and CI for Bash, ShellCheck and Python unit tests. See [deployment guide](../deploy/substrate/README.md) and [GitHub Actions workflow](../.github/workflows/substrate-deployment-checks.yml).
 

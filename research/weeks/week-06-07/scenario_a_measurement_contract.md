@@ -1,7 +1,7 @@
 # Scenario A measurement contract (controlled experiments)
 
 **Original scope:** Path C regen django-11099, label `not_digest_verified`.  
-**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation (Dec 11 / Dec 13). Agent Sandbox and OpenSandbox Batch passed on OAR `4385937` (Dec 14). VM eight-cell on tip `ea1e753` completed as `PASS_WITH_BATCH_RETRY` (Batch API-key env scrub mid-campaign; retry PASS). The original single-matrix `vm_stratum_gate` for stamp `…T150902Z` remains **false** — do not retroactively mark it PASS. Proposed shared code tip for the next unbroken VM eight-cell: **`d0a8072`** (hardening `6bfa2f6` + prep; coordinate with Natalia; prefer Fast landing on top without changing this contract). OpenSandbox Fast remains pending (bare-metal). Do not enable `APPROVE_REPEATS` without authorization.
+**Current shared-campaign status:** the status-API derivative is pinned in [`benchmark/configs/scenario_a_ghcr_status_api.yaml`](../../../benchmark/configs/scenario_a_ghcr_status_api.yaml). It remains a regenerated artifact, not equivalent to the blocked canonical Artifact Registry image. Native Pod and Substrate reference/idle cells passed live validation (Dec 11 / Dec 13). Agent Sandbox and OpenSandbox Batch passed on OAR `4385937` (Dec 14). VM eight-cell on tip `ea1e753` completed as `PASS_WITH_BATCH_RETRY` (Batch API-key env scrub mid-campaign; retry PASS). The original single-matrix `vm_stratum_gate` for stamp `…T150902Z` remains **false** — do not retroactively mark it PASS. OpenSandbox Fast host probes landed on top of `0abba21`/`d0a8072` in commit **`fd001a9`** without modifying `scenario_a_ghcr_status_api.yaml`, and passed live bare-metal `reference` + `idle` validation on OAR `4386202` (`bare_metal_stratum_gate.json` `gate_pass: true`) using the minimal `+netcat-openbsd` derivative `12fbe34d…` because `fsb-sandboxtemplate-builder:release-1.2.0` rejects `6103c724…` with `SANDBOX_STARTUP_FAILED nc_missing` (see [`scenario_a_fast_baremetal_validation_analysis_2026-12-14.md`](scenario_a_fast_baremetal_validation_analysis_2026-12-14.md)). Cross-stratum digest/SHA alignment is required before authorizing an aggregate gate or `APPROVE_REPEATS`.
 
 ### Workload placement (VM stratum)
 
@@ -64,9 +64,9 @@ During each idle window the driver passively records:
 | --- | --- | --- |
 | Native Pod | pod cgroup (`cgroup_v2_ssh`) | Guaranteed QoS workload pod |
 | Substrate | worker-pod cgroup (`worker_pod_cgroup_v2_ssh`) | Not actor-isolated; actor-leaf probe is **opt-in** (`SUBSTRATE_ACTOR_CGROUP_PROBE`) diagnostic only |
-| Agent Sandbox | sandbox/pod cgroup (adapter-defined) | Pending live validation |
-| OpenSandbox Batch | Batch pod cgroup preferred; lifecycle via K8s CR/Pod (no SDK reconnect while paused) | SDK guest `%` integral is estimate-only |
-| OpenSandbox Fast | host Firecracker observation preferred (lifecycle + CPU/mem + reclaim; Natalia) | SDK guest estimate secondary; idle acceptance needs all three host paths |
+| Agent Sandbox | sandbox/pod cgroup (`cgroup_v2_ssh`) | Guaranteed QoS workload pod; live validated on OAR `4385937` |
+| OpenSandbox Batch | Batch pod cgroup preferred (`opensandbox_batch_pod_cgroup_v2_ssh`); lifecycle via K8s CR/Pod (no SDK reconnect while paused) | SDK guest `%` integral is estimate-only |
+| OpenSandbox Fast | host Firecracker observation (`opensandbox_fast_firecracker_cgroup_v2_ssh` or `opensandbox_fast_firecracker_proc_ssh`, `estimate=False`); passive K8s CR + host VM lifecycle | Live validated on bare-metal OAR `4386202` (`fd001a9`, `+nc` derivative `12fbe34d…`); SDK guest estimate is non-idle fallback only; do not pool with VM stratum |
 
 `kubectl top` / Metrics API absence is recorded as `unavailable_reason`; Substrate uses `kubectl-ate top worker` for status plus worker-pod cgroup counters.
 
@@ -78,7 +78,7 @@ During each idle window the driver passively records:
 
 ## Cleanup
 
-`release_with_reclaim` records logical deletion and physical reclaim evidence (Pod Gone + cgroup absent; Actor Gone + actor dir absent; Batch CR+pods+cgroup; Fast CR Gone **plus** host Firecracker reclaim — Fast remains BLOCKED until host probe lands). Primary failures are preserved if cleanup also fails. Each CLI invocation uses a **unique** result directory (refuses overwrite). Failed preserve must exit non-zero and must not authorize repeats.
+`release_with_reclaim` records logical deletion and physical reclaim evidence (Pod Gone + cgroup absent; Actor Gone + actor dir absent; Batch CR+pods+cgroup; Fast CR Gone **plus** host Firecracker process + dedicated cgroup absence — verified live in `fd001a9`, staying `BLOCKED` if host identity was not observed pre-delete or SSH fails). Primary failures are preserved if cleanup also fails. Each CLI invocation uses a **unique** result directory (refuses overwrite). Failed preserve must exit non-zero and must not authorize repeats.
 
 ## Provenance
 
