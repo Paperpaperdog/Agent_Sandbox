@@ -1,143 +1,115 @@
-# Scenario A — Final unbroken eight-cell VM validation (prep)
+# Scenario A — Final five-platform campaign plan (prep)
 
-**Branch tip (proposed shared SHA):** `d0a80727b2b386a50c427a5b75a6a69b4cf92ba4`  
-(hardening at `6bfa2f6`; prep tooling fast-forward)  
-**Natalia freeze:** [`NATALIA_SHARED_BENCHMARK_FREEZE.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md)
+**Integration tip base:** Natalia `fd001a9` (Fast host probes + bare-metal PASS evidence)
+plus docs `9a1378d`, plus this prep commit on
+`feat/scenario-a-five-platform-integration-2026-12-14`.
 
-**Do not create a new OAR reservation without explicit authorization.**  
+**Natalia freeze:**
+[`NATALIA_SHARED_BENCHMARK_FREEZE.md`](artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md)  
+**Image verification:**
+[`scenario_a_final_campaign_image_verification_2026-12-14.md`](scenario_a_final_campaign_image_verification_2026-12-14.md)
+
+**Do not create a new OAR without explicit authorization.**  
 **Do not launch live experiments until authorized.**  
 **Keep `APPROVE_REPEATS` disabled.**  
-**Do not modify the frozen workload contract** (image / trace / 15 steps / 243 s idle).  
-**Do not retroactively mark** the failed `…T150902Z` `vm_stratum_gate` as PASS.  
-Preserve historical **`PASS_WITH_BATCH_RETRY`** evidence.
+**Do not launch additional isolated pilot campaigns** — all five platforms already
+have individual live validation evidence.  
+Preserve historical PASS / FAIL / **`PASS_WITH_BATCH_RETRY`** evidence. Do not
+retroactively mark the failed `…T150902Z` `vm_stratum_gate` as PASS.
 
-Frozen contract: GHCR `6103c724…`, trace `67e2693…`, 15 steps / 4 cycles, idle
-243 s. Substrate pin `90c70ed99d806e449f2061c81c67e1be0adc6e67`. Config SHA
-`ed498424…`.
+## Proposed unified workload (subject to Natalia ack)
 
-## Historical (preserve)
-
-| Campaign | Result |
+| Field | Value |
 | --- | --- |
-| Dec 11 / 13 NP+Substrate | PASS |
-| Dec 14 AS+Batch (after capacity relief) | PASS |
-| Dec 14 eight-cell tip `ea1e753` | **`PASS_WITH_BATCH_RETRY`** (8/8 across two stamps; original `vm_stratum_gate` false) |
+| Image | `ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d…` (+netcat; `FROM 6103c724…`) |
+| Config | `benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` |
+| Config SHA-256 | `2f6afb3ee7b5f3ce241b7e431bb51a8c1aa523d77f049872ecfe46bf7f34e8a6` |
+| Trace / steps / idle / resources | `67e2693…` / 15 / 243 s / `2`+`4Gi`+`2Gi` (unchanged) |
+| Prior config preserved | `scenario_a_ghcr_status_api.yaml` (`ed498424…`, image `6103c724…`) |
+| Python | CPython **3.14.11** + `benchmark/requirements.txt` |
 
-## Coordination with Natalia (before live)
+Offline suite (this prep): **171 OK** under CPython 3.14.11 — see
+`artifacts/.../offline_unittest_final_campaign_prep_*.log`.
 
-1. Confirm shared campaign SHA **`d0a8072`** (or a fast-forward that does not
-   change the workload contract) so Fast integration can merge afterward
-   without forcing a second VM eight-cell.
-2. Keep Fast host probes on the bare-metal stratum only.
-3. Ack placement disclosure: Dec 14 Batch on CP vs worker for NP/Sub/AS.
+## Why aggregate is not ready yet (blockers)
 
-## Preflight checklist (authorized reservation only — do not run yet)
+1. **Image digest mismatch across historical strata:** VM evidence used `6103c724…`;
+   Fast live used `12fbe34d…`. Aggregate gate requires one image digest.
+2. **Fast bare-metal gate recorded pre-commit `git_sha=ea1e753`:** not a clean
+   post-`fd001a9` tip. Need one clean-SHA bare-metal 2-cell on the shared tip.
+3. **VM eight-cell on `12fbe34d…` not yet run:** prior unbroken plan targeted
+   `6103c724…` / `PASS_WITH_BATCH_RETRY`. Need one unbroken 8-cell on the unified
+   image+config+tip (worker-pinned).
+4. **Natalia ack pending** on unified image/config/Git SHA.
 
-Export once (clean tree; `GIT_SHA` must equal `git rev-parse HEAD`):
+Do **not** relax aggregate gate requirements to mix historical configs.
+
+## Stratum separation
+
+| Stratum | Platforms | Next authorized action |
+| --- | --- | --- |
+| VM | NP, Substrate, AS, Batch | One unbroken 8-cell (commands below) |
+| Bare-metal | Fast | One clean-SHA 2-cell (`reference`+`idle`) on shared tip/config |
+
+## Final VM validation — exact commands (authorization required)
 
 ```bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
-export GIT_SHA=$(git rev-parse HEAD)   # expect d0a8072… or agreed tip
+export GIT_SHA=$(git rev-parse HEAD)   # must equal clean agreed tip
 export STRATUM_HOST_CLASS=vm
+export SCENARIO_A_WORKLOAD_NODE  # set to Ready non-CP worker, or leave unset to auto-pick
 export PRESERVE_DIR=/path/to/nfs/preserve_vm_eight_cell_$(date -u +%Y%m%dT%H%M%SZ)
 export ENV_FILE=benchmark/configs/runtime.env
-export CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml
-# export SCENARIO_A_WORKLOAD_NODE=<Ready worker>   # optional explicit pin
-```
+export CONFIG=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml
 
-### 1) Worker Ready and schedulable
-
-```bash
-kubectl get nodes -o wide
+# 1) Capacity
 PYTHONPATH=. python3 benchmark/scripts/cluster_capacity_preflight.py --kubectl \
   --required-memory 4Gi --margin-memory 512Mi
-```
 
-Placement preflight must report `worker_schedulable.ok=true` (Ready, not
-cordoned, not control-plane).
-
-### 2) Credentials + Batch template overlay rollout + OpenSandbox auth
-
-```bash
+# 2) Worker schedulable + Batch template overlay + OpenSandbox auth
 PYTHONPATH=. python3 benchmark/scripts/placement_preflight.py --kubectl \
   --platforms "native_pod substrate agent_sandbox opensandbox_batch" \
   --apply-batch-template \
   --probe-auth
-```
 
-Require JSON: `ok=true`, `batch_template.applied=true`,
-`batch_template.verification.ok=true` (ConfigMap pin, no `Exists` toleration,
-server mount + ready replicas), `opensandbox_auth.ok=true` (GET `/v1/sandboxes`
-with `OPEN-SANDBOX-API-KEY`; key never printed).
+# 3) Platform smokes (authorized only): after each smoke pod, inspect placement/QoS
+# PYTHONPATH=. python3 benchmark/scripts/workload_smoke_inspect.py --kubectl \
+#   --namespace <ns> --pod <name> --expected-node "$SCENARIO_A_WORKLOAD_NODE" \
+#   --platform <native_pod|substrate|agent_sandbox|opensandbox_batch>
+# Require: placement_ok, qos=Guaranteed (or documented exception), no Exists toleration on Batch
 
-Also confirm OS capacity relief still applied:
+# 4) Pre-pull unified image on worker; Substrate pin 90c70ed…; AS CRDs Ready
 
-```bash
-kubectl -n opensandbox-system get deploy opensandbox-ingress-gateway opensandbox-server \
-  -o custom-columns=NAME:.metadata.name,REPLICAS:.spec.replicas,REQ:.spec.template.spec.containers[0].resources.requests
-```
-
-### 3) Live smoke — inspect placement, requests/limits, QoS (all containers)
-
-After short create/smoke per platform (authorized only), inspect the workload
-pod (include OpenSandbox execd **init** / injected containers):
-
-```bash
-# Example after a smoke pod exists:
-PYTHONPATH=. python3 benchmark/scripts/workload_smoke_inspect.py --kubectl \
-  --namespace <ns> --pod <name> \
-  --expected-node "$SCENARIO_A_WORKLOAD_NODE" \
-  --platform <native_pod|agent_sandbox|opensandbox_batch|substrate>
-```
-
-Pass criteria per smoke pod:
-
-- `node_name` == intended worker (`placement_ok`)
-- `qos` == `Guaranteed` (or document why an injected container forces otherwise
-  before matrix)
-- Per-container `requests`/`limits` recorded for **init + app** containers
-- `has_exists_toleration` == false for Batch
-
-Substrate: confirm `assigned_node` == intended worker after actor resume.
-Pre-pull frozen image on the worker; AS CRDs Ready; Substrate pin
-`SUBSTRATE_EXPECTED_COMMIT=90c70ed…`.
-
-### 4) OpenSandbox authentication before matrix
-
-Already covered by `--probe-auth` above. Do **not** start the matrix if auth
-probe fails or `OPEN_SANDBOX_API_KEY` / `DOMAIN` are empty. Matrix also
-fail-closes on empty credentials at startup.
-
-## Single unbroken eight-cell (authorization required)
-
-```bash
+# 5) Single unbroken eight-cell
 STRATUM_HOST_CLASS=vm \
 PLATFORMS="native_pod substrate agent_sandbox opensandbox_batch" \
 MODES="reference idle" \
 STOP_ON_FAIL=1 REQUIRE_TRACE=1 REQUIRE_PRESERVE=1 \
 APPROVE_REPEATS=0 \
 GIT_SHA=$(git rev-parse HEAD) \
-SCENARIO_A_WORKLOAD_NODE="$SCENARIO_A_WORKLOAD_NODE" \
+SCENARIO_A_WORKLOAD_NODE="${SCENARIO_A_WORKLOAD_NODE:-}" \
 PRESERVE_DIR="$PRESERVE_DIR" \
 ENV_FILE=benchmark/configs/runtime.env \
-CONFIG=benchmark/configs/scenario_a_ghcr_status_api.yaml \
+CONFIG=benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml \
 OUT_ROOT=results/scenario_a_vm_eight_cell_$(date -u +%Y%m%dT%H%M%SZ) \
   ./benchmark/scripts/run_controlled_matrix.sh validation
 ```
 
-Expect: eight PASS cells, `vm_stratum_gate.json` with `gate_pass: true`, durable
-preserve, every cell `expected_node` == observed worker.
+Expect: eight PASS cells; `vm_stratum_gate.json` with `gate_pass: true`;
+`image`/`config_sha256`/`git_sha` matching the freeze; every cell on the intended
+worker; durable preserve.
 
-## Stop conditions
+### Stop conditions
 
-- Natalia shared-SHA not confirmed / dirty tree / tip ≠ agreed SHA
-- Worker not Ready/schedulable; Batch overlay verification fail; auth probe fail
-- Smoke shows CP placement, Exists toleration, or unexpected Burstable QoS
+- Natalia shared freeze not confirmed / dirty tree / tip ≠ agreed SHA
+- Worker not Ready/schedulable; Batch overlay or auth probe fail
+- Smoke shows CP placement / Exists toleration / unexpected Burstable QoS
 - Preserve failure; FAIL/BLOCKED under `STOP_ON_FAIL=1`
-- Enabling `APPROVE_REPEATS` without aggregate PASS + authorization
+- Mixing strata or enabling `APPROVE_REPEATS` without aggregate PASS + authorization
 
-## Later (not this prep)
+## Later (not authorized by this prep)
 
-- Bare-metal OpenSandbox Fast (Natalia host FC probes)
-- Substrate explicit suspend/resume (mechanism only)
-- Aggregate gate → repeats only after VM + bare-metal stratum PASS
+- Clean-SHA bare-metal Fast 2-cell on the same tip/config/image
+- Build `aggregate_campaign_gate.json` only after both stratum gates PASS with
+  identical provenance
+- Formal repeats only after aggregate PASS + explicit authorization

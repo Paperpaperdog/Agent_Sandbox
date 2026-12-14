@@ -31,8 +31,12 @@ class ResolveLaunchTests(unittest.TestCase):
         self.assertEqual(cmd, HISTORICAL_REPLAY_COMMAND)
 
     def test_status_api_digest_selects_shim(self) -> None:
+        from benchmark.adapters.workload_launch import GHCR_STATUS_API_FAST_NC_IMAGE
+
         cmd = resolve_container_command({"image": GHCR_STATUS_API_IMAGE})
         self.assertEqual(cmd, STATUS_API_SHIM_COMMAND)
+        cmd_nc = resolve_container_command({"image": GHCR_STATUS_API_FAST_NC_IMAGE})
+        self.assertEqual(cmd_nc, STATUS_API_SHIM_COMMAND)
 
     def test_explicit_command_wins(self) -> None:
         cmd = resolve_container_command(

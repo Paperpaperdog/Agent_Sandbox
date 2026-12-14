@@ -65,10 +65,12 @@ Live Fast template build on `6103c724…` failed unconditionally in `opensandbox
 
 Dec 14 Batch idle/ref ran on control-plane `virtual-158-28-1` (Burstable)
 while NP/Sub/AS ran on worker `virtual-158-28-2`. Cause: default BatchSandbox
-template `tolerations: [{operator: Exists}]`. Shared tip **`d0a8072`** (from `6bfa2f6`) overlays a
-worker-pinned template (`placement_preflight --apply-batch-template
---probe-auth`) and sets Batch `resource_requests` = limits. Prefer landing Fast
-on top of this tip without changing the workload contract. Freeze note:
+template `tolerations: [{operator: Exists}]`. Worker pin + Batch template overlay remain required for VM stratum. Proposed
+**unified** image for aggregate is `12fbe34d…` (+netcat; `FROM 6103c724…`) via
+`benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` (config SHA
+`2f6afb3e…`, matches Fast live temp config). Historical `6103c724…` config
+preserved. Fast live PASS on `fd001a9` used pre-commit `ea1e753` — clean-SHA
+bare-metal re-validation still needed for aggregate. Freeze note:
 `live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md`.
 
 ## Integration tests to keep green

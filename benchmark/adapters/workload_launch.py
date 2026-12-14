@@ -21,10 +21,19 @@ GHCR_STATUS_API_DIGEST = (
 GHCR_STATUS_API_IMAGE = (
     f"ghcr.io/natynaro/sweperf-django-11099@sha256:{GHCR_STATUS_API_DIGEST}"
 )
+# Minimal +netcat-openbsd derivative of GHCR_STATUS_API_DIGEST (Fast guest init).
+# Dockerfile: benchmark/workloads/sweperf/Dockerfile.status-api-fast-nc
+GHCR_STATUS_API_FAST_NC_DIGEST = (
+    "12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52"
+)
+GHCR_STATUS_API_FAST_NC_IMAGE = (
+    f"ghcr.io/natynaro/sweperf-django-11099@sha256:{GHCR_STATUS_API_FAST_NC_DIGEST}"
+)
 GHCR_STATUS_API_TRACE_SHA256 = (
     "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a"
 )
 GHCR_STATUS_API_PROVENANCE = "ghcr_public_rebuilt_status_api_v1"
+GHCR_STATUS_API_FAST_NC_PROVENANCE = "ghcr_public_rebuilt_status_api_fast_nc_v1"
 
 # Historical images that must never be mixed into the new campaign.
 HISTORICAL_IMAGE_DIGEST_MARKERS = (
@@ -62,7 +71,11 @@ def resolve_container_command(config: Mapping[str, Any]) -> List[str]:
     digest_label = str(
         config.get("digest_label") or config.get("provenance_label") or ""
     ).casefold()
-    if GHCR_STATUS_API_DIGEST in image or "status_api" in digest_label:
+    if (
+        GHCR_STATUS_API_DIGEST in image
+        or GHCR_STATUS_API_FAST_NC_DIGEST in image
+        or "status_api" in digest_label
+    ):
         return list(STATUS_API_SHIM_COMMAND)
     return list(HISTORICAL_REPLAY_COMMAND)
 

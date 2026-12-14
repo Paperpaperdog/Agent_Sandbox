@@ -1,0 +1,11 @@
+python: Python 3.14.11
+HEAD: 9a1378dd813aa5e67627a8291f032545f69b2fe9
+started_utc: 2026-12-14T17:13:26Z
+----------------------------------------------------------------------
+Ran 171 tests in 1.660s
+
+OK
+exit=0
+finished_utc: 2026-12-14T17:13:28Z
+config_sha256 2f6afb3ee7b5f3ce241b7e431bb51a8c1aa523d77f049872ecfe46bf7f34e8a6
+frozen_sha ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162
