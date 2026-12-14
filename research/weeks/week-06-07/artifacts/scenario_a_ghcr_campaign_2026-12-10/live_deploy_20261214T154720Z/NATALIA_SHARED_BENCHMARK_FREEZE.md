@@ -80,9 +80,14 @@ provenance `ghcr_public_rebuilt_status_api_fast_nc_v1`, Fast
 `use_server_proxy: true`, Batch `false`, CPython 3.14.11 + lock, one Git SHA).
 Remaining coordinated work after this freeze tip:
 
-1. Clean-SHA bare-metal Fast 2-cell on this tip/config (historical PASS used
-   pre-commit `ea1e753`).
-2. Unbroken VM eight-cell on this tip/config (worker-pinned).
+1. ~~Clean-SHA bare-metal Fast 2-cell on this tip/config~~ **DONE (2026-12-14, OAR `4386453`, `paradoxe-41`):**
+   **2/2 PASS** on exact frozen commit `55a10e0cddec365694a1b29a03ebe07370225184`
+   with `config_sha256=9d490e45…`, `12fbe34d…`, CPython `3.14.11`,
+   `opensandbox==1.3.0`, and `use_server_proxy: true` from YAML (no env override).
+   Preserved at
+   [`../preserve_fast_bm_frozen_20261214T180803Z/`](../preserve_fast_bm_frozen_20261214T180803Z/)
+   (`bare_metal_stratum_gate.json`: `gate_pass: true`, `stratum_complete: true`).
+2. Unbroken VM eight-cell on this tip/config (worker-pinned) — pending.
 3. Keep Fast host accounting boundary
    `opensandbox_fast_host_firecracker_process` — do not pool with VM pod cgroups.
 4. Do not change campaign source without coordinating both strata.

@@ -65,12 +65,11 @@ Live Fast template build on `6103c724…` failed unconditionally in `opensandbox
 
 Dec 14 Batch idle/ref ran on control-plane `virtual-158-28-1` (Burstable)
 while NP/Sub/AS ran on worker `virtual-158-28-2`. Cause: default BatchSandbox
-template `tolerations: [{operator: Exists}]`. Worker pin + Batch template overlay remain required for VM stratum. Proposed
-**unified** image for aggregate is `12fbe34d…` (+netcat; `FROM 6103c724…`) via
+template `tolerations: [{operator: Exists}]`. Worker pin + Batch template overlay remain required for VM stratum. The **frozen unified** image for aggregate is `12fbe34d…` (+netcat; `FROM 6103c724…`) via
 `benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` (config SHA
-`9d490e45…`; Fast `use_server_proxy: true` for port-forward). Historical
-`6103c724…` config preserved. Fast live PASS on `fd001a9` used pre-commit
-`ea1e753` — clean-SHA bare-metal re-validation still needed for aggregate.
+`9d490e45…`; Fast `use_server_proxy: true` for port-forward; shared Git SHA
+`55a10e0cddec365694a1b29a03ebe07370225184`, CPython `3.14.11`, `opensandbox==1.3.0`). Historical
+`6103c724…` config preserved. Clean-SHA bare-metal Fast 2-cell re-validation is now **COMPLETE (`2/2 PASS`)** on OAR `4386453` (`paradoxe-41`, preserved at `preserve_fast_bm_frozen_20261214T180803Z/`, `bare_metal_stratum_gate.json` `gate_pass: true`); aggregate gate now awaits only the unbroken 8-cell VM stratum gate on `55a10e0`.
 Freeze note: `live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md`.
 
 ## Integration tests to keep green

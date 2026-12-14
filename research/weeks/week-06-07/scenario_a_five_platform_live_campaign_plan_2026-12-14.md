@@ -32,22 +32,19 @@ retroactively mark the failed `…T150902Z` `vm_stratum_gate` as PASS.
 
 ## Why aggregate is not ready yet (blockers)
 
-1. **VM eight-cell on `12fbe34d…` not yet run:** prior unbroken plan / evidence used
+1. **VM eight-cell on `55a10e0` + `12fbe34d…` not yet run:** prior unbroken plan / evidence used
    `6103c724…` / `PASS_WITH_BATCH_RETRY`. Need one unbroken 8-cell on the unified
-   image+config+tip (worker-pinned).
-2. **Fast bare-metal gate recorded pre-commit `git_sha=ea1e753`:** not a clean
-   post-freeze tip. Need one clean-SHA bare-metal 2-cell on the shared tip.
-3. Historical VM vs Fast digest mismatch is resolved **in config** by unifying on
-   `12fbe34d…`; live strata still need clean-SHA re-validation.
+   image+config+tip (worker-pinned) producing `vm_stratum_gate.json` (`gate_pass: true`).
+2. ~~**Fast bare-metal clean-SHA 2-cell on `55a10e0`:**~~ **DONE (2026-12-14, OAR `4386453`, `paradoxe-41`)** — **2/2 PASS**, CPython `3.14.11`, `opensandbox==1.3.0`, exact `git_sha=55a10e0…` and `config_sha256=9d490e45…`; preserved at [`preserve_fast_bm_frozen_20261214T180803Z/`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/) (`bare_metal_stratum_gate.json` `gate_pass: true`, `stratum_complete: true`).
 
 Do **not** relax aggregate gate requirements to mix historical configs.
 
 ## Stratum separation
 
-| Stratum | Platforms | Next authorized action |
+| Stratum | Platforms | Status on frozen `55a10e0` |
 | --- | --- | --- |
-| VM | NP, Substrate, AS, Batch | One unbroken 8-cell (commands below) |
-| Bare-metal | Fast | One clean-SHA 2-cell (`reference`+`idle`) on shared tip/config |
+| VM | NP, Substrate, AS, Batch | Pending: one unbroken 8-cell (commands below) |
+| Bare-metal | Fast | **DONE (`2/2 PASS`, OAR `4386453`)** — `preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json` (`gate_pass: true`) |
 
 ## Final VM validation — exact commands (authorization required)
 
@@ -105,9 +102,8 @@ worker; durable preserve.
 - Preserve failure; FAIL/BLOCKED under `STOP_ON_FAIL=1`
 - Mixing strata or enabling `APPROVE_REPEATS` without aggregate PASS + authorization
 
-## Later (not authorized by this freeze)
+## Later
 
-- Clean-SHA bare-metal Fast 2-cell on the same tip/config/image
-- Build `aggregate_campaign_gate.json` only after both stratum gates PASS with
-  identical provenance
+- ~~Clean-SHA bare-metal Fast 2-cell on the same tip/config/image~~ **done** (`preserve_fast_bm_frozen_20261214T180803Z/`)
+- Build `aggregate_campaign_gate.json` once the frozen 8-cell VM `vm_stratum_gate.json` PASS lands with identical provenance (`55a10e0` / `9d490e45…` / `12fbe34d…`)
 - Formal repeats only after aggregate PASS + explicit authorization
