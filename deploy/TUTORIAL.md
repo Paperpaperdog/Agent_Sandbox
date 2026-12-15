@@ -9,8 +9,11 @@ Pick a cluster path, then a platform tutorial.
 
 | Goal | Cluster path | Doc |
 |------|--------------|-----|
-| Substrate, Agent Sandbox, OpenSandbox Batch | EnOSlib VMs | [`cluster-enoslib/DEPLOYMENT.md`](./cluster-enoslib/DEPLOYMENT.md) |
-| OpenSandbox + Fast Sandbox (Firecracker) | Bare metal (`deploy` + kadeploy) | [`cluster-baremetal/README.md`](./cluster-baremetal/README.md) |
+| Daytime VM K8s (weekday 09:00–19:00 Paris time, `-t day`) | `cluster-enoslib-day` (`02:00:00` default, auto-clamps to `18:55`) | [`cluster-enoslib/DEPLOYMENT.md`](./cluster-enoslib/DEPLOYMENT.md) |
+| Long-run VM K8s (after 17:00 / overnight / weekends) | `cluster-enoslib` (`12:00:00` default) | [`cluster-enoslib/DEPLOYMENT.md`](./cluster-enoslib/DEPLOYMENT.md) |
+| OpenSandbox + Fast Sandbox (Firecracker) | Bare metal (`deploy` + kadeploy, `G5K_TIME_WINDOW=auto`) | [`cluster-baremetal/README.md`](./cluster-baremetal/README.md) |
+
+> **Grid'5000 Usage Policy:** `deploy/g5k_policy.py` prevents accidental weekday `09:00`/`19:00` boundary crossings in Europe/Paris time and auto-trims daytime runs to `18:55` (set `G5K_AUTO_CLAMP_DAY=0` to abort instead). Check `usagepolicycheck -t` after submitting, release jobs as soon as you finish, and never run VS Code Remote or AI agents on Grid'5000 frontends.
 
 ### EnOSlib (frontend)
 

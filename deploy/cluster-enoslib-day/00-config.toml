@@ -1,7 +1,10 @@
 [g5k]
 site = "rennes"
 cluster = "paradoxe"
-duration = "08:00:00"
+# Daytime default (Europe/Paris 09:00-19:00). Never cross 19:00 on weekdays
+# unless submitted >= 17:00 without -t day. Adjust <= (19:00 - now) if needed.
+duration = "02:00:00"
+job_type = ["day"]
 number_servers = 1
 suffix = "14"
 

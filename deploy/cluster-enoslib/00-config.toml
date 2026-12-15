@@ -1,6 +1,7 @@
 [g5k]
 site = "rennes"
 cluster = "paradoxe"
+# Long-run config (use after 17:00, overnight, or weekends; do not cross weekday 09:00/19:00).
 duration = "12:00:00"
 number_servers = 1
 suffix = "00"
