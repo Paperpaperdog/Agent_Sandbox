@@ -76,6 +76,55 @@ def git_head_sha(repo: Path | str | None = None) -> str:
     return (proc.stdout or "").strip()
 
 
+def resolve_execution_git_sha(
+    *,
+    repo: Path | str | None = None,
+    git_sha_override: str | None = None,
+) -> tuple[str, List[str]]:
+    """Resolve the execution-source Git SHA without allowing spoofed overrides.
+
+    When the repository has a resolvable HEAD, that SHA is authoritative.
+    ``GIT_SHA`` / ``git_sha_override`` may only fill in when HEAD is unavailable
+    (e.g. export without ``.git``). An override that disagrees with HEAD is
+    rejected — do not use it to bypass stratum execution pins.
+    """
+    reasons: List[str] = []
+    head = git_head_sha(repo)
+    override = str(git_sha_override or "").strip()
+    if head and override and override != head:
+        reasons.append("git_sha_override_spoof_ne_head")
+        return head, reasons
+    if head:
+        return head, reasons
+    if override:
+        return override, reasons
+    reasons.append("execution_git_sha_unresolvable")
+    return "", reasons
+
+
+def expected_execution_sha_for_stratum(
+    aggregate_doc: Mapping[str, Any],
+    *,
+    stratum: str,
+) -> str:
+    """Return the experimentally validated execution SHA for a repeat stratum."""
+    key = str(stratum or "").strip().lower().replace("-", "_")
+    if key == "vm":
+        return str(
+            aggregate_doc.get("experimentally_validated_vm_sha")
+            or (aggregate_doc.get("vm_stratum") or {}).get("git_sha")
+            or aggregate_doc.get("git_sha")
+            or ""
+        )
+    if key == "bare_metal":
+        return str(
+            aggregate_doc.get("experimentally_validated_fast_sha")
+            or (aggregate_doc.get("bare_metal_stratum") or {}).get("git_sha")
+            or ""
+        )
+    return ""
+
+
 def missing_campaign_provenance(
     *,
     git_sha: str,
@@ -768,6 +817,7 @@ def verify_aggregate_campaign_gate(
     repeat_platforms: Sequence[str] | None = None,
     repeat_stratum: str | None = None,
     repo: Path | str | None = None,
+    original_gate_paths: Mapping[str, Path | str] | None = None,
 ) -> GateCheckResult:
     """Authorize five-platform repeats only when both strata PASS with matching contract.
 
@@ -776,6 +826,13 @@ def verify_aggregate_campaign_gate(
     (``scenario_a_aggregate_campaign_gate_v1_equivalence``). Equivalence mode
     always re-runs Git-object verification; a stored ``ok=true`` flag is never
     sufficient.
+
+    ``git_sha`` is the **execution-source** SHA of the checkout that will run
+    cells — never the offline verification-tool revision. In equivalence mode
+    with ``repeat_stratum``:
+
+    - ``vm`` → must equal ``experimentally_validated_vm_sha``
+    - ``bare_metal`` → must equal ``experimentally_validated_fast_sha``
 
     When ``repeat_platforms`` / ``repeat_stratum`` are provided, also require that
     the requested repeated run matches an authorized environment stratum exactly
@@ -826,8 +883,28 @@ def verify_aggregate_campaign_gate(
         for r in reasons
         if r not in {"environment_hostname_missing", "environment_kubeconfig_missing"}
     ]
-    if str(doc.get("git_sha") or "") != str(git_sha):
-        reasons.append("git_sha_mismatch")
+
+    stratum_for_exec = (repeat_stratum or "").strip().lower().replace("-", "_")
+    if equivalence_mode and stratum_for_exec in ("vm", "bare_metal"):
+        want_exec = expected_execution_sha_for_stratum(
+            doc, stratum=stratum_for_exec
+        )
+        if not want_exec:
+            reasons.append("stratum_experimental_execution_sha_missing")
+        elif str(git_sha) != want_exec:
+            reasons.append(
+                f"execution_sha_ne_stratum_experimental_sha:"
+                f"stratum={stratum_for_exec}:got={git_sha}:want={want_exec}"
+            )
+        tool = str(doc.get("verification_tool_git_sha") or "")
+        if tool and str(git_sha) == tool and tool != want_exec:
+            reasons.append("execution_sha_is_verification_tool_not_experimental")
+    else:
+        # Exact-SHA policy, or equivalence document check without a repeat stratum:
+        # caller SHA must match the aggregate tip (VM experimental under equivalence).
+        if str(doc.get("git_sha") or "") != str(git_sha):
+            reasons.append("git_sha_mismatch")
+
     if str(doc.get("image") or "") != str(image):
         reasons.append("image_digest_mismatch")
     if str(doc.get("config_sha256") or "") != str(config_digest):
@@ -853,12 +930,21 @@ def verify_aggregate_campaign_gate(
             reasons.append("equivalence_certificate_missing")
         else:
             root = Path(repo) if repo is not None else Path.cwd()
-            live = reverify_equivalence_document(cert, repo=root)
+            live = reverify_equivalence_document(
+                cert,
+                repo=root,
+                original_gate_paths=original_gate_paths,
+            )
             if not live.ok:
                 reasons.extend(f"equivalence_reverify:{r}" for r in live.reasons)
             # Do not trust stored live_ok / certificate.ok without reverify.
             if block.get("live_ok") is True and not live.ok:
                 reasons.append("stored_live_ok_true_but_reverify_failed")
+            # Launch-path audits must bind gate hashes; fail closed if omitted.
+            if original_gate_paths is None and (
+                repeat_stratum is not None or repeat_platforms is not None
+            ):
+                reasons.append("original_gate_paths_required_for_repeat_authorization")
         # Distinguish experimental SHAs from verification-tool SHA.
         if not str(doc.get("experimentally_validated_vm_sha") or "").strip():
             reasons.append("experimentally_validated_vm_sha_missing")
@@ -948,5 +1034,10 @@ def verify_aggregate_campaign_gate(
         reasons=sorted(set(reasons)),
         expected_cells=expected,
         observed_cells=list(doc.get("expected_cells") or []),
-        details={"gate_path": str(path), "schema": doc.get("schema")},
+        details={
+            "gate_path": str(path),
+            "schema": doc.get("schema"),
+            "execution_git_sha": git_sha,
+            "repeat_stratum": stratum_for_exec or None,
+        },
     )

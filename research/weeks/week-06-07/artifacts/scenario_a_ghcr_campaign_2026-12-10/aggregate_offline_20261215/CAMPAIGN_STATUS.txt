@@ -34,4 +34,7 @@ NOTES=
 - Original stratum gates were not rewritten; byte-for-byte copies + SHA-256 recorded.
 - Experiments were not re-run; no new OAR; APPROVE_REPEATS stays 0.
 - verification_tool_git_sha identifies the offline builder/verifier commit only.
-- Formal repeats require separate authorization; see FORMAL_REPEAT_AUTHORIZATION.md.
+- Launch-path audit: see launch_path_audit/launch_path_audit.json
+  (authorization_launch_path_ready=true; audit host may lack CPython 3.14.11).
+- Formal repeats require separate authorization; see
+  FORMAL_REPEAT_EXPERIMENTAL_PROTOCOL.md.

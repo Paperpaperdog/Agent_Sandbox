@@ -22,16 +22,32 @@
 #   STOP_ON_FAIL             1 for validation (default); 0 to continue after failures
 #   APPROVE_REPEATS          Must be 1 for pilot / repeats>1 AND a matching PASS gate
 #   VALIDATION_GATE_REPORT   Path to aggregate_campaign_gate.json (preferred) or
-#                            a full five-platform validation_gate.json
+#                            a full five-platform validation_gate.json.
+#                            Recognizes both exact-SHA
+#                            (scenario_a_aggregate_campaign_gate_v1) and
+#                            equivalence
+#                            (scenario_a_aggregate_campaign_gate_v1_equivalence).
+#   ORIGINAL_VM_GATE         Path to preserved vm_stratum_gate.json (required for
+#                            equivalence-aware repeat authorization)
+#   ORIGINAL_BM_GATE         Path to preserved bare_metal_stratum_gate.json
 #   DRY_RUN                  1 = print planned cells without executing
 #   REQUIRE_TRACE            1 = acceptance requires trace_sha256_verify (default 1)
-#   STRATUM_HOST_CLASS       vm | bare_metal (recorded into stratum gates)
+#   STRATUM_HOST_CLASS       vm | bare_metal (required for repeats; selects
+#                            experimentally validated execution SHA)
+#   EXECUTION_REPO           Checkout that supplies workload/runtime code and the
+#                            execution Git SHA (default: tools ROOT). Set this to
+#                            the experimentally validated tip while invoking the
+#                            matrix script / PYTHONPATH from the authorization-
+#                            tool revision.
 #   SCENARIO_A_WORKLOAD_NODE Intended worker hostname for all four VM platforms
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-cd "$ROOT"
+EXECUTION_REPO=${EXECUTION_REPO:-$ROOT}
+# Prefer authorization-tool modules from ROOT (where this script lives); keep any
+# caller PYTHONPATH after that. Workload CWD is the execution checkout.
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+cd "$EXECUTION_REPO"
 
 PHASE=${1:-validation}
 REPEATS=${2:-1}
@@ -71,9 +87,10 @@ if [[ -n "$ENV_FILE" ]]; then
     OPEN_SANDBOX_DOMAIN="${OPEN_SANDBOX_DOMAIN:-}" \
     OPENSANDBOX_FAST_TEMPLATE_ID="${OPENSANDBOX_FAST_TEMPLATE_ID:-}" \
     SCENARIO_A_WORKLOAD_NODE="${SCENARIO_A_WORKLOAD_NODE:-}" \
-    python3 - <<'PY'
+    ROOT_FOR_TOOLS="$ROOT" python3 - <<'PY'
 import os, sys
 from pathlib import Path
+sys.path.insert(0, os.environ.get("ROOT_FOR_TOOLS") or "")
 from benchmark.runtime_env import shell_exports_for_missing
 try:
     print(shell_exports_for_missing(Path(os.environ["ENV_FILE_PATH"]), environ=os.environ))
@@ -90,6 +107,7 @@ fi
 # Fail closed before any cell when OpenSandbox platforms need credentials.
 python3 - <<PY
 import os, sys
+sys.path.insert(0, "$ROOT")
 from benchmark.runtime_env import require_opensandbox_credentials
 platforms = """$PLATFORMS""".split()
 try:
@@ -143,14 +161,19 @@ if [[ "$needs_gate" -eq 1 ]]; then
   python3 - <<PY
 import json, os, platform, sys, yaml
 from pathlib import Path
+# Authorization-tool modules must win over the execution checkout's older tree
+# (cwd is on sys.path[0] after cd "\$EXECUTION_REPO").
+sys.path.insert(0, "$ROOT")
 from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
 from benchmark.validation.gate import (
     AGGREGATE_GATE_SCHEMA,
+    AGGREGATE_GATE_SCHEMA_EQUIVALENCE,
     FULL_CAMPAIGN_MODES,
     FULL_CAMPAIGN_PLATFORMS,
     config_sha256,
-    git_head_sha,
+    expected_execution_sha_for_stratum,
     missing_campaign_provenance,
+    resolve_execution_git_sha,
     verify_aggregate_campaign_gate,
     verify_validation_gate,
 )
@@ -158,7 +181,22 @@ from benchmark.validation.gate import (
 config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {}
 image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
-git_sha = (os.environ.get("GIT_SHA") or "").strip() or git_head_sha(Path("$ROOT"))
+repo = Path("$EXECUTION_REPO")
+git_sha, spoof_reasons = resolve_execution_git_sha(
+  repo=repo,
+  git_sha_override=(os.environ.get("GIT_SHA") or "").strip() or None,
+)
+if spoof_reasons:
+  print(
+    "REFUSING: execution Git SHA resolution failed:",
+    "; ".join(spoof_reasons),
+    file=sys.stderr,
+  )
+  print(
+    "Do not spoof GIT_SHA over a resolvable HEAD to bypass stratum pins.",
+    file=sys.stderr,
+  )
+  raise SystemExit(2)
 wl = cfg.get("workload") or {}
 trace = str(wl.get("trace_sha256") or "")
 idle = (
@@ -184,7 +222,49 @@ if missing:
   raise SystemExit(2)
 gate_path = Path("$VALIDATION_GATE_REPORT")
 doc = json.loads(gate_path.read_text())
-if doc.get("schema") == AGGREGATE_GATE_SCHEMA:
+schema = str(doc.get("schema") or "")
+stratum = (os.environ.get("STRATUM_HOST_CLASS") or "").strip().lower().replace("-", "_")
+if schema in (AGGREGATE_GATE_SCHEMA, AGGREGATE_GATE_SCHEMA_EQUIVALENCE):
+  if not stratum:
+    print(
+      "REFUSING: STRATUM_HOST_CLASS=vm|bare_metal is required for aggregate "
+      "repeat authorization",
+      file=sys.stderr,
+    )
+    raise SystemExit(2)
+  original_gate_paths = None
+  if schema == AGGREGATE_GATE_SCHEMA_EQUIVALENCE:
+    # Bind certificate to preserved original stratum gates (byte hashes).
+    vm_gate = (os.environ.get("ORIGINAL_VM_GATE") or "").strip()
+    bm_gate = (os.environ.get("ORIGINAL_BM_GATE") or "").strip()
+    if not vm_gate or not bm_gate:
+      print(
+        "REFUSING: equivalence-aware repeats require ORIGINAL_VM_GATE and "
+        "ORIGINAL_BM_GATE paths to the preserved original stratum gates",
+        file=sys.stderr,
+      )
+      raise SystemExit(2)
+    original_gate_paths = {
+      "vm_stratum_gate.json": vm_gate,
+      "bare_metal_stratum_gate.json": bm_gate,
+    }
+    want = expected_execution_sha_for_stratum(doc, stratum=stratum)
+    tool = str(doc.get("verification_tool_git_sha") or "")
+    print(
+      json.dumps(
+        {
+          "repeat_stratum": stratum,
+          "execution_git_sha": git_sha,
+          "expected_execution_sha": want,
+          "verification_tool_git_sha": tool,
+          "note": (
+            "execution_git_sha must match the experimentally validated "
+            "stratum tip; verification_tool_git_sha is not an execution source"
+          ),
+        },
+        indent=2,
+      )
+    )
   result = verify_aggregate_campaign_gate(
     gate_path,
     git_sha=git_sha,
@@ -193,10 +273,20 @@ if doc.get("schema") == AGGREGATE_GATE_SCHEMA:
     trace_sha256=trace,
     idle_duration_s=idle,
     repeat_platforms="$PLATFORMS".split(),
-    repeat_stratum=(os.environ.get("STRATUM_HOST_CLASS") or "").strip() or None,
+    repeat_stratum=stratum,
+    repo=repo,
+    original_gate_paths=original_gate_paths,
   )
 else:
   # Legacy full five-platform gate still accepted; partial gates must not authorize.
+  # Equivalence aggregates must never fall through here.
+  if "equivalence" in schema:
+    print(
+      "REFUSING: unrecognized equivalence aggregate schema "
+      f"{schema!r}; expected {AGGREGATE_GATE_SCHEMA_EQUIVALENCE!r}",
+      file=sys.stderr,
+    )
+    raise SystemExit(2)
   result = verify_validation_gate(
     gate_path,
     git_sha=git_sha,
@@ -231,17 +321,28 @@ mkdir -p "$OUT_ROOT"
 python3 - <<PY
 import json, os, platform, subprocess, sys, time, yaml
 from pathlib import Path
+sys.path.insert(0, "$ROOT")
 from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
 from benchmark.validation.gate import (
     config_sha256,
-    git_head_sha,
     missing_campaign_provenance,
+    resolve_execution_git_sha,
 )
 out = Path("$OUT_ROOT")
 config_path = Path("$CONFIG")
 cfg = yaml.safe_load(config_path.read_text()) or {} if config_path.exists() else {}
 image = str((cfg.get("workload") or {}).get("image") or GHCR_STATUS_API_IMAGE)
-git_sha = (os.environ.get("GIT_SHA") or "").strip() or git_head_sha(Path("$ROOT"))
+git_sha, spoof_reasons = resolve_execution_git_sha(
+  repo=Path("$EXECUTION_REPO"),
+  git_sha_override=(os.environ.get("GIT_SHA") or "").strip() or None,
+)
+if spoof_reasons:
+  print(
+    "REFUSING: execution Git SHA resolution failed:",
+    "; ".join(spoof_reasons),
+    file=sys.stderr,
+  )
+  raise SystemExit(2)
 config_digest = config_sha256(config_path) if config_path.exists() else ""
 meta = {
   "phase": "$PHASE",
@@ -249,6 +350,10 @@ meta = {
   "config": "$CONFIG",
   "config_sha256": config_digest or None,
   "git_sha": git_sha,
+  "execution_git_sha": git_sha,
+  "execution_repo": "$EXECUTION_REPO",
+  "authorization_tools_root": "$ROOT",
+  "stratum_host_class": (os.environ.get("STRATUM_HOST_CLASS") or "").strip() or None,
   "image": image,
   "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
   "hostname": platform.node(),
@@ -263,6 +368,8 @@ meta = {
   "campaign_id": out.name,
   "validation_gate_report": "$VALIDATION_GATE_REPORT" or None,
   "approve_repeats": "$APPROVE_REPEATS" == "1",
+  "python_executable": sys.executable,
+  "python_version": platform.python_version(),
 }
 if "$DRY_RUN" != "1":
   missing = missing_campaign_provenance(
@@ -281,7 +388,8 @@ if "$DRY_RUN" != "1":
       file=sys.stderr,
     )
     print(
-      "Hint: export GIT_SHA=<full sha> when the tree has no .git; "
+      "Hint: checkout the stratum experimentally validated tip "
+      "(or export GIT_SHA only when .git is absent); "
       "set KUBECONFIG; use a digest-pinned image in CONFIG.",
       file=sys.stderr,
     )
@@ -457,8 +565,9 @@ for ((s=1; s<=REPEATS; s++)); do
 done
 
 python3 - <<PY
-import json, os, time, yaml
+import json, os, sys, time, yaml
 from pathlib import Path
+sys.path.insert(0, "$ROOT")
 from benchmark.adapters.workload_launch import GHCR_STATUS_API_IMAGE
 from benchmark.validation.gate import (
     BARE_METAL_STRATUM_PLATFORMS,
@@ -513,7 +622,7 @@ idle = (
   or workload.get("idle_gap_seconds")
   or 243
 )
-git_sha = str(meta.get("git_sha") or "").strip() or git_head_sha(Path("$ROOT"))
+git_sha = str(meta.get("git_sha") or "").strip() or git_head_sha(Path("$EXECUTION_REPO"))
 config_digest = str(meta.get("config_sha256") or "").strip() or config_sha256(config_path)
 platforms = "$PLATFORMS".split()
 modes = "$MODES".split()

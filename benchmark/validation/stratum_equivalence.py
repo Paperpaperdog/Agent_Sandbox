@@ -481,10 +481,52 @@ def build_equivalence_document(
     }
 
 
+def file_sha256(path: Path | str) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_bound_original_gate_hashes(
+    doc: Mapping[str, Any],
+    *,
+    gate_paths: Mapping[str, Path | str],
+) -> List[str]:
+    """Require certificate hashes to match the preserved original gate files."""
+    reasons: List[str] = []
+    stored = doc.get("original_gate_file_sha256") or {}
+    if not isinstance(stored, Mapping) or not stored:
+        reasons.append("equivalence_missing_original_gate_hashes")
+        return reasons
+    for key, path in gate_paths.items():
+        expected = str(stored.get(key) or "").strip()
+        if not expected:
+            reasons.append(f"equivalence_missing_hash_for:{key}")
+            continue
+        p = Path(path)
+        if not p.is_file():
+            reasons.append(f"original_gate_file_missing:{key}")
+            continue
+        actual = file_sha256(p)
+        if actual != expected:
+            reasons.append(f"original_gate_hash_mismatch:{key}")
+    # Both stratum keys must be present in the certificate for this campaign.
+    for required in (
+        "bare_metal_stratum_gate.json",
+        "vm_stratum_gate.json",
+    ):
+        if required not in stored:
+            reasons.append(f"equivalence_certificate_missing_gate_hash_key:{required}")
+    return reasons
+
+
 def reverify_equivalence_document(
     doc: Mapping[str, Any],
     *,
     repo: Path | str,
+    original_gate_paths: Mapping[str, Path | str] | None = None,
 ) -> EquivalenceResult:
     """Independently re-validate a stored equivalence document via Git objects."""
     reasons: List[str] = []
@@ -523,8 +565,18 @@ def reverify_equivalence_document(
         doc.get("resolved_newer_sha")
     ) != str(live.details.get("newer_sha") or ""):
         reasons.append("stored_resolved_newer_sha_mismatch")
+    gate_hash_reasons: List[str] = []
+    if original_gate_paths is not None:
+        gate_hash_reasons = verify_bound_original_gate_hashes(
+            doc, gate_paths=original_gate_paths
+        )
+        reasons.extend(gate_hash_reasons)
     return EquivalenceResult(
         ok=not reasons and live.ok,
         reasons=sorted(set(reasons)),
-        details={"live": live.to_dict(), "stored_ok": doc.get("ok")},
+        details={
+            "live": live.to_dict(),
+            "stored_ok": doc.get("ok"),
+            "original_gate_hash_reasons": gate_hash_reasons,
+        },
     )
