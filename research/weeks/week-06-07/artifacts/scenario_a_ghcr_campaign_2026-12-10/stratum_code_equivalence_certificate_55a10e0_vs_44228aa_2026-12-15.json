@@ -1,0 +1,83 @@
+{
+  "schema": "scenario_a_stratum_code_equivalence_certificate_v0_proposal",
+  "status": "proposal_only_not_aggregate_pass",
+  "created_utc": "2026-12-14T23:32:01Z",
+  "fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+  "vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+  "ancestry_55a10e0_of_44228aa": true,
+  "commits_55a10e0_to_44228aa": [
+    "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8 Fix Substrate WorkerPool nodeSelector for ate.dev/v1 CRD schema.",
+    "e5e0fd1e74cf028f3e4047dde5982316cc8355ee Restore shared freeze Git SHA to content tip 55a10e0.",
+    "ebd772805a0c0936a304a802ed8ae411b6f32fed Stop SHA chase: record current branch tip as shared freeze Git SHA.",
+    "f2c4c54105d8fdf8e98445b0bb64ecb5ce9a9060 Align freeze docs to pushed branch-tip SHA.",
+    "21066f0ea348f82433ae2302d3d017a35ee9e3e4 Record branch-tip freeze SHA alongside content tip 55a10e0.",
+    "99c830521062cd78b67e88e8960d3f68ca6a1dca Pin Natalia freeze documents to shared tip 55a10e0."
+  ],
+  "changed_files": [
+    {
+      "path": "benchmark/adapters/substrate.py",
+      "sha256_at_55a10e0": "9588460d6a2304e8709d6968019e1b5afed5d415396ae696d754086dfca11f09",
+      "sha256_at_44228aa": "9ac71a2e6de36c4e94031aaa8c98459abe58f140c0b45e5b1732f40b6abbd494",
+      "bytes_55a10e0": 50067,
+      "bytes_44228aa": 50012
+    },
+    {
+      "path": "benchmark/tests/test_workload_launch.py",
+      "sha256_at_55a10e0": "abec7fe44a90ba91e0481c147f7772fe30e677945219d509d7458f54ae7557ab",
+      "sha256_at_44228aa": "457063aa270aeaf5b70af2173e45c312d6511e5613dc4ded4b80047b727e0bab",
+      "bytes_55a10e0": 15589,
+      "bytes_44228aa": 18058
+    },
+    {
+      "path": "research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md",
+      "sha256_at_55a10e0": "e8e54cabb87be221db4e901331420cd4df4cef7a6500059edbd64ead1be626f3",
+      "sha256_at_44228aa": "f2d24863a36394301bc45a211b7f3ad35fea9529c591ff7829abc523471a7891",
+      "bytes_55a10e0": 5108,
+      "bytes_44228aa": 5108
+    },
+    {
+      "path": "research/weeks/week-06-07/scenario_a_five_platform_live_campaign_plan_2026-12-14.md",
+      "sha256_at_55a10e0": "312604ea84e125fa62056ae0b1efc771fb238d95e92d7443ae22a6e864c7497a",
+      "sha256_at_44228aa": "a2ca6c5f0d3fed6a604d7d5d496e2034a94831810dd981326df7d1c76e4227b9",
+      "bytes_55a10e0": 5508,
+      "bytes_44228aa": 5508
+    }
+  ],
+  "executable_delta_paths": [
+    "benchmark/adapters/substrate.py",
+    "benchmark/tests/test_workload_launch.py"
+  ],
+  "fast_and_shared_surfaces_identical": true,
+  "preserved_gates": {
+    "bare_metal": {
+      "path": "research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json",
+      "gate_pass": true,
+      "git_sha": "55a10e0cddec365694a1b29a03ebe07370225184"
+    },
+    "vm": {
+      "path": "research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/vm_stratum_gate.json",
+      "gate_pass": true,
+      "git_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8"
+    }
+  },
+  "acceptance_pass_count": 10,
+  "shared_contract": {
+    "image": "ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52",
+    "config_sha256": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6",
+    "trace_sha256": "67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a",
+    "requirements_sha256": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9",
+    "idle_duration_s": 243
+  },
+  "current_aggregate_simulation": {
+    "gate_pass": false,
+    "reasons": [
+      "bare_metal_git_sha_mismatch",
+      "cross_stratum_git_sha_mismatch"
+    ],
+    "note": "Diagnostic only; aggregate implementation not modified; aggregate PASS not declared"
+  },
+  "policy_options_requiring_explicit_approval": [
+    "A_stratum_specific_equivalence_certificate",
+    "B_revalidate_fast_on_44228aa_under_current_identical_git_sha_rule"
+  ]
+}

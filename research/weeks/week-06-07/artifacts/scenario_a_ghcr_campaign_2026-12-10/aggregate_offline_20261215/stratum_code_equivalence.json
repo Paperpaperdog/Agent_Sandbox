@@ -1,0 +1,397 @@
+{
+  "schema": "scenario_a_stratum_code_equivalence_v1",
+  "policy_version": "scenario_a_stratum_code_equivalence_v1",
+  "ok": true,
+  "reasons": [],
+  "experimentally_validated_fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+  "experimentally_validated_vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+  "verification_tool_git_sha": "2b93c9c3587012e633bd9def462275e4be8a5e3a",
+  "resolved_older_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+  "resolved_newer_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+  "ancestry_verified": true,
+  "allowed_runtime_delta_paths": [
+    "benchmark/adapters/substrate.py"
+  ],
+  "allowed_test_delta_paths": [
+    "benchmark/tests/test_workload_launch.py"
+  ],
+  "allowed_docs_prefixes": [
+    "research/"
+  ],
+  "changed_paths": [
+    {
+      "status": "M",
+      "path": "benchmark/adapters/substrate.py",
+      "new_path": null,
+      "allow_class": "runtime",
+      "git_blob_oid_older": "cc4dedf39758acfb713a0309a2d2bef91f28f29a",
+      "git_blob_oid_newer": "5ae566daa25431f941823da61480de72fb40eb08",
+      "sha256_older": "9588460d6a2304e8709d6968019e1b5afed5d415396ae696d754086dfca11f09",
+      "sha256_newer": "9ac71a2e6de36c4e94031aaa8c98459abe58f140c0b45e5b1732f40b6abbd494"
+    },
+    {
+      "status": "M",
+      "path": "benchmark/tests/test_workload_launch.py",
+      "new_path": null,
+      "allow_class": "test",
+      "git_blob_oid_older": "7aa4a304503f4929ca43b363c6176183444c0704",
+      "git_blob_oid_newer": "332aa54b00800a704560c382a6b8c5edb251456f",
+      "sha256_older": "abec7fe44a90ba91e0481c147f7772fe30e677945219d509d7458f54ae7557ab",
+      "sha256_newer": "457063aa270aeaf5b70af2173e45c312d6511e5613dc4ded4b80047b727e0bab"
+    },
+    {
+      "status": "M",
+      "path": "research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md",
+      "new_path": null,
+      "allow_class": "docs",
+      "git_blob_oid_older": "5100391ee8b0effca166722b06a828482989dad5",
+      "git_blob_oid_newer": "02563d19e6798f28d075bb6f596270f17cebd08b",
+      "sha256_older": "e8e54cabb87be221db4e901331420cd4df4cef7a6500059edbd64ead1be626f3",
+      "sha256_newer": "f2d24863a36394301bc45a211b7f3ad35fea9529c591ff7829abc523471a7891"
+    },
+    {
+      "status": "M",
+      "path": "research/weeks/week-06-07/scenario_a_five_platform_live_campaign_plan_2026-12-14.md",
+      "new_path": null,
+      "allow_class": "docs",
+      "git_blob_oid_older": "09fe4d4dbf8297794591c1b6b8ba3bd5f741bce8",
+      "git_blob_oid_newer": "3e0e383f5d2b84771835ff5053e53b8a932b2a62",
+      "sha256_older": "312604ea84e125fa62056ae0b1efc771fb238d95e92d7443ae22a6e864c7497a",
+      "sha256_newer": "a2ca6c5f0d3fed6a604d7d5d496e2034a94831810dd981326df7d1c76e4227b9"
+    }
+  ],
+  "delta_blobs": {
+    "benchmark/adapters/substrate.py": {
+      "sha256_older": "9588460d6a2304e8709d6968019e1b5afed5d415396ae696d754086dfca11f09",
+      "sha256_newer": "9ac71a2e6de36c4e94031aaa8c98459abe58f140c0b45e5b1732f40b6abbd494",
+      "git_blob_oid_older": "cc4dedf39758acfb713a0309a2d2bef91f28f29a",
+      "git_blob_oid_newer": "5ae566daa25431f941823da61480de72fb40eb08"
+    },
+    "benchmark/tests/test_workload_launch.py": {
+      "sha256_older": "abec7fe44a90ba91e0481c147f7772fe30e677945219d509d7458f54ae7557ab",
+      "sha256_newer": "457063aa270aeaf5b70af2173e45c312d6511e5613dc4ded4b80047b727e0bab",
+      "git_blob_oid_older": "7aa4a304503f4929ca43b363c6176183444c0704",
+      "git_blob_oid_newer": "332aa54b00800a704560c382a6b8c5edb251456f"
+    }
+  },
+  "required_identical": [
+    {
+      "path": "benchmark/adapters/opensandbox_fast.py",
+      "sha256_older": "5c5df4b8b034a0746544b1f7ad58c1aa03d9dc674c55c1c3714de7b5d3476fb2",
+      "sha256_newer": "5c5df4b8b034a0746544b1f7ad58c1aa03d9dc674c55c1c3714de7b5d3476fb2"
+    },
+    {
+      "path": "benchmark/adapters/opensandbox_base.py",
+      "sha256_older": "0b6c0e9e712a83b06378805ef569ee8519c6cc434bd06dbae5907a795d66099c",
+      "sha256_newer": "0b6c0e9e712a83b06378805ef569ee8519c6cc434bd06dbae5907a795d66099c"
+    },
+    {
+      "path": "benchmark/adapters/opensandbox_batch.py",
+      "sha256_older": "9f87aca1c4e4612a431f6df2ed4ad14b5e2a9b32b665e6aa192a8c260f236750",
+      "sha256_newer": "9f87aca1c4e4612a431f6df2ed4ad14b5e2a9b32b665e6aa192a8c260f236750"
+    },
+    {
+      "path": "benchmark/adapters/native_pod.py",
+      "sha256_older": "b47a7feeeda59ab5f8aedf85f192222e14a7411c443ab15a26ed6a5a59e56f59",
+      "sha256_newer": "b47a7feeeda59ab5f8aedf85f192222e14a7411c443ab15a26ed6a5a59e56f59"
+    },
+    {
+      "path": "benchmark/adapters/agent_sandbox.py",
+      "sha256_older": "7241c8d03377b7fddf1c3b032c946a6f6c8086f72f6cca105101d8c7ed4e24a2",
+      "sha256_newer": "7241c8d03377b7fddf1c3b032c946a6f6c8086f72f6cca105101d8c7ed4e24a2"
+    },
+    {
+      "path": "benchmark/adapters/placement.py",
+      "sha256_older": "5e4e21bd08794c5597ce8b86dcd31fe99369c122ad7d58b75fc39df241254bb1",
+      "sha256_newer": "5e4e21bd08794c5597ce8b86dcd31fe99369c122ad7d58b75fc39df241254bb1"
+    },
+    {
+      "path": "benchmark/adapters/workload_launch.py",
+      "sha256_older": "88546447a697c6cd8f01a084c22262bd624a150cdaf1d617cea7e8d5d7948bb3",
+      "sha256_newer": "88546447a697c6cd8f01a084c22262bd624a150cdaf1d617cea7e8d5d7948bb3"
+    },
+    {
+      "path": "benchmark/adapters/base.py",
+      "sha256_older": "52e957c1b0793ac78436723328c72319db5d68fb39f32bfd08b07b5e4bacb253",
+      "sha256_newer": "52e957c1b0793ac78436723328c72319db5d68fb39f32bfd08b07b5e4bacb253"
+    },
+    {
+      "path": "benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml",
+      "sha256_older": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6",
+      "sha256_newer": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6"
+    },
+    {
+      "path": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+      "sha256_older": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162",
+      "sha256_newer": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162"
+    },
+    {
+      "path": "benchmark/requirements.txt",
+      "sha256_older": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9",
+      "sha256_newer": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9"
+    },
+    {
+      "path": "benchmark/run.py",
+      "sha256_older": "03eda9f1050d37f19733b512ed8ad21f5f7a57f02e74ce394571a149fd5988ab",
+      "sha256_newer": "03eda9f1050d37f19733b512ed8ad21f5f7a57f02e74ce394571a149fd5988ab"
+    },
+    {
+      "path": "benchmark/runtime_env.py",
+      "sha256_older": "dfc9a5cae6920b46f997fa315af3140a0571041527a6d88c8eb8d440c68a85c5",
+      "sha256_newer": "dfc9a5cae6920b46f997fa315af3140a0571041527a6d88c8eb8d440c68a85c5"
+    },
+    {
+      "path": "benchmark/scripts/run_controlled_matrix.sh",
+      "sha256_older": "389c4deaf5d255658a43bdfe8398c32f128fd433e8b01e09804d84f66502bc22",
+      "sha256_newer": "389c4deaf5d255658a43bdfe8398c32f128fd433e8b01e09804d84f66502bc22"
+    },
+    {
+      "path": "benchmark/scenarios/scenario_a.py",
+      "sha256_older": "51b63a0e825908e973f50563d8c4f08505f7027438c46e751d8f73ece97b7e0f",
+      "sha256_newer": "51b63a0e825908e973f50563d8c4f08505f7027438c46e751d8f73ece97b7e0f"
+    },
+    {
+      "path": "benchmark/metrics/resources.py",
+      "sha256_older": "3ec3ae01fa9bc37b4b67389edcaab8e784d42958e3956c05588217bf43208595",
+      "sha256_newer": "3ec3ae01fa9bc37b4b67389edcaab8e784d42958e3956c05588217bf43208595"
+    },
+    {
+      "path": "benchmark/validation/acceptance.py",
+      "sha256_older": "e0ca8b968fff8baae8b081dd8c3c918668a64aa39340b1e726d09fc8ab18323b",
+      "sha256_newer": "e0ca8b968fff8baae8b081dd8c3c918668a64aa39340b1e726d09fc8ab18323b"
+    },
+    {
+      "path": "benchmark/validation/gate.py",
+      "sha256_older": "b8edcbc8ef16bdfe18663d4dd3c20b0ee96c80d1455cc6505e1a3da5b0514ac7",
+      "sha256_newer": "b8edcbc8ef16bdfe18663d4dd3c20b0ee96c80d1455cc6505e1a3da5b0514ac7"
+    },
+    {
+      "path": "benchmark/verifiers/django_11099.py",
+      "sha256_older": "9f50bb2b3812dadd6dc435ede34015a69e5594dd6a4542fb80c5c919cdbd9d5b",
+      "sha256_newer": "9f50bb2b3812dadd6dc435ede34015a69e5594dd6a4542fb80c5c919cdbd9d5b"
+    },
+    {
+      "path": "benchmark/verifiers/assertion_manifest.yaml",
+      "sha256_older": "e9ecd91d2a24b9c142e00ef3baea5b8767d9f8e7fac25528ed2f02c9b742d54d",
+      "sha256_newer": "e9ecd91d2a24b9c142e00ef3baea5b8767d9f8e7fac25528ed2f02c9b742d54d"
+    },
+    {
+      "path": "benchmark/tests/test_opensandbox_fast.py",
+      "sha256_older": "0ffc755db6d62a5f5b7d7905cc86f085c31c96fef53b31f5cbb8b387ce177233",
+      "sha256_newer": "0ffc755db6d62a5f5b7d7905cc86f085c31c96fef53b31f5cbb8b387ce177233"
+    },
+    {
+      "path": "benchmark/tests/test_scenario_a_orchestration.py",
+      "sha256_older": "f28db6a51e59b85932ea290a18a3444eedab94d5308914f6bff4b469f1de63d3",
+      "sha256_newer": "f28db6a51e59b85932ea290a18a3444eedab94d5308914f6bff4b469f1de63d3"
+    },
+    {
+      "path": "benchmark/tests/test_scenario_a_shared_config_freeze.py",
+      "sha256_older": "e3129b58067d4ccab8fca3082cbc26837e63a5a10ad8dac718b628fde0fbb14d",
+      "sha256_newer": "e3129b58067d4ccab8fca3082cbc26837e63a5a10ad8dac718b628fde0fbb14d"
+    }
+  ],
+  "commits": [
+    "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8 Fix Substrate WorkerPool nodeSelector for ate.dev/v1 CRD schema.",
+    "e5e0fd1e74cf028f3e4047dde5982316cc8355ee Restore shared freeze Git SHA to content tip 55a10e0.",
+    "ebd772805a0c0936a304a802ed8ae411b6f32fed Stop SHA chase: record current branch tip as shared freeze Git SHA.",
+    "f2c4c54105d8fdf8e98445b0bb64ecb5ce9a9060 Align freeze docs to pushed branch-tip SHA.",
+    "21066f0ea348f82433ae2302d3d017a35ee9e3e4 Record branch-tip freeze SHA alongside content tip 55a10e0.",
+    "99c830521062cd78b67e88e8960d3f68ca6a1dca Pin Natalia freeze documents to shared tip 55a10e0."
+  ],
+  "original_gate_file_sha256": {
+    "bare_metal_stratum_gate.json": "d3e8b720f57c514a1e0179dfbee0136db866b2590b71f78f06dc6558335ab629",
+    "vm_stratum_gate.json": "d562b37dbcdc7403737e977e9a633b959fadf3c429b8a364eb75681b39663ca7"
+  },
+  "note": "Aggregate verification must re-run verify_stratum_code_equivalence against Git objects; do not trust ok=true in isolation. Experiments ran on experimentally_validated_* SHAs, not on verification_tool_git_sha.",
+  "details": {
+    "policy_version": "scenario_a_stratum_code_equivalence_v1",
+    "schema": "scenario_a_stratum_code_equivalence_v1",
+    "repo": "/home/bjin/Agent_Sandbox",
+    "older_sha_requested": "55a10e0cddec365694a1b29a03ebe07370225184",
+    "newer_sha_requested": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+    "older_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+    "newer_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+    "changed_paths": [
+      {
+        "status": "M",
+        "path": "benchmark/adapters/substrate.py",
+        "new_path": null,
+        "allow_class": "runtime",
+        "git_blob_oid_older": "cc4dedf39758acfb713a0309a2d2bef91f28f29a",
+        "git_blob_oid_newer": "5ae566daa25431f941823da61480de72fb40eb08",
+        "sha256_older": "9588460d6a2304e8709d6968019e1b5afed5d415396ae696d754086dfca11f09",
+        "sha256_newer": "9ac71a2e6de36c4e94031aaa8c98459abe58f140c0b45e5b1732f40b6abbd494"
+      },
+      {
+        "status": "M",
+        "path": "benchmark/tests/test_workload_launch.py",
+        "new_path": null,
+        "allow_class": "test",
+        "git_blob_oid_older": "7aa4a304503f4929ca43b363c6176183444c0704",
+        "git_blob_oid_newer": "332aa54b00800a704560c382a6b8c5edb251456f",
+        "sha256_older": "abec7fe44a90ba91e0481c147f7772fe30e677945219d509d7458f54ae7557ab",
+        "sha256_newer": "457063aa270aeaf5b70af2173e45c312d6511e5613dc4ded4b80047b727e0bab"
+      },
+      {
+        "status": "M",
+        "path": "research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T154720Z/NATALIA_SHARED_BENCHMARK_FREEZE.md",
+        "new_path": null,
+        "allow_class": "docs",
+        "git_blob_oid_older": "5100391ee8b0effca166722b06a828482989dad5",
+        "git_blob_oid_newer": "02563d19e6798f28d075bb6f596270f17cebd08b",
+        "sha256_older": "e8e54cabb87be221db4e901331420cd4df4cef7a6500059edbd64ead1be626f3",
+        "sha256_newer": "f2d24863a36394301bc45a211b7f3ad35fea9529c591ff7829abc523471a7891"
+      },
+      {
+        "status": "M",
+        "path": "research/weeks/week-06-07/scenario_a_five_platform_live_campaign_plan_2026-12-14.md",
+        "new_path": null,
+        "allow_class": "docs",
+        "git_blob_oid_older": "09fe4d4dbf8297794591c1b6b8ba3bd5f741bce8",
+        "git_blob_oid_newer": "3e0e383f5d2b84771835ff5053e53b8a932b2a62",
+        "sha256_older": "312604ea84e125fa62056ae0b1efc771fb238d95e92d7443ae22a6e864c7497a",
+        "sha256_newer": "a2ca6c5f0d3fed6a604d7d5d496e2034a94831810dd981326df7d1c76e4227b9"
+      }
+    ],
+    "required_identical": [
+      {
+        "path": "benchmark/adapters/opensandbox_fast.py",
+        "sha256_older": "5c5df4b8b034a0746544b1f7ad58c1aa03d9dc674c55c1c3714de7b5d3476fb2",
+        "sha256_newer": "5c5df4b8b034a0746544b1f7ad58c1aa03d9dc674c55c1c3714de7b5d3476fb2"
+      },
+      {
+        "path": "benchmark/adapters/opensandbox_base.py",
+        "sha256_older": "0b6c0e9e712a83b06378805ef569ee8519c6cc434bd06dbae5907a795d66099c",
+        "sha256_newer": "0b6c0e9e712a83b06378805ef569ee8519c6cc434bd06dbae5907a795d66099c"
+      },
+      {
+        "path": "benchmark/adapters/opensandbox_batch.py",
+        "sha256_older": "9f87aca1c4e4612a431f6df2ed4ad14b5e2a9b32b665e6aa192a8c260f236750",
+        "sha256_newer": "9f87aca1c4e4612a431f6df2ed4ad14b5e2a9b32b665e6aa192a8c260f236750"
+      },
+      {
+        "path": "benchmark/adapters/native_pod.py",
+        "sha256_older": "b47a7feeeda59ab5f8aedf85f192222e14a7411c443ab15a26ed6a5a59e56f59",
+        "sha256_newer": "b47a7feeeda59ab5f8aedf85f192222e14a7411c443ab15a26ed6a5a59e56f59"
+      },
+      {
+        "path": "benchmark/adapters/agent_sandbox.py",
+        "sha256_older": "7241c8d03377b7fddf1c3b032c946a6f6c8086f72f6cca105101d8c7ed4e24a2",
+        "sha256_newer": "7241c8d03377b7fddf1c3b032c946a6f6c8086f72f6cca105101d8c7ed4e24a2"
+      },
+      {
+        "path": "benchmark/adapters/placement.py",
+        "sha256_older": "5e4e21bd08794c5597ce8b86dcd31fe99369c122ad7d58b75fc39df241254bb1",
+        "sha256_newer": "5e4e21bd08794c5597ce8b86dcd31fe99369c122ad7d58b75fc39df241254bb1"
+      },
+      {
+        "path": "benchmark/adapters/workload_launch.py",
+        "sha256_older": "88546447a697c6cd8f01a084c22262bd624a150cdaf1d617cea7e8d5d7948bb3",
+        "sha256_newer": "88546447a697c6cd8f01a084c22262bd624a150cdaf1d617cea7e8d5d7948bb3"
+      },
+      {
+        "path": "benchmark/adapters/base.py",
+        "sha256_older": "52e957c1b0793ac78436723328c72319db5d68fb39f32bfd08b07b5e4bacb253",
+        "sha256_newer": "52e957c1b0793ac78436723328c72319db5d68fb39f32bfd08b07b5e4bacb253"
+      },
+      {
+        "path": "benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml",
+        "sha256_older": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6",
+        "sha256_newer": "9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6"
+      },
+      {
+        "path": "benchmark/configs/scenario_a_ghcr_status_api.yaml",
+        "sha256_older": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162",
+        "sha256_newer": "ed4984247ca8f3bb23167cd857a08d90801201853363314abdbca26be508c162"
+      },
+      {
+        "path": "benchmark/requirements.txt",
+        "sha256_older": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9",
+        "sha256_newer": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9"
+      },
+      {
+        "path": "benchmark/run.py",
+        "sha256_older": "03eda9f1050d37f19733b512ed8ad21f5f7a57f02e74ce394571a149fd5988ab",
+        "sha256_newer": "03eda9f1050d37f19733b512ed8ad21f5f7a57f02e74ce394571a149fd5988ab"
+      },
+      {
+        "path": "benchmark/runtime_env.py",
+        "sha256_older": "dfc9a5cae6920b46f997fa315af3140a0571041527a6d88c8eb8d440c68a85c5",
+        "sha256_newer": "dfc9a5cae6920b46f997fa315af3140a0571041527a6d88c8eb8d440c68a85c5"
+      },
+      {
+        "path": "benchmark/scripts/run_controlled_matrix.sh",
+        "sha256_older": "389c4deaf5d255658a43bdfe8398c32f128fd433e8b01e09804d84f66502bc22",
+        "sha256_newer": "389c4deaf5d255658a43bdfe8398c32f128fd433e8b01e09804d84f66502bc22"
+      },
+      {
+        "path": "benchmark/scenarios/scenario_a.py",
+        "sha256_older": "51b63a0e825908e973f50563d8c4f08505f7027438c46e751d8f73ece97b7e0f",
+        "sha256_newer": "51b63a0e825908e973f50563d8c4f08505f7027438c46e751d8f73ece97b7e0f"
+      },
+      {
+        "path": "benchmark/metrics/resources.py",
+        "sha256_older": "3ec3ae01fa9bc37b4b67389edcaab8e784d42958e3956c05588217bf43208595",
+        "sha256_newer": "3ec3ae01fa9bc37b4b67389edcaab8e784d42958e3956c05588217bf43208595"
+      },
+      {
+        "path": "benchmark/validation/acceptance.py",
+        "sha256_older": "e0ca8b968fff8baae8b081dd8c3c918668a64aa39340b1e726d09fc8ab18323b",
+        "sha256_newer": "e0ca8b968fff8baae8b081dd8c3c918668a64aa39340b1e726d09fc8ab18323b"
+      },
+      {
+        "path": "benchmark/validation/gate.py",
+        "sha256_older": "b8edcbc8ef16bdfe18663d4dd3c20b0ee96c80d1455cc6505e1a3da5b0514ac7",
+        "sha256_newer": "b8edcbc8ef16bdfe18663d4dd3c20b0ee96c80d1455cc6505e1a3da5b0514ac7"
+      },
+      {
+        "path": "benchmark/verifiers/django_11099.py",
+        "sha256_older": "9f50bb2b3812dadd6dc435ede34015a69e5594dd6a4542fb80c5c919cdbd9d5b",
+        "sha256_newer": "9f50bb2b3812dadd6dc435ede34015a69e5594dd6a4542fb80c5c919cdbd9d5b"
+      },
+      {
+        "path": "benchmark/verifiers/assertion_manifest.yaml",
+        "sha256_older": "e9ecd91d2a24b9c142e00ef3baea5b8767d9f8e7fac25528ed2f02c9b742d54d",
+        "sha256_newer": "e9ecd91d2a24b9c142e00ef3baea5b8767d9f8e7fac25528ed2f02c9b742d54d"
+      },
+      {
+        "path": "benchmark/tests/test_opensandbox_fast.py",
+        "sha256_older": "0ffc755db6d62a5f5b7d7905cc86f085c31c96fef53b31f5cbb8b387ce177233",
+        "sha256_newer": "0ffc755db6d62a5f5b7d7905cc86f085c31c96fef53b31f5cbb8b387ce177233"
+      },
+      {
+        "path": "benchmark/tests/test_scenario_a_orchestration.py",
+        "sha256_older": "f28db6a51e59b85932ea290a18a3444eedab94d5308914f6bff4b469f1de63d3",
+        "sha256_newer": "f28db6a51e59b85932ea290a18a3444eedab94d5308914f6bff4b469f1de63d3"
+      },
+      {
+        "path": "benchmark/tests/test_scenario_a_shared_config_freeze.py",
+        "sha256_older": "e3129b58067d4ccab8fca3082cbc26837e63a5a10ad8dac718b628fde0fbb14d",
+        "sha256_newer": "e3129b58067d4ccab8fca3082cbc26837e63a5a10ad8dac718b628fde0fbb14d"
+      }
+    ],
+    "delta_blobs": {
+      "benchmark/adapters/substrate.py": {
+        "sha256_older": "9588460d6a2304e8709d6968019e1b5afed5d415396ae696d754086dfca11f09",
+        "sha256_newer": "9ac71a2e6de36c4e94031aaa8c98459abe58f140c0b45e5b1732f40b6abbd494",
+        "git_blob_oid_older": "cc4dedf39758acfb713a0309a2d2bef91f28f29a",
+        "git_blob_oid_newer": "5ae566daa25431f941823da61480de72fb40eb08"
+      },
+      "benchmark/tests/test_workload_launch.py": {
+        "sha256_older": "abec7fe44a90ba91e0481c147f7772fe30e677945219d509d7458f54ae7557ab",
+        "sha256_newer": "457063aa270aeaf5b70af2173e45c312d6511e5613dc4ded4b80047b727e0bab",
+        "git_blob_oid_older": "7aa4a304503f4929ca43b363c6176183444c0704",
+        "git_blob_oid_newer": "332aa54b00800a704560c382a6b8c5edb251456f"
+      }
+    },
+    "commits": [
+      "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8 Fix Substrate WorkerPool nodeSelector for ate.dev/v1 CRD schema.",
+      "e5e0fd1e74cf028f3e4047dde5982316cc8355ee Restore shared freeze Git SHA to content tip 55a10e0.",
+      "ebd772805a0c0936a304a802ed8ae411b6f32fed Stop SHA chase: record current branch tip as shared freeze Git SHA.",
+      "f2c4c54105d8fdf8e98445b0bb64ecb5ce9a9060 Align freeze docs to pushed branch-tip SHA.",
+      "21066f0ea348f82433ae2302d3d017a35ee9e3e4 Record branch-tip freeze SHA alongside content tip 55a10e0.",
+      "99c830521062cd78b67e88e8960d3f68ca6a1dca Pin Natalia freeze documents to shared tip 55a10e0."
+    ]
+  }
+}

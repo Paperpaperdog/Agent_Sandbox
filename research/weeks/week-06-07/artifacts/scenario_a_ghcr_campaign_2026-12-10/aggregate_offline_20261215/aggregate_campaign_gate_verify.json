@@ -1,0 +1,6 @@
+{
+  "ok": true,
+  "reasons": [],
+  "gate_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/aggregate_campaign_gate.json",
+  "verification_tool_git_sha": "2b93c9c3587012e633bd9def462275e4be8a5e3a"
+}

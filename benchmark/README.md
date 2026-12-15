@@ -69,15 +69,14 @@ PYTHONPATH=. python3.14 -m unittest discover -s benchmark/tests -v
 Current pieces: `verifiers/django_11099.py`, `scenarios/scenario_a.py`,
 `metrics/recorder.py`, `validation/{acceptance,gate,capacity_preflight,extract_cell_metrics}.py`,
 and adapters for Native Pod, Substrate, Agent Sandbox, OpenSandbox Batch, and
-OpenSandbox Fast (175/175 offline tests on CPython `3.14.11`). The shared
-campaign freeze is commit `55a10e0cddec365694a1b29a03ebe07370225184` with
-`configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml` (`config_sha256: 9d490e45…`,
-unified `+netcat-openbsd` image `12fbe34d…`, Fast `use_server_proxy: true`).
-OpenSandbox Fast has passed clean-SHA bare-metal validation on `55a10e0` (OAR
-`4386453`, `bare_metal_stratum_gate.json` `gate_pass=true`); all four
-VM-stratum platforms have historical live PASS evidence on `6103c724…` (OAR
-`4381822` / `4385057` / `4385937`) and await the final unbroken 8-cell VM
-matrix on `55a10e0` before `aggregate_campaign_gate_v1` and repeated runs.
+OpenSandbox Fast (191/191 offline tests on CPython `3.14.11`). The shared
+campaign freeze uses `configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml`
+(`config_sha256: 9d490e45…`, unified `+netcat-openbsd` image `12fbe34d…`, Fast
+`use_server_proxy: true`). Fast bare-metal validated at `55a10e0…` (OAR
+`4386453`); VM eight-cell validated at `44228aa…` (OAR `4386406`). Offline
+aggregate PASS uses Natalia-approved stratum code equivalence
+(`scenario_a_aggregate_campaign_gate_v1_equivalence`); exact-SHA aggregates
+remain supported. `APPROVE_REPEATS` stays disabled until formal authorization.
 
 ```bash
 # Live attempt only on a Ready cluster with image access:
@@ -164,9 +163,10 @@ derivative `12fbe34d…` pinned in `configs/scenario_a_ghcr_status_api_fast_nc_v
 `config_sha256: 9d490e45…`) are regenerated artifacts, not equivalent to the
 inaccessible canonical Artifact Registry image. OpenSandbox Fast has completed
 its clean-SHA frozen bare-metal stratum gate on `55a10e0` (OAR `4386453`,
-`gate_pass=true`); the frozen 8-cell VM stratum gate on `55a10e0`,
-`aggregate_campaign_gate_v1`, and formal repeats (`APPROVE_REPEATS`) remain
-pending.
+`gate_pass=true`); the unbroken 8-cell VM stratum gate on `44228aa` (OAR
+`4386406`, `gate_pass=true`) plus offline equivalence-aware
+`aggregate_campaign_gate_v1_equivalence` are PASS. Formal repeats
+(`APPROVE_REPEATS`) remain disabled pending separate authorization.
 
 Run all platforms from the repository root using the same pinned config:
 

@@ -42,6 +42,7 @@ FULL_CAMPAIGN_MODES = ("reference", "idle")
 DEFAULT_PLATFORMS = REGISTERED_PLATFORMS
 DEFAULT_MODES = FULL_CAMPAIGN_MODES
 AGGREGATE_GATE_SCHEMA = "scenario_a_aggregate_campaign_gate_v1"
+AGGREGATE_GATE_SCHEMA_EQUIVALENCE = "scenario_a_aggregate_campaign_gate_v1_equivalence"
 STRATUM_GATE_SCHEMA = "scenario_a_stratum_validation_gate_v1"
 
 
@@ -560,16 +561,39 @@ def build_aggregate_campaign_gate_document(
     config_digest: str,
     trace_sha256: str,
     idle_duration_s: float | int,
+    stratum_equivalence: Mapping[str, Any] | None = None,
+    verification_tool_git_sha: str | None = None,
+    repo: Path | str | None = None,
 ) -> Dict[str, Any]:
-    """Aggregate gate requiring both complete stratum gates with matching provenance."""
+    """Aggregate gate requiring both complete stratum gates with matching provenance.
+
+    Exact-SHA policy (default): both stratum gates must record ``git_sha`` equal to
+    the aggregate ``git_sha`` argument, and cross-stratum ``git_sha`` must match.
+
+    Equivalence-aware policy: when ``stratum_equivalence`` is provided, Git-object
+    equivalence is re-verified independently (never trusting a stored ok flag).
+    Experimentally validated VM/Fast SHAs may then differ, while image/config/trace
+    /idle remain strictly identical. The aggregate document distinguishes
+    experimentally validated SHAs from ``verification_tool_git_sha``.
+    """
+    from benchmark.validation.stratum_equivalence import (
+        EQUIVALENCE_POLICY_VERSION,
+        reverify_equivalence_document,
+    )
+
     reasons: List[str] = []
+    equivalence_mode = stratum_equivalence is not None
+    schema = (
+        AGGREGATE_GATE_SCHEMA_EQUIVALENCE
+        if equivalence_mode
+        else AGGREGATE_GATE_SCHEMA
+    )
+
     for label, doc in (("vm", vm_gate), ("bare_metal", bare_metal_gate)):
         if doc.get("schema") != STRATUM_GATE_SCHEMA:
             reasons.append(f"{label}_schema_mismatch")
         if not doc.get("gate_pass"):
             reasons.append(f"{label}_gate_not_pass")
-        if str(doc.get("git_sha") or "") != str(git_sha):
-            reasons.append(f"{label}_git_sha_mismatch")
         if str(doc.get("image") or "") != str(image):
             reasons.append(f"{label}_image_mismatch")
         if str(doc.get("config_sha256") or "") != str(config_digest):
@@ -591,10 +615,73 @@ def build_aggregate_campaign_gate_document(
     if list(bare_metal_gate.get("platforms") or []) != list(BARE_METAL_STRATUM_PLATFORMS):
         reasons.append("bare_metal_platforms_incomplete")
 
-    # Shared frozen contract must match across strata.
-    for key in ("image", "config_sha256", "trace_sha256", "git_sha"):
+    # Shared frozen contract must match across strata (except git_sha under
+    # verified equivalence).
+    for key in ("image", "config_sha256", "trace_sha256"):
         if str(vm_gate.get(key) or "") != str(bare_metal_gate.get(key) or ""):
             reasons.append(f"cross_stratum_{key}_mismatch")
+
+    equivalence_block: Dict[str, Any] | None = None
+    experimentally_validated_vm_sha = str(vm_gate.get("git_sha") or "")
+    experimentally_validated_fast_sha = str(bare_metal_gate.get("git_sha") or "")
+    tool_sha = str(verification_tool_git_sha or git_sha or "").strip()
+
+    if equivalence_mode:
+        assert stratum_equivalence is not None
+        root = Path(repo) if repo is not None else Path.cwd()
+        # Independently re-verify from Git objects; ignore stored ok alone.
+        live = reverify_equivalence_document(stratum_equivalence, repo=root)
+        if not live.ok:
+            reasons.extend(f"equivalence:{r}" for r in live.reasons)
+        # Gate SHAs must match the experimentally validated pair in the cert.
+        cert_fast = str(
+            stratum_equivalence.get("experimentally_validated_fast_sha") or ""
+        )
+        cert_vm = str(
+            stratum_equivalence.get("experimentally_validated_vm_sha") or ""
+        )
+        if experimentally_validated_fast_sha != cert_fast:
+            reasons.append("bare_metal_git_sha_ne_equivalence_fast_sha")
+        if experimentally_validated_vm_sha != cert_vm:
+            reasons.append("vm_git_sha_ne_equivalence_vm_sha")
+        # Aggregate git_sha under equivalence mode is the VM experimental tip
+        # (campaign content tip); Fast tip is retained via equivalence.
+        if str(git_sha) != experimentally_validated_vm_sha:
+            reasons.append("aggregate_git_sha_ne_vm_experimental_sha")
+        if str(vm_gate.get("git_sha") or "") != str(git_sha):
+            # VM must still match the aggregate campaign tip.
+            reasons.append("vm_git_sha_mismatch")
+        # Cross-stratum git_sha mismatch is expected and allowed only when
+        # live equivalence verification passed.
+        if experimentally_validated_vm_sha != experimentally_validated_fast_sha:
+            if live.ok:
+                pass
+            else:
+                reasons.append("cross_stratum_git_sha_mismatch")
+        equivalence_block = {
+            "policy_version": EQUIVALENCE_POLICY_VERSION,
+            "live_ok": bool(live.ok),
+            "live_reasons": list(live.reasons),
+            "certificate": dict(stratum_equivalence),
+            "experimentally_validated_vm_sha": experimentally_validated_vm_sha,
+            "experimentally_validated_fast_sha": experimentally_validated_fast_sha,
+            "verification_tool_git_sha": tool_sha,
+            "note": (
+                "Experiments ran on experimentally_validated_* SHAs. "
+                "verification_tool_git_sha identifies the offline tool commit "
+                "that built/verified this aggregate; it is not an experimental "
+                "execution SHA."
+            ),
+        }
+    else:
+        # Strict exact-SHA policy (unchanged).
+        for label, doc in (("vm", vm_gate), ("bare_metal", bare_metal_gate)):
+            if str(doc.get("git_sha") or "") != str(git_sha):
+                reasons.append(f"{label}_git_sha_mismatch")
+        if str(vm_gate.get("git_sha") or "") != str(
+            bare_metal_gate.get("git_sha") or ""
+        ):
+            reasons.append("cross_stratum_git_sha_mismatch")
 
     reasons.extend(
         _stratum_cell_reasons(
@@ -611,8 +698,8 @@ def build_aggregate_campaign_gate_document(
 
     vm_expected = expected_cell_ids(VM_STRATUM_PLATFORMS, FULL_CAMPAIGN_MODES)
     bm_expected = expected_cell_ids(BARE_METAL_STRATUM_PLATFORMS, FULL_CAMPAIGN_MODES)
-    return {
-        "schema": AGGREGATE_GATE_SCHEMA,
+    out: Dict[str, Any] = {
+        "schema": schema,
         "gate_pass": not reasons,
         "full_campaign_gate": not reasons,
         "git_sha": git_sha,
@@ -628,6 +715,7 @@ def build_aggregate_campaign_gate_document(
         "expected_cells": vm_expected + bm_expected,
         "vm_stratum": {
             "gate_pass": bool(vm_gate.get("gate_pass")),
+            "git_sha": experimentally_validated_vm_sha,
             "platforms": list(vm_gate.get("platforms") or []),
             "modes": list(vm_gate.get("modes") or []),
             "expected_cell_count": vm_gate.get("expected_cell_count"),
@@ -640,6 +728,7 @@ def build_aggregate_campaign_gate_document(
         },
         "bare_metal_stratum": {
             "gate_pass": bool(bare_metal_gate.get("gate_pass")),
+            "git_sha": experimentally_validated_fast_sha,
             "platforms": list(bare_metal_gate.get("platforms") or []),
             "modes": list(bare_metal_gate.get("modes") or []),
             "expected_cell_count": bare_metal_gate.get("expected_cell_count"),
@@ -655,7 +744,17 @@ def build_aggregate_campaign_gate_document(
             ),
         },
         "reasons": reasons,
+        "approve_repeats": False,
     }
+    if equivalence_block is not None:
+        out["stratum_code_equivalence"] = equivalence_block
+        out["experimentally_validated_vm_sha"] = experimentally_validated_vm_sha
+        out["experimentally_validated_fast_sha"] = experimentally_validated_fast_sha
+        out["verification_tool_git_sha"] = tool_sha
+        out["provenance_policy"] = "stratum_specific_code_equivalence_v1"
+    else:
+        out["provenance_policy"] = "exact_git_sha_v1"
+    return out
 
 
 def verify_aggregate_campaign_gate(
@@ -668,13 +767,24 @@ def verify_aggregate_campaign_gate(
     idle_duration_s: float | int,
     repeat_platforms: Sequence[str] | None = None,
     repeat_stratum: str | None = None,
+    repo: Path | str | None = None,
 ) -> GateCheckResult:
     """Authorize five-platform repeats only when both strata PASS with matching contract.
+
+    Supports exact-SHA aggregates (``scenario_a_aggregate_campaign_gate_v1``) and
+    equivalence-aware aggregates
+    (``scenario_a_aggregate_campaign_gate_v1_equivalence``). Equivalence mode
+    always re-runs Git-object verification; a stored ``ok=true`` flag is never
+    sufficient.
 
     When ``repeat_platforms`` / ``repeat_stratum`` are provided, also require that
     the requested repeated run matches an authorized environment stratum exactly
     (VM eight-cell set or bare-metal Fast-only set). Mixing strata is rejected.
     """
+    from benchmark.validation.stratum_equivalence import (
+        reverify_equivalence_document,
+    )
+
     path = Path(gate_path)
     expected = expected_cell_ids(FULL_CAMPAIGN_PLATFORMS, FULL_CAMPAIGN_MODES)
     if not path.exists():
@@ -692,12 +802,16 @@ def verify_aggregate_campaign_gate(
             expected_cells=expected,
         )
     reasons: List[str] = []
-    if doc.get("schema") != AGGREGATE_GATE_SCHEMA:
+    schema = str(doc.get("schema") or "")
+    equivalence_mode = schema == AGGREGATE_GATE_SCHEMA_EQUIVALENCE
+    if schema not in (AGGREGATE_GATE_SCHEMA, AGGREGATE_GATE_SCHEMA_EQUIVALENCE):
         reasons.append("aggregate_gate_schema_mismatch")
     if not doc.get("gate_pass"):
         reasons.append("aggregate_gate_not_pass")
     if not doc.get("full_campaign_gate"):
         reasons.append("full_campaign_gate_flag_not_set")
+    if doc.get("approve_repeats") is True:
+        reasons.append("approve_repeats_must_remain_false")
     reasons.extend(
         missing_campaign_provenance(
             git_sha=git_sha,
@@ -731,6 +845,46 @@ def verify_aggregate_campaign_gate(
         reasons.append("aggregate_modes_mismatch")
     for r in doc.get("reasons") or []:
         reasons.append(f"embedded:{r}")
+
+    if equivalence_mode:
+        block = doc.get("stratum_code_equivalence") or {}
+        cert = block.get("certificate") or {}
+        if not cert:
+            reasons.append("equivalence_certificate_missing")
+        else:
+            root = Path(repo) if repo is not None else Path.cwd()
+            live = reverify_equivalence_document(cert, repo=root)
+            if not live.ok:
+                reasons.extend(f"equivalence_reverify:{r}" for r in live.reasons)
+            # Do not trust stored live_ok / certificate.ok without reverify.
+            if block.get("live_ok") is True and not live.ok:
+                reasons.append("stored_live_ok_true_but_reverify_failed")
+        # Distinguish experimental SHAs from verification-tool SHA.
+        if not str(doc.get("experimentally_validated_vm_sha") or "").strip():
+            reasons.append("experimentally_validated_vm_sha_missing")
+        if not str(doc.get("experimentally_validated_fast_sha") or "").strip():
+            reasons.append("experimentally_validated_fast_sha_missing")
+        if not str(doc.get("verification_tool_git_sha") or "").strip():
+            reasons.append("verification_tool_git_sha_missing")
+        if str(doc.get("experimentally_validated_vm_sha") or "") != str(
+            (doc.get("vm_stratum") or {}).get("git_sha") or ""
+        ):
+            reasons.append("vm_experimental_sha_ne_embedded_vm_stratum_git_sha")
+        if str(doc.get("experimentally_validated_fast_sha") or "") != str(
+            (doc.get("bare_metal_stratum") or {}).get("git_sha") or ""
+        ):
+            reasons.append(
+                "fast_experimental_sha_ne_embedded_bare_metal_stratum_git_sha"
+            )
+        if str(doc.get("git_sha") or "") != str(
+            doc.get("experimentally_validated_vm_sha") or ""
+        ):
+            reasons.append("aggregate_git_sha_ne_vm_experimental_sha")
+    else:
+        # Exact-SHA aggregates must not smuggle an equivalence block.
+        if doc.get("stratum_code_equivalence"):
+            reasons.append("exact_sha_aggregate_has_equivalence_block")
+
     # Re-validate underlying stratum summaries embedded in the aggregate doc.
     for label, platforms in (
         ("vm_stratum", VM_STRATUM_PLATFORMS),

@@ -32,15 +32,16 @@ retroactively mark the failed `…T150902Z` `vm_stratum_gate` as PASS.
 | Prior config preserved | `scenario_a_ghcr_status_api.yaml` (`ed498424…`, image `6103c724…`) |
 | Python | CPython **3.14.11** + `benchmark/requirements.txt` (`2c6f964f…`, `opensandbox==1.3.0`) |
 
-## Why aggregate is not ready yet (blockers)
+## Aggregate status (offline equivalence PASS)
 
 1. ~~**VM eight-cell on content tip `44228aa` + `12fbe34d…`:**~~ **DONE
    (2026-12-14, OAR `4386406`, matrix `20261214T215125Z`)** — **8/8 PASS**,
    `vm_stratum_gate.json` `gate_pass: true`, worker-pinned. Analysis:
    [`scenario_a_vm_eight_cell_analysis_2026-12-14_44228aa.md`](scenario_a_vm_eight_cell_analysis_2026-12-14_44228aa.md).
-2. ~~**Fast bare-metal clean-SHA 2-cell on `55a10e0`:**~~ **DONE (2026-12-14, OAR `4386453`, `paradoxe-41`)** — **2/2 PASS**, CPython `3.14.11`, `opensandbox==1.3.0`, exact `git_sha=55a10e0…` and `config_sha256=9d490e45…`; preserved at [`preserve_fast_bm_frozen_20261214T180803Z/`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/) (`bare_metal_stratum_gate.json` `gate_pass: true`, `stratum_complete: true`). Do not rewrite. Aggregate still needs matching `git_sha` with VM tip `44228aa`.
+2. ~~**Fast bare-metal clean-SHA 2-cell on `55a10e0`:**~~ **DONE (2026-12-14, OAR `4386453`, `paradoxe-41`)** — **2/2 PASS**, CPython `3.14.11`, `opensandbox==1.3.0`, exact `git_sha=55a10e0…` and `config_sha256=9d490e45…`; preserved at [`preserve_fast_bm_frozen_20261214T180803Z/`](artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/) (`bare_metal_stratum_gate.json` `gate_pass: true`, `stratum_complete: true`). Do not rewrite.
+3. ~~**Cross-stratum `git_sha` mismatch under exact-SHA policy:**~~ **RESOLVED offline (2026-12-15)** via Natalia-approved stratum-specific code equivalence (`scenario_a_stratum_code_equivalence_v1`). Aggregate PASS at [`aggregate_offline_20261215/aggregate_campaign_gate.json`](artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/aggregate_campaign_gate.json) (`schema=scenario_a_aggregate_campaign_gate_v1_equivalence`). Original stratum gates preserved byte-for-byte. **`APPROVE_REPEATS` remains disabled** until separate formal authorization.
 
-Do **not** relax aggregate gate requirements to mix historical configs.
+Do **not** relax aggregate gate requirements to mix historical configs. Exact-SHA aggregates remain the default when both strata share one tip.
 
 ## Stratum separation
 

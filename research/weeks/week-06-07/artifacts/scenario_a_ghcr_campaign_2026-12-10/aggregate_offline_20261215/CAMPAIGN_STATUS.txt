@@ -1,0 +1,36 @@
+CAMPAIGN_STATUS=AGGREGATE_PASS_EQUIVALENCE
+DATE_UTC=2026-12-15
+APPROVE_REPEATS=0
+
+experimentally_validated_fast_sha=55a10e0cddec365694a1b29a03ebe07370225184
+experimentally_validated_vm_sha=44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8
+
+bare_metal_gate=preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json
+bare_metal_gate_sha256=d3e8b720f57c514a1e0179dfbee0136db866b2590b71f78f06dc6558335ab629
+vm_gate=live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/vm_stratum_gate.json
+vm_gate_sha256=d562b37dbcdc7403737e977e9a633b959fadf3c429b8a364eb75681b39663ca7
+
+image=ghcr.io/natynaro/sweperf-django-11099@sha256:12fbe34d12085eeb7ea91a45a177f2aeb9b158167214c4dcb423af5e5c051f52
+config_sha256=9d490e45fc6ff61f4c2adb5208c5bf9c482fd25fd9ac383e8d7ff43fd65219a6
+trace_sha256=67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a
+idle_duration_s=243
+python=3.14.11
+opensandbox_sdk_runtime=1.3.0
+opensandbox_requirements_pin=opensandbox==1.3.0
+
+provenance_policy=stratum_specific_code_equivalence_v1
+equivalence_policy=scenario_a_stratum_code_equivalence_v1
+aggregate_schema=scenario_a_aggregate_campaign_gate_v1_equivalence
+aggregate_campaign_gate=aggregate_campaign_gate.json
+stratum_code_equivalence=stratum_code_equivalence.json
+
+cells_vm=8
+cells_bare_metal=2
+acceptances_pass=10
+exit_codes_zero=10
+
+NOTES=
+- Original stratum gates were not rewritten; byte-for-byte copies + SHA-256 recorded.
+- Experiments were not re-run; no new OAR; APPROVE_REPEATS stays 0.
+- verification_tool_git_sha identifies the offline builder/verifier commit only.
+- Formal repeats require separate authorization; see FORMAL_REPEAT_AUTHORIZATION.md.

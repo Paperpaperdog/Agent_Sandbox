@@ -1,0 +1,174 @@
+{
+  "ok": true,
+  "blockers": [],
+  "gate_file_sha256": {
+    "bare_metal_stratum_gate.json": "d3e8b720f57c514a1e0179dfbee0136db866b2590b71f78f06dc6558335ab629",
+    "vm_stratum_gate.json": "d562b37dbcdc7403737e977e9a633b959fadf3c429b8a364eb75681b39663ca7",
+    "bare_metal_stratum_gate.original.json": "d3e8b720f57c514a1e0179dfbee0136db866b2590b71f78f06dc6558335ab629",
+    "vm_stratum_gate.original.json": "d562b37dbcdc7403737e977e9a633b959fadf3c429b8a364eb75681b39663ca7"
+  },
+  "equivalence_ok": true,
+  "acceptance_ok": true,
+  "runtime_ok": true,
+  "aggregate_gate_pass": true,
+  "aggregate_verify_ok": true,
+  "approve_repeats": false,
+  "experimentally_validated_fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+  "experimentally_validated_vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+  "verification_tool_git_sha": "2b93c9c3587012e633bd9def462275e4be8a5e3a",
+  "outputs": {
+    "stratum_code_equivalence.json": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/stratum_code_equivalence.json",
+    "stratum_code_equivalence_audit.md": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/stratum_code_equivalence_audit.md",
+    "aggregate_campaign_gate.json": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/aggregate_campaign_gate.json",
+    "aggregate_campaign_gate_verify.json": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/aggregate_campaign_gate_verify.json"
+  },
+  "runtime_evidence": {
+    "python": {
+      "vm_python_version_txt": "Python 3.14.11",
+      "fast_run_meta": {
+        "opensandbox_fast_reference_s1": "3.14.11",
+        "opensandbox_fast_idle_s1": "3.14.11"
+      }
+    },
+    "opensandbox_sdk": {
+      "observed": {
+        "opensandbox_fast_reference_s1": "1.3.0",
+        "opensandbox_fast_idle_s1": "1.3.0",
+        "opensandbox_batch_reference_s1": "1.3.0",
+        "opensandbox_batch_idle_s1": "1.3.0"
+      },
+      "expected": "1.3.0"
+    },
+    "requirements_lock": {
+      "path": "/home/bjin/Agent_Sandbox/benchmark/requirements.txt",
+      "opensandbox_pin_present": true,
+      "sha256": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9"
+    },
+    "durable_artifacts": {
+      "bare_metal": {
+        "root": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z",
+        "missing": []
+      },
+      "vm": {
+        "root": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results",
+        "missing": []
+      }
+    }
+  },
+  "acceptance": {
+    "ok": true,
+    "reasons": [],
+    "cells": [
+      {
+        "stratum": "bare_metal",
+        "cell": "opensandbox_fast_reference_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/opensandbox_fast_reference_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "bare_metal",
+        "cell": "opensandbox_fast_idle_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/opensandbox_fast_idle_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "native_pod_reference_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/native_pod_reference_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "native_pod_idle_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/native_pod_idle_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "substrate_reference_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/substrate_reference_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "substrate_idle_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/substrate_idle_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "agent_sandbox_reference_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/agent_sandbox_reference_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "agent_sandbox_idle_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/agent_sandbox_idle_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "opensandbox_batch_reference_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/opensandbox_batch_reference_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      },
+      {
+        "stratum": "vm",
+        "cell": "opensandbox_batch_idle_s1",
+        "acceptance_path": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/opensandbox_batch_idle_s1.acceptance.json",
+        "verdict": "PASS",
+        "workload_correctness_ok": true,
+        "measurement_completeness_ok": true,
+        "logical_deleted": true,
+        "physically_reclaimed": true,
+        "exit_code": 0
+      }
+    ]
+  }
+}
