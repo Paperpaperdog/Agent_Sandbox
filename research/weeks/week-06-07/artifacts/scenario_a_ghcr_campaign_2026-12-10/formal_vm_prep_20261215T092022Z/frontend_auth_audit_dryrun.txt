@@ -1,0 +1,146 @@
+{
+  "schema": "scenario_a_repeat_launch_path_audit_v1",
+  "generated_utc": "2026-12-15T09:24:26Z",
+  "authorization_launch_path_ready": true,
+  "audit_host_runtime_ready": false,
+  "ready_for_formal_repeat_authorization": false,
+  "approve_repeats_still_disabled": true,
+  "blockers": [
+    "execution_host_python_or_lock_mismatch"
+  ],
+  "launch_path_blockers": [],
+  "audit_host_runtime_blockers": [
+    "execution_host_python_or_lock_mismatch"
+  ],
+  "cases": {
+    "matrix_recognizes_equivalence_schema": {
+      "ok": true,
+      "imports_equivalence_schema_constant": true,
+      "membership_check_present": true,
+      "exact_schema": "scenario_a_aggregate_campaign_gate_v1",
+      "equivalence_schema": "scenario_a_aggregate_campaign_gate_v1_equivalence"
+    },
+    "git_object_equivalence": {
+      "ok": true,
+      "live_reasons": [],
+      "reverify_reasons": [],
+      "fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+      "vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+      "original_gate_hashes": {
+        "bare_metal_stratum_gate.json": "d3e8b720f57c514a1e0179dfbee0136db866b2590b71f78f06dc6558335ab629",
+        "vm_stratum_gate.json": "d562b37dbcdc7403737e977e9a633b959fadf3c429b8a364eb75681b39663ca7"
+      }
+    },
+    "positive_vm_authorization": {
+      "ok": true,
+      "reasons": [],
+      "execution_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8"
+    },
+    "positive_fast_authorization": {
+      "ok": true,
+      "reasons": [],
+      "execution_sha": "55a10e0cddec365694a1b29a03ebe07370225184"
+    },
+    "negatives": {
+      "wrong_sha_for_vm_refused": true,
+      "wrong_sha_for_vm_reasons": [
+        "execution_sha_ne_stratum_experimental_sha:stratum=vm:got=55a10e0cddec365694a1b29a03ebe07370225184:want=44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8"
+      ],
+      "wrong_sha_for_fast_refused": true,
+      "wrong_sha_for_fast_reasons": [
+        "execution_sha_ne_stratum_experimental_sha:stratum=bare_metal:got=44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8:want=55a10e0cddec365694a1b29a03ebe07370225184"
+      ],
+      "tool_sha_as_execution_refused": true,
+      "tool_sha_as_execution_reasons": [
+        "execution_sha_is_verification_tool_not_experimental",
+        "execution_sha_ne_stratum_experimental_sha:stratum=vm:got=af9fdf01db0c09be870463b1cef497df88e5e98d:want=44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8"
+      ],
+      "mixed_strata_refused": true,
+      "mixed_strata_reasons": [
+        "repeat_stratum_platform_mismatch:stratum=vm"
+      ],
+      "tampered_evidence_refused": true,
+      "tampered_evidence_reasons": [
+        "equivalence_reverify:original_gate_hash_mismatch:vm_stratum_gate.json",
+        "stored_live_ok_true_but_reverify_failed"
+      ],
+      "approve_repeats_0_matrix_refused": true,
+      "approve_repeats_0_stderr": "REFUSING: repeated experiments require APPROVE_REPEATS=1 and a PASS validation gate\n",
+      "git_sha_spoof_matrix_refused": true,
+      "git_sha_spoof_stderr": "REFUSING: execution Git SHA resolution failed: git_sha_override_spoof_ne_head\nDo not spoof GIT_SHA over a resolvable HEAD to bypass stratum pins.\n"
+    },
+    "matrix_e2e_dry_run_vm": {
+      "returncode": 0,
+      "stdout_tail": "\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/opensandbox_batch_idle_s2\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/opensandbox_batch_reference_s1\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/opensandbox_batch_reference_s2\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/substrate_idle_s1\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/substrate_idle_s2\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/substrate_reference_s1\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_vm_30umvvk0/substrate_reference_s2\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    }\n  ],\n  \"verdict_counts\": {\n    \"PASS\": 0,\n    \"FAIL\": 0,\n    \"BLOCKED\": 16\n  },\n  \"gate_pass\": false\n}\nWrote /tmp/matrix_dry_vm_30umvvk0/validation_gate.json gate_pass= False\nWrote /tmp/matrix_dry_vm_30umvvk0/vm_stratum_gate.json gate_pass= False\n",
+      "stderr_tail": "",
+      "ok_exit": true
+    },
+    "matrix_e2e_dry_run_fast": {
+      "returncode": 0,
+      "stdout_tail": "api_fast_nc_v1.yaml --run-dir /tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_reference_s2\n=== 09:24:25Z START opensandbox_fast idle session=2 -> /tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_idle_s2 ===\nDRY_RUN: python3 -m benchmark.run --platform opensandbox_fast --mode idle --config /home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/launch_path_audit/worktrees/exec_fast_55a10e0/benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml --run-dir /tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_idle_s2\n{\n  \"finished_utc\": \"2026-12-15T09:24:25Z\",\n  \"campaign\": \"matrix_dry_bare_metal_ke5qxonw\",\n  \"phase\": \"pilot\",\n  \"runs\": [\n    {\n      \"run_dir\": \"/tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_idle_s1\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_idle_s2\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_reference_s1\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    },\n    {\n      \"run_dir\": \"/tmp/matrix_dry_bare_metal_ke5qxonw/opensandbox_fast_reference_s2\",\n      \"exit_code\": 0,\n      \"acceptance\": {\n        \"verdict\": \"BLOCKED\",\n        \"reasons\": [\n          \"dry_run\"\n        ],\n        \"checks\": {}\n      }\n    }\n  ],\n  \"verdict_counts\": {\n    \"PASS\": 0,\n    \"FAIL\": 0,\n    \"BLOCKED\": 4\n  },\n  \"gate_pass\": false\n}\nWrote /tmp/matrix_dry_bare_metal_ke5qxonw/validation_gate.json gate_pass= False\nWrote /tmp/matrix_dry_bare_metal_ke5qxonw/bare_metal_stratum_gate.json gate_pass= False\n",
+      "stderr_tail": "",
+      "ok_exit": true
+    },
+    "python_and_requirements_lock": {
+      "ok": false,
+      "reasons": [
+        "python_version_mismatch:have=3.13.5:want=3.14.11",
+        "dep_missing:annotated-types",
+        "dep_missing:anyio",
+        "dep_missing:h11",
+        "dep_missing:httpcore",
+        "dep_missing:httpx",
+        "dep_missing:httpx-sse",
+        "dep_missing:opentelemetry-api",
+        "dep_missing:opensandbox",
+        "dep_missing:pydantic",
+        "dep_missing:pydantic-core",
+        "dep_missing:python-dateutil",
+        "dep_missing:six",
+        "dep_missing:typing-inspection",
+        "dep_missing:typing_extensions",
+        "dep_mismatch:certifi:have=2026.7.22:want=2026.11.20",
+        "dep_mismatch:idna:have=3.20:want=3.21"
+      ],
+      "python_executable": "/home/bjin/venvs/g5k/bin/python3",
+      "python_version": "3.13.5",
+      "expected_python": "3.14.11",
+      "requirements_lock_sha256": "2c6f964fec32906a34229a607ef19e8eb008151128807c1f82b117958c19a5c9",
+      "requirements_pins": [
+        "annotated-types==0.6.0",
+        "anyio==4.16.0",
+        "attrs==26.1.0",
+        "certifi==2026.11.20",
+        "h11==0.16.0",
+        "httpcore==1.0.9",
+        "httpx==0.29.0",
+        "httpx-sse==0.4.3",
+        "idna==3.21",
+        "opentelemetry-api==1.46.1",
+        "opensandbox==1.3.0",
+        "pydantic==2.14.4",
+        "pydantic-core==2.50.5",
+        "python-dateutil==2.9.0.post0",
+        "PyYAML==6.0.3",
+        "six==1.17.0",
+        "typing-inspection==0.4.5",
+        "typing_extensions==4.16.0"
+      ],
+      "installed": {
+        "attrs": "26.1.0",
+        "certifi": "2026.7.22",
+        "idna": "3.20",
+        "PyYAML": "6.0.3"
+      },
+      "note": "Formal repeats require CPython 3.14.11 and an exact lock match on the execution host; audit-host mismatches are blockers for launching from this machine, not for the gate artifacts themselves."
+    }
+  },
+  "distinguished_shas": {
+    "experimentally_validated_vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
+    "experimentally_validated_fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
+    "verification_tool_git_sha": "af9fdf01db0c09be870463b1cef497df88e5e98d",
+    "audit_host_head": "2f5c21e7dffa4e3c54037ba71d6ed50982a5b886"
+  },
+  "verdict": "LAUNCH_PATH_READY_AUDIT_HOST_RUNTIME_NOT_READY",
+  "note": "Formal repeats must run on a host with CPython 3.14.11 and an exact requirements lock match. This audit host may differ; launch-path readiness is reported separately from audit-host runtime readiness."
+}

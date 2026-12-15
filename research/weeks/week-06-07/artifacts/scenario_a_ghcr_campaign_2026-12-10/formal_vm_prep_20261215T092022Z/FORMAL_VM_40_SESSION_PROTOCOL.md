@@ -131,18 +131,19 @@ Formal matrix should not start unless **≥6.5 h** walltime remain after prep.
 ## Exact command (after prep PASS + human `APPROVE_REPEATS` authorization)
 
 ```bash
-TOOLS=/home/bjin/Agent_Sandbox          # e22140b…
-EXEC=/home/bjin/exec-vm-44228aa         # 44228aa… detached worktree
+# Frontend pins (rsync sources):
+#   tools: /home/bjin/tools-e22140b @ e22140b…
+#   exec:  /home/bjin/exec-vm-44228aa @ 44228aa…
 AGG=research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/aggregate_campaign_gate.json
 VM_GATE=research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/live_deploy_20261214T172606Z/matrix_20261214T215125Z_results/vm_stratum_gate.json
 BM_GATE=research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/preserve_fast_bm_frozen_20261214T180803Z/bare_metal_stratum_gate.json
 
-# On CP (or with kubectl/SSH env equivalent):
+# On CP (after prep rsync):
 export KUBECONFIG=/etc/kubernetes/admin.conf
 export STRATUM_HOST_CLASS=vm
 export SCENARIO_A_WORKLOAD_NODE=<Ready worker hostname>
 export EXECUTION_REPO=/root/Agent_Sandbox          # rsynced execution tip
-export PYTHONPATH=/root/Agent_Sandbox_tools         # rsynced tools tip
+export PYTHONPATH=/root/Agent_Sandbox_tools         # rsynced tools tip e22140b
 export PATH=/root/.venv-py314/bin:$PATH
 export CONFIG=/root/Agent_Sandbox/benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml
 export VALIDATION_GATE_REPORT=/root/Agent_Sandbox_tools/$AGG
