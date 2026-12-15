@@ -5,7 +5,7 @@
   "reasons": [],
   "experimentally_validated_fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
   "experimentally_validated_vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
-  "verification_tool_git_sha": "2b93c9c3587012e633bd9def462275e4be8a5e3a",
+  "verification_tool_git_sha": "af9fdf01db0c09be870463b1cef497df88e5e98d",
   "resolved_older_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
   "resolved_newer_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
   "ancestry_verified": true,

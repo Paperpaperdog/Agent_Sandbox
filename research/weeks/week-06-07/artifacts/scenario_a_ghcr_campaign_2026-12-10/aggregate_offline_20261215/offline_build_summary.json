@@ -15,7 +15,7 @@
   "approve_repeats": false,
   "experimentally_validated_fast_sha": "55a10e0cddec365694a1b29a03ebe07370225184",
   "experimentally_validated_vm_sha": "44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8",
-  "verification_tool_git_sha": "2b93c9c3587012e633bd9def462275e4be8a5e3a",
+  "verification_tool_git_sha": "af9fdf01db0c09be870463b1cef497df88e5e98d",
   "outputs": {
     "stratum_code_equivalence.json": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/stratum_code_equivalence.json",
     "stratum_code_equivalence_audit.md": "/home/bjin/Agent_Sandbox/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/stratum_code_equivalence_audit.md",

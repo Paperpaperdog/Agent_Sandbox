@@ -1,8 +1,8 @@
 # Scenario A stratum code-equivalence audit (implemented)
 
-**Generated (UTC):** 2026-12-15T09:05:16Z
+**Generated (UTC):** 2026-12-15T09:06:28Z
 **Equivalence policy:** `scenario_a_stratum_code_equivalence_v1`
-**Verification-tool Git SHA:** `2b93c9c3587012e633bd9def462275e4be8a5e3a`
+**Verification-tool Git SHA:** `af9fdf01db0c09be870463b1cef497df88e5e98d`
 
 This report documents Natalia-approved stratum-specific code equivalence
 and the offline aggregate campaign gate. Original stratum gates were
@@ -22,7 +22,7 @@ and the offline aggregate campaign gate. Original stratum gates were
 | --- | --- |
 | Experimentally validated Fast / bare-metal | `55a10e0cddec365694a1b29a03ebe07370225184` |
 | Experimentally validated VM | `44228aa6df6304d5ca80cfd5a739be9f6bf5c1f8` |
-| Aggregate verification-tool commit | `2b93c9c3587012e633bd9def462275e4be8a5e3a` |
+| Aggregate verification-tool commit | `af9fdf01db0c09be870463b1cef497df88e5e98d` |
 
 Experiments ran on the experimentally validated SHAs only.
 The verification-tool SHA identifies the offline builder/verifier
