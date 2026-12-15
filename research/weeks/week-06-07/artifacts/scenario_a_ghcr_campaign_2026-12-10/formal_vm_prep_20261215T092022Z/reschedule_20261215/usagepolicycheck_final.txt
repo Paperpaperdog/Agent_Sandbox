@@ -1,0 +1,16 @@
+This script is testing usage policy conformance between 2026-12-08 11:23:34 +0100 and 2026-12-22 11:23:34 +0100
+Error: could not translate host name "oardb.bordeaux.grid5000.fr" to address: Name or service not known
+bjin's usage
+  on 2026-12-10
+    on site rennes
+      on paradoxe, consumed 427h (167h in restricted time, 2% of daily allowance) with his jobs (6228h left of 6656h)
+  on 2026-12-11
+    on site rennes
+      on paradoxe, consumed 96h (96h in restricted time, 1% of daily allowance) with his jobs (6559h left of 6656h)
+  on 2026-12-14
+    on site rennes
+      on paradoxe, consumed 196h (196h in restricted time, 2% of daily allowance) with his jobs (6459h left of 6656h)
+[34m----------------------------------------------------------------------[0m
+in rennes, on cluster paradoxe, bjin crossed day/night boundaries on Thu December 10, 2026 for job(s):
+  Job 4380692: 624h (52 cores*12h / Thu.10 - 15:46 => Fri.11 - 03:47 / Submitted Thu.10 - 14:47 rennes)
+[34m----------------------------------------------------------------------[0m
