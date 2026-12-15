@@ -1,0 +1,29 @@
+id: 4386977
+    array_id = 4386977
+    array_index = 1
+    name = rennes-paradoxe-bjin-00
+    project = infres
+    owner = bjin
+    state = Waiting
+    wanted_resources = -l "{((cluster='paradoxe') AND type = 'default') AND production = 'NO'}/host=1+{type='subnet'}/slash_22=1,walltime=12:0:0" 
+    types = origin=enoslib_g5k, monitor=prom_.*default_metrics
+    dependencies = 
+    assigned_resources = 
+    assigned_hostnames = 
+    queue = default
+    command = ./oarapi.subscript.7LDar
+    launching_directory = /home/bjin
+    stdout_file = OAR.rennes-paradoxe-bjin-00.4386977.stdout
+    stderr_file = OAR.rennes-paradoxe-bjin-00.4386977.stderr
+    type = PASSIVE
+    properties = maintenance = 'NO'
+    reservation = None
+    walltime = 
+    submission_time = 2026-12-15 10:20:39
+    cpuset_name = bjin_4386977
+    initial_request = oarsub --name=rennes-paradoxe-bjin-00 --resource={cluster='paradoxe'}/nodes=1+slash_22=1,walltime=12:00:00 --queue=default --type=origin=enoslib_g5k ./oarapi.subscript.7LDar
+    message = R=53,W=12:0:0,J=B,N=rennes-paradoxe-bjin-00,P=infres,T=origin=enoslib_g5k|monitor=prom_.*default_metrics
+    scheduled_start = no prediction
+    resubmit_job_id = 0
+    events = 
+
