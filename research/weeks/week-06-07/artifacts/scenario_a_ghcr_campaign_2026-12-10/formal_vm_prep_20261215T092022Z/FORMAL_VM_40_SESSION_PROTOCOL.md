@@ -24,6 +24,19 @@
 Do **not** count smoke tests, validation eight-cell history, or failed attempts as
 successful formal repetitions.
 
+### Scheduled attempts vs successful repetitions
+
+| Term | Meaning |
+| --- | --- |
+| Scheduled attempt | One matrix slot `(platform, mode, s)` for `s` in `1..5` (40 slots) |
+| Successful repetition | Only a cell with acceptance **PASS** (and preserve OK) |
+| Failed attempt | Any non-PASS cell; archived under its run dir / `failed_attempts/`; **kept** |
+
+`REPEATS=5` schedules five attempts per cell. Failures use distinct
+`__attemptN` directories via `allocate_dir` and are **never silently replaced**.
+A `(platform, mode)` is complete only when **five PASS** cells exist; do not
+treat five scheduled attempts as five successes if some failed.
+
 ## Frozen contract (unchanged)
 
 | Field | Value |
@@ -94,12 +107,15 @@ Report integrals separately; do not rank platforms from pooled idle GiB·s.
 ## Failure handling
 
 1. Preserve primary failure artifacts even if cleanup fails.
-2. Failed cell → copy to `$PRESERVE/failed_attempts/<stamp>/`; continue.
-3. Successful PASS with reclaim → counts toward the five reps for that
-   `(platform, mode)`.
-4. If fewer than five PASS remain feasible given walltime, **stop** and report
+2. Failed cell → keep distinct attempt dir; copy to `$PRESERVE/failed_attempts/<stamp>/`.
+3. Successful PASS with reclaim → counts toward the five **successful** reps.
+4. **Abort formal execution immediately** on preserve failure (rc 13), reclaim
+   failure, or other infrastructure/measurement failures — even when
+   `STOP_ON_FAIL=0` allows ordinary workload FAIL cells to be recorded and
+   continued. Use `run_controlled_matrix_formal_vm.sh` for this policy.
+5. If fewer than five PASS remain feasible given walltime, **stop** and report
    incomplete campaign rather than diluting success criteria.
-5. Never set `APPROVE_REPEATS` from `runtime.env`.
+6. Never set `APPROVE_REPEATS` from `runtime.env`.
 
 ## Statistical analysis plan (pre-registered)
 
@@ -158,7 +174,8 @@ export OUT_ROOT=/root/results/scenario_a_formal_vm_40_$(date -u +%Y%m%dT%H%M%SZ)
 # ONLY after explicit authorization:
 # export APPROVE_REPEATS=1
 
-bash /root/Agent_Sandbox_tools/benchmark/scripts/run_controlled_matrix.sh pilot 5
+# Formal wrapper (evidence): stops on preserve/reclaim/infra; records ordinary FAIL.
+bash /root/run_controlled_matrix_formal_vm.sh pilot 5
 ```
 
 ## Durable preservation

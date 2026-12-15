@@ -115,8 +115,38 @@ case "$PRESERVE" in
   *) fail "PRESERVE_DIR not under durable home: $PRESERVE" ;;
 esac
 
-# --- Rsync execution tip + authorization tools ---
-say "phase=rsync_tip"
+# --- Sync clean full-git checkouts (never rsync linked-worktree .git pointers) ---
+say "phase=materialize_and_rsync_clean_git"
+SYNC_ROOT="$EVID/cp_sync_trees"
+mkdir -p "$SYNC_ROOT"
+materialize_clean_clone() {
+  local dest=$1 want_sha=$2 label=$3
+  if [[ -d "$dest/.git" ]] && [[ "$(git -C "$dest" rev-parse HEAD 2>/dev/null || true)" == "$want_sha" ]]; then
+    git -C "$dest" reset --hard "$want_sha"
+    git -C "$dest" clean -fdx -e .venv -e .venv-py314
+  else
+    rm -rf "$dest"
+    # Clone from the primary repo (resolves worktree objects); checkout exact SHA.
+    git clone --no-local /home/bjin/Agent_Sandbox "$dest"
+    git -C "$dest" checkout -f "$want_sha"
+    git -C "$dest" reset --hard "$want_sha"
+    git -C "$dest" clean -fdx -e .venv -e .venv-py314
+  fi
+  [[ -d "$dest/.git" ]] || fail "$label: .git is not a directory (linked worktree pointer?)"
+  [[ ! -f "$dest/.git" ]] || fail "$label: .git is a file (worktree pointer) — refuse"
+  local have
+  have=$(git -C "$dest" rev-parse HEAD)
+  [[ "$have" == "$want_sha" ]] || fail "$label HEAD $have != $want_sha"
+  git -C "$dest" cat-file -t "$want_sha" >/dev/null || fail "$label missing git object $want_sha"
+  [[ -z "$(git -C "$dest" status --porcelain)" ]] || fail "$label working tree not clean"
+  say "clean_clone_ok label=$label sha=$have"
+}
+materialize_clean_clone "$SYNC_ROOT/exec" "$GIT_SHA" execution
+materialize_clean_clone "$SYNC_ROOT/tools" "$TOOLS_SHA" tools
+# Cross-check source worktrees still pin the same SHAs (advisory)
+[[ "$(git -C "$EXEC_REPO" rev-parse HEAD)" == "$GIT_SHA" ]] || fail "EXEC_REPO drift"
+[[ "$(git -C "$TOOLS_REPO" rev-parse HEAD)" == "$TOOLS_SHA" ]] || fail "TOOLS_REPO drift"
+
 rsync -az --delete \
   --exclude 'artifacts/' \
   --exclude 'results/' \
@@ -128,10 +158,20 @@ rsync -az --delete \
   --exclude '.venv-py314/' \
   --exclude '.venv/' \
   -e "$RSYNC_SSH" \
-  "$EXEC_REPO/" "root@$CP:/root/Agent_Sandbox/" \
+  "$SYNC_ROOT/exec/" "root@$CP:/root/Agent_Sandbox/" \
   2>&1 | tee "$EVID/rsync_agent_sandbox.log" | tail -30
-"${SSH[@]}" "root@$CP" "git config --global --add safe.directory /root/Agent_Sandbox; TREE=\$(git -C /root/Agent_Sandbox rev-parse HEAD); echo TREE=\$TREE; test \"\$TREE\" = \"$GIT_SHA\"" \
-  || fail "execution GIT_SHA mismatch after rsync"
+"${SSH[@]}" "root@$CP" "bash -s" <<EOF || fail "execution git metadata verify failed on CP"
+set -euo pipefail
+git config --global --add safe.directory /root/Agent_Sandbox
+test -d /root/Agent_Sandbox/.git
+test ! -f /root/Agent_Sandbox/.git
+TREE=\$(git -C /root/Agent_Sandbox rev-parse HEAD)
+echo TREE=\$TREE
+test "\$TREE" = "$GIT_SHA"
+git -C /root/Agent_Sandbox cat-file -t "$GIT_SHA" >/dev/null
+test -z "\$(git -C /root/Agent_Sandbox status --porcelain)"
+echo EXEC_GIT_OK
+EOF
 rsync -az --delete \
   --exclude 'results/' \
   --exclude 'deploy/cluster-enoslib/.ephemeral_ssh/' \
@@ -141,10 +181,21 @@ rsync -az --delete \
   --exclude '.venv-py314/' \
   --exclude '.venv/' \
   -e "$RSYNC_SSH" \
-  "$TOOLS_REPO/" "root@$CP:/root/Agent_Sandbox_tools/" \
+  "$SYNC_ROOT/tools/" "root@$CP:/root/Agent_Sandbox_tools/" \
   2>&1 | tee "$EVID/rsync_tools.log" | tail -20
-"${SSH[@]}" "root@$CP" "git config --global --add safe.directory /root/Agent_Sandbox_tools; TREE=\$(git -C /root/Agent_Sandbox_tools rev-parse HEAD); echo TOOLS_TREE=\$TREE; test \"\$TREE\" = \"$TOOLS_SHA\"" \
-  || fail "tools SHA mismatch after rsync"
+"${SSH[@]}" "root@$CP" "bash -s" <<EOF || fail "tools git metadata verify failed on CP"
+set -euo pipefail
+git config --global --add safe.directory /root/Agent_Sandbox_tools
+test -d /root/Agent_Sandbox_tools/.git
+test ! -f /root/Agent_Sandbox_tools/.git
+TREE=\$(git -C /root/Agent_Sandbox_tools rev-parse HEAD)
+echo TOOLS_TREE=\$TREE
+test "\$TREE" = "$TOOLS_SHA"
+git -C /root/Agent_Sandbox_tools cat-file -t "$TOOLS_SHA" >/dev/null
+test -z "\$(git -C /root/Agent_Sandbox_tools status --porcelain)"
+test -f /root/Agent_Sandbox_tools/research/weeks/week-06-07/artifacts/scenario_a_ghcr_campaign_2026-12-10/aggregate_offline_20261215/aggregate_campaign_gate.json
+echo TOOLS_GIT_OK
+EOF
 say "phase=rsync_ok"
 
 # --- CP Python 3.14 + lock + 175 offline tests ---
@@ -182,7 +233,7 @@ assert not bad, bad
 print('DEP_LOCK_OK', len(want))
 DEPS
 /root/.venv-py314/bin/python --version | tee /root/preserve/python_version.txt
-/root/.venv-py314/bin/python -c 'import sys,opensandbox; assert sys.version_info[:3]==(3,14,11), sys.version; print('python', sys.version); print('opensandbox', opensandbox.__version__)'
+/root/.venv-py314/bin/python -c "import sys,opensandbox; assert sys.version_info[:3]==(3,14,11), sys.version; print('python', sys.version); print('opensandbox', opensandbox.__version__)"
 sha256sum benchmark/requirements.txt | tee /root/preserve/requirements.sha256
 sha256sum benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml | tee /root/preserve/config.sha256
 PYTHONPATH=/root/Agent_Sandbox /root/.venv-py314/bin/python -m unittest discover -s benchmark/tests -v
@@ -191,7 +242,7 @@ REMOTE
 grep -q '^OK$' "$EVID/offline_unittest_cp.log" || fail "CP offline unittest did not report OK"
 grep -q 'opensandbox 1.3.0' "$EVID/offline_unittest_cp.log" || fail "opensandbox version mismatch"
 grep -q "$EXPECTED_CONFIG_SHA" "$EVID/offline_unittest_cp.log" || fail "config sha mismatch on CP"
-rsync -az -e "$RSYNC_SSH" "root@$CP:/root/preserve/python_version.txt" "root@$CP:/root/preserve/requirements.sha256" "root@$CP:/root/preserve/config.sha256" "$EVID/" || true
+rsync -az -e "$RSYNC_SSH" "root@$CP:/root/preserve/python_version.txt" "root@$CP:/root/preserve/requirements.sha256" "root@$CP:/root/preserve/config.sha256" "$EVID/" || fail "python/requirements preserve rsync failed"
 say "phase=cp_unittest_ok"
 
 # --- Agent Sandbox install ---
@@ -461,11 +512,48 @@ mkdir -p "$EVID/preflight"
 grep -q PREFLIGHT_OK "$EVID/preflight/image_host_preflight.log" || fail "image/host preflight failed"
 grep -q CGROUP_OK "$EVID/preflight/image_host_preflight.log" || fail "cgroup v2 check failed"
 grep -q "TRACE_SHA=$EXPECTED_TRACE" "$EVID/preflight/image_host_preflight.log" || fail "runtime trace sha mismatch"
-rsync -az -e "$RSYNC_SSH" "root@$CP:/root/preserve/effective_platform_config.json" "root@$CP:/root/preserve/preflight/" "$EVID/preflight/" || true
+rsync -az -e "$RSYNC_SSH" "root@$CP:/root/preserve/effective_platform_config.json" "root@$CP:/root/preserve/preflight/" "$EVID/preflight/" || fail "preflight preserve rsync failed"
 cp -a "$EVID/preflight" "$PRESERVE/preflight" || fail "preflight preserve copy failed"
 cp -a "$EVID/preflight/effective_platform_config.json" "$PRESERVE/" 2>/dev/null || \
   cp -a "$EVID/effective_platform_config.json" "$PRESERVE/" 2>/dev/null || true
 say "phase=image_host_preflight_ok"
+
+# --- Durable preserve probe: write on CP, confirm identical on frontend ---
+say "phase=durable_preserve_probe"
+PROBE_TOKEN="preserve_probe_${JOB_ID}_$(date -u +%Y%m%dT%H%M%SZ)_$RANDOM"
+"${SSH[@]}" "root@$CP" "bash -s" <<EOF || fail "CP preserve probe write failed"
+set -euo pipefail
+mkdir -p /root/preserve/durable_probe /home/bjin/preserve/scenario_a_formal_vm_prep_probe 2>/dev/null || true
+# Prefer NFS/home mount if present; always also write under /root/preserve for rsync
+PROBE_BODY="token=$PROBE_TOKEN
+git_sha=$GIT_SHA
+tools_sha=$TOOLS_SHA
+job=$JOB_ID
+host=\$(hostname)
+at=\$(date -Is)
+"
+echo "\$PROBE_BODY" > /root/preserve/durable_probe/probe.txt
+sha256sum /root/preserve/durable_probe/probe.txt | tee /root/preserve/durable_probe/probe.sha256
+# If frontend home is mounted on CP (G5K NFS), mirror there too
+if [[ -d /home/bjin/preserve ]]; then
+  mkdir -p /home/bjin/preserve/scenario_a_formal_vm_prep_20261215T092022Z/durable_probe
+  cp -a /root/preserve/durable_probe/probe.txt /root/preserve/durable_probe/probe.sha256 \
+    /home/bjin/preserve/scenario_a_formal_vm_prep_20261215T092022Z/durable_probe/
+fi
+echo PRESERVE_PROBE_WRITTEN
+EOF
+mkdir -p "$PRESERVE/durable_probe" "$EVID/durable_probe"
+rsync -az -e "$RSYNC_SSH" "root@$CP:/root/preserve/durable_probe/" "$EVID/durable_probe/" \
+  || fail "preserve probe rsync from CP failed"
+cp -a "$EVID/durable_probe/." "$PRESERVE/durable_probe/" || fail "preserve probe local copy failed"
+# Confirm identical contents frontend vs CP copy
+FRONT_SHA=$(sha256sum "$PRESERVE/durable_probe/probe.txt" | awk '{print $1}')
+EVID_SHA=$(sha256sum "$EVID/durable_probe/probe.txt" | awk '{print $1}')
+CP_SHA=$(awk '{print $1}' "$EVID/durable_probe/probe.sha256")
+[[ -n "$FRONT_SHA" && "$FRONT_SHA" == "$EVID_SHA" && "$FRONT_SHA" == "$CP_SHA" ]] \
+  || fail "preserve probe mismatch front=$FRONT_SHA evid=$EVID_SHA cp=$CP_SHA"
+grep -q "$PROBE_TOKEN" "$PRESERVE/durable_probe/probe.txt" || fail "preserve probe token missing"
+say "phase=durable_preserve_probe_ok sha=$FRONT_SHA"
 
 # --- Platform smokes + placement/QoS inspect ---
 say "phase=platform_smokes"
@@ -555,71 +643,181 @@ print("substrate_node", (d.get("acquire") or {}).get("assigned_node"))
 print("SUBSTRATE_SMOKE_OK")
 PY
 
-# 4) OpenSandbox Batch smoke + inspect BatchSandbox pod
-export OPEN_SANDBOX_API_KEY=\$(cat /root/opensandbox-api-key.txt)
+# 4) OpenSandbox Batch smoke — validated SDK + ownerRef Pod discovery (fail closed)
+export OPEN_SANDBOX_API_KEY=$(cat /root/opensandbox-api-key.txt)
 export OPEN_SANDBOX_DOMAIN=localhost:8080
+export BATCH_SMOKE_IMAGE="$IMAGE"
 if ! curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
   pkill -f 'port-forward.*opensandbox-server' 2>/dev/null || true
   nohup kubectl -n opensandbox-system port-forward svc/opensandbox-server 8080:80 \
     >/root/preserve/opensandbox-port-forward.log 2>&1 &
   sleep 3
 fi
+curl -fsS http://127.0.0.1:8080/health >/dev/null
 python3 - <<'PY'
-import json, os, time, subprocess
+import json, os, subprocess, time
 from datetime import timedelta
-from opensandbox.sync.sandbox import SandboxSync
-from opensandbox.config.connection_sync import ConnectionConfigSync
-cfg=ConnectionConfigSync(domain=os.environ["OPEN_SANDBOX_DOMAIN"], api_key=os.environ["OPEN_SANDBOX_API_KEY"], protocol="http", request_timeout=timedelta(seconds=60), use_server_proxy=False)
-sb=SandboxSync.create(cfg, image="$IMAGE", entrypoint=["sleep","90"], resource_limits={"cpu":"2","memory":"4Gi","disk":"2Gi"}, env={"SWEPERF_DISABLE_INTERNAL_SLEEP":"1"})
-print("batch_sandbox_id", getattr(sb, "id", None) or getattr(sb, "sandbox_id", None))
-time.sleep(8)
-# Find pod
-out=subprocess.check_output(["kubectl","get","pods","-A","-o","json"], text=True)
-import json as J
-pods=J.loads(out)
-cand=None
-for p in pods.get("items") or []:
-  ns=p["metadata"]["namespace"]
-  name=p["metadata"]["name"]
-  if ns in ("opensandbox","default") and ("batch" in name or "sandbox" in name):
-    if p.get("status",{}).get("phase")=="Running":
-      cand=(ns,name); break
-if not cand:
-  # broader search
-  for p in pods.get("items") or []:
-    if p.get("status",{}).get("phase")=="Running" and "12fbe34d" in str(p):
-      cand=(p["metadata"]["namespace"], p["metadata"]["name"]); break
-print("batch_pod", cand)
-if cand:
-  ns,name=cand
-  Path=None
-  import pathlib
-  pathlib.Path("/root/preserve/smokes/batch_pod.txt").write_text(f"{ns}/{name}\\n")
-  subprocess.check_call([
-    "python3","/root/Agent_Sandbox/benchmark/scripts/workload_smoke_inspect.py","--kubectl",
-    "--namespace",ns,"--pod",name,"--expected-node",os.environ["SCENARIO_A_WORKLOAD_NODE"],
-    "--platform","opensandbox_batch",
-  ], stdout=open("/root/preserve/smokes/opensandbox_batch_inspect.json","w"))
-sb.kill() if hasattr(sb,"kill") else sb.delete() if hasattr(sb,"delete") else None
-print("BATCH_SMOKE_CREATED")
-PY
-if [[ -f /root/preserve/smokes/opensandbox_batch_inspect.json ]]; then
-  python3 - <<'PY'
-import json
-d=json.load(open("/root/preserve/smokes/opensandbox_batch_inspect.json"))
-print("batch_inspect", d)
+from pathlib import Path
+
+try:
+    from opensandbox.sync.sandbox import SandboxSync
+    from opensandbox.config.connection_sync import ConnectionConfigSync
+except ImportError:
+    from opensandbox import SandboxSync, ConnectionConfigSync  # type: ignore
+
+image = os.environ["BATCH_SMOKE_IMAGE"]
+worker = os.environ["SCENARIO_A_WORKLOAD_NODE"]
+ns = "opensandbox"
+cfg = ConnectionConfigSync(
+    domain=os.environ["OPEN_SANDBOX_DOMAIN"],
+    api_key=os.environ["OPEN_SANDBOX_API_KEY"],
+    protocol="http",
+    request_timeout=timedelta(seconds=60),
+    use_server_proxy=False,
+)
+# Validated Scenario A Batch acquire shape (requests=limits).
+resource = {"cpu": "2", "memory": "4Gi"}
+sb = SandboxSync.create(
+    image,
+    timeout=None,
+    ready_timeout=timedelta(seconds=180),
+    env={"SWEPERF_DISABLE_INTERNAL_SLEEP": "1"},
+    metadata={"scenario": "scenario-a", "platform": "opensandbox_batch", "phase": "prep_smoke"},
+    resource=resource,
+    resource_requests=resource,
+    entrypoint=["sleep", "120"],
+    connection_config=cfg,
+)
+sid = str(getattr(sb, "id", None) or getattr(sb, "sandbox_id", None) or "")
+assert sid, "sandbox id missing from SandboxSync.create"
+print("batch_sandbox_id", sid)
+
+uid = None
+pod_ns = pod_name = None
+deadline = time.time() + 120
+while time.time() < deadline and not (pod_ns and pod_name):
+    if not uid:
+        for kind in ("batchsandboxes.batch.opensandbox.io", "batchsandboxes", "sandboxes"):
+            p = subprocess.run(
+                ["kubectl", "-n", ns, "get", kind, sid, "-o", "json"],
+                capture_output=True,
+                text=True,
+            )
+            if p.returncode == 0:
+                obj = json.loads(p.stdout)
+                uid = str((obj.get("metadata") or {}).get("uid") or "")
+                if uid:
+                    print("batchsandbox_uid", uid, "kind", kind)
+                    break
+    pods = json.loads(
+        subprocess.check_output(["kubectl", "get", "pods", "-A", "-o", "json"], text=True)
+    )
+    for item in pods.get("items") or []:
+        refs = (item.get("metadata") or {}).get("ownerReferences") or []
+        if uid and any(str(ref.get("uid") or "") == uid for ref in refs):
+            pod_ns = item["metadata"]["namespace"]
+            pod_name = item["metadata"]["name"]
+            break
+    if not (pod_ns and pod_name):
+        time.sleep(3)
+assert uid, f"BatchSandbox CR UID not found for sandbox_id={sid}"
+assert pod_ns and pod_name, f"sandbox-owned Pod not discovered for uid={uid} sid={sid}"
+print("batch_pod", f"{pod_ns}/{pod_name}")
+Path("/root/preserve/smokes/batch_pod.txt").write_text(f"{pod_ns}/{pod_name}\n")
+
+inspect = subprocess.check_output(
+    [
+        "python3",
+        "/root/Agent_Sandbox/benchmark/scripts/workload_smoke_inspect.py",
+        "--kubectl",
+        "--namespace",
+        pod_ns,
+        "--pod",
+        pod_name,
+        "--expected-node",
+        worker,
+        "--platform",
+        "opensandbox_batch",
+    ],
+    text=True,
+)
+Path("/root/preserve/smokes/opensandbox_batch_inspect.json").write_text(inspect)
+d = json.loads(inspect)
+assert d.get("ok") is True, d
 assert d.get("placement_ok") is True, d
-# Guaranteed preferred; document if not
-print("BATCH_SMOKE_OK qos=", d.get("qos"))
+req = d.get("requests") or {}
+lim = d.get("limits") or {}
+if not req or not lim:
+    for c in d.get("containers") or []:
+        req = req or (c.get("requests") or {})
+        lim = lim or (c.get("limits") or {})
+if not req or not lim:
+    for key_req, key_lim in (("cpu_request", "cpu_limit"), ("memory_request", "memory_limit")):
+        if d.get(key_req) is not None:
+            req[key_req] = d.get(key_req)
+        if d.get(key_lim) is not None:
+            lim[key_lim] = d.get(key_lim)
+assert req, f"missing resource requests in inspect: {json.dumps(d)[:800]}"
+assert lim, f"missing resource limits in inspect: {json.dumps(d)[:800]}"
+print("batch_resources", {"requests": req, "limits": lim, "qos": d.get("qos")})
+
+cleaned = False
+err = None
+for meth in ("kill", "delete", "close"):
+    fn = getattr(sb, meth, None)
+    if callable(fn):
+        try:
+            fn()
+            cleaned = True
+            print("batch_cleanup_method", meth)
+            break
+        except Exception as exc:  # noqa: BLE001
+            err = exc
+assert cleaned, f"sandbox cleanup failed: {err!r}"
+deadline = time.time() + 90
+gone = False
+while time.time() < deadline:
+    p = subprocess.run(
+        ["kubectl", "-n", pod_ns, "get", "pod", pod_name],
+        capture_output=True,
+        text=True,
+    )
+    if p.returncode != 0:
+        gone = True
+        break
+    time.sleep(3)
+still_cr = False
+for kind in ("batchsandboxes.batch.opensandbox.io", "batchsandboxes", "sandboxes"):
+    p = subprocess.run(
+        ["kubectl", "-n", ns, "get", kind, sid], capture_output=True, text=True
+    )
+    if p.returncode == 0:
+        still_cr = True
+        break
+assert gone or (not still_cr), f"cleanup incomplete gone={gone} still_cr={still_cr} sid={sid}"
+print("BATCH_SMOKE_OK")
 PY
-else
-  echo "WARN: batch inspect json missing — checking template only"
-fi
+test -f /root/preserve/smokes/opensandbox_batch_inspect.json || {
+  echo "FAIL: batch inspect json missing — fail closed"
+  exit 1
+}
+python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path("/root/preserve/smokes/opensandbox_batch_inspect.json")
+assert p.is_file(), "batch inspect json missing — fail closed"
+d = json.loads(p.read_text())
+assert d.get("ok") is True, d
+assert d.get("placement_ok") is True, d
+print("BATCH_INSPECT_OK", d.get("qos"))
+PY
 echo ALL_SMOKES_PHASE_DONE
 REMOTE
 grep -q NP_SMOKE_OK "$EVID/platform_smokes.log" || fail "native pod smoke failed"
 grep -q AS_SMOKE_OK "$EVID/platform_smokes.log" || fail "agent sandbox smoke failed"
 grep -q SUBSTRATE_SMOKE_OK "$EVID/platform_smokes.log" || fail "substrate smoke failed"
+grep -q BATCH_SMOKE_OK "$EVID/platform_smokes.log" || fail "opensandbox batch smoke failed"
+grep -q BATCH_INSPECT_OK "$EVID/platform_smokes.log" || fail "opensandbox batch inspect missing"
 grep -q ALL_SMOKES_PHASE_DONE "$EVID/platform_smokes.log" || fail "platform smokes incomplete"
 mkdir -p "$PRESERVE/smokes"
 rsync -az -e "$RSYNC_SSH" "root@$CP:/root/preserve/smokes/" "$PRESERVE/smokes/" || fail "smokes preserve rsync failed"
@@ -730,10 +928,69 @@ rsync -az -e "$RSYNC_SSH" \
   "root@$CP:/root/preserve/matrix_auth_dry_run.log" \
   "root@$CP:/root/preserve/matrix_auth_dry_run_approve0.log" \
   "root@$CP:/root/preserve/python_version.txt" \
-  "$EVID/" || true
+  "$EVID/" || fail "auth audit preserve rsync failed"
 mkdir -p "$PRESERVE/auth_audit"
 cp -a "$EVID"/matrix_auth_dry_run*.log "$EVID"/original_gate_hashes_cp.txt "$PRESERVE/auth_audit/" 2>/dev/null || true
 say "phase=authorization_audit_ok"
+
+# Stage formal matrix wrapper on CP (not launched; APPROVE_REPEATS remains 0)
+scp "${ssh_opts[@]}" "$EVID/run_controlled_matrix_formal_vm.sh" "root@$CP:/root/run_controlled_matrix_formal_vm.sh" \
+  || fail "failed to stage formal matrix wrapper on CP"
+"${SSH[@]}" "root@$CP" "chmod +x /root/run_controlled_matrix_formal_vm.sh; test -x /root/run_controlled_matrix_formal_vm.sh"
+say "phase=formal_wrapper_staged_not_launched"
+
+
+# Walltime gate: PREP_COMPLETE only if all host checks passed AND >=6.5h remain
+say "phase=walltime_gate"
+MIN_REMAIN_SECS=$((6 * 3600 + 1800))  # 6.5 hours
+remain_secs=$(JOB_ID="$JOB_ID" python3 - <<'PY'
+import datetime, os, re, subprocess, sys
+job = os.environ["JOB_ID"]
+out = subprocess.check_output(["oarstat", "-j", job, "-f"], text=True)
+fields = {}
+for line in out.splitlines():
+    m = re.match(r"\s*(\w+)\s*=\s*(.*)$", line)
+    if m:
+        fields[m.group(1)] = m.group(2).strip()
+state = fields.get("state", "")
+if state != "Running":
+    print(f"NOT_RUNNING:{state}", file=sys.stderr)
+    print(0)
+    raise SystemExit(0)
+stop = fields.get("stopTime") or fields.get("scheduledStop") or ""
+now = datetime.datetime.now()
+remain = None
+try:
+    stop_dt = datetime.datetime.strptime(stop, "%Y-%m-%d %H:%M:%S")
+    remain = int((stop_dt - now).total_seconds())
+except Exception:
+    wt = fields.get("walltime", "0:0:0")
+    parts = [int(x) for x in wt.split(":")]
+    while len(parts) < 3:
+        parts.insert(0, 0)
+    total = parts[0] * 3600 + parts[1] * 60 + parts[2]
+    start = fields.get("startTime") or ""
+    try:
+        start_dt = datetime.datetime.strptime(start, "%Y-%m-%d %H:%M:%S")
+        remain = total - int((now - start_dt).total_seconds())
+    except Exception:
+        remain = total
+print(max(0, int(remain or 0)))
+PY
+)
+say "oar_remaining_secs=$remain_secs min_required=$MIN_REMAIN_SECS"
+if [[ "${remain_secs:-0}" -lt "$MIN_REMAIN_SECS" ]]; then
+  {
+    echo "status=PREP_PASSED_BUT_INSUFFICIENT_WALLTIME"
+    echo "approve_repeats=0"
+    echo "oar_job=$JOB_ID"
+    echo "remaining_secs=$remain_secs"
+    echo "required_secs=$MIN_REMAIN_SECS"
+    echo "formal_matrix_launched=0"
+    echo "at=$(date -Is)"
+  } | tee "$EVID/CAMPAIGN_STATUS.txt" "$PRESERVE/CAMPAIGN_STATUS.txt"
+  fail "insufficient OAR walltime remaining (${remain_secs}s < ${MIN_REMAIN_SECS}s); not emitting PREP_COMPLETE"
+fi
 
 {
   echo "status=PREP_COMPLETE_AWAITING_APPROVE_REPEATS"
@@ -744,8 +1001,9 @@ say "phase=authorization_audit_ok"
   echo "cp=$CP"
   echo "worker=$WORKER_NODE"
   echo "preserve=$PRESERVE"
+  echo "remaining_secs=$remain_secs"
   echo "formal_matrix_launched=0"
   echo "at=$(date -Is)"
 } | tee "$EVID/CAMPAIGN_STATUS.txt" "$PRESERVE/CAMPAIGN_STATUS.txt"
-say "phase=prep_complete APPROVE_REPEATS=0 formal_matrix_not_launched"
+say "phase=prep_complete APPROVE_REPEATS=0 formal_matrix_not_launched remaining_secs=$remain_secs"
 exit 0

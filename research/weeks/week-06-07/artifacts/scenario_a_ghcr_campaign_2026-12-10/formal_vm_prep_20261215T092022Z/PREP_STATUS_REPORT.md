@@ -17,7 +17,9 @@
 | Aggregate auth dry-run on CP | **Pending** (orchestrator after smoke) |
 | Formal 40-session matrix | **Not launched** (`APPROVE_REPEATS=0`) |
 
-**Remaining blocker:** paradoxe capacity — job FIFO-scheduled for **2026-12-16 09:02:01**. Deploy + orchestrator are backgrounded and will continue automatically when the reservation becomes Running. No formal matrix until explicit `APPROVE_REPEATS` authorization after prep PASS.
+**Prep orchestration hardened** (see `HARDEN_AUDIT_20261215.md`): clean full-git CP sync, Batch smoke fail-closed, preserve probe, ≥6.5 h walltime gate for `PREP_COMPLETE`, formal wrapper stop-on-infra. Orchestrator restarted; deploy + OAR untouched.
+
+**Remaining blocker:** paradoxe capacity — job FIFO-scheduled for **2026-12-16 09:02:01**. Deploy + hardened orchestrator will continue when Running. No formal matrix until explicit `APPROVE_REPEATS` after `PREP_COMPLETE_AWAITING_APPROVE_REPEATS`.
 
 ## OAR
 

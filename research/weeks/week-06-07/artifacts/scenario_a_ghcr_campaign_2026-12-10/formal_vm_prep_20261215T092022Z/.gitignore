@@ -1,0 +1,6 @@
+cp_sync_trees/
+*.bak_pre_harden_*
+orchestrate.nohup.out
+orchestrate.log
+01-deploy.console.log
+01-deploy.nohup.out
