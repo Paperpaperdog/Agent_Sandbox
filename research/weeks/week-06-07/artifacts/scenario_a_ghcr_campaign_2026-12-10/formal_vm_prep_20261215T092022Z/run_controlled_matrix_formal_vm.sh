@@ -45,10 +45,24 @@
 #   SCENARIO_A_WORKLOAD_NODE Intended worker hostname for all four VM platforms
 set -euo pipefail
 
-ROOT=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-EXECUTION_REPO=${EXECUTION_REPO:-$ROOT}
-# Prefer authorization-tool modules from ROOT (where this script lives); keep any
-# caller PYTHONPATH after that. Workload CWD is the execution checkout.
+# Authorization-tool root: prefer explicit TOOLS_ROOT / PYTHONPATH, then the
+# normal repo-relative layout, then the CP staging path used by prep.
+SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
+if [[ -n "${TOOLS_ROOT:-}" ]]; then
+  ROOT=$(cd -- "$TOOLS_ROOT" && pwd)
+elif [[ -d "$SCRIPT_DIR/../../benchmark/scripts" ]]; then
+  ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
+elif [[ -d /root/Agent_Sandbox_tools/benchmark/scripts ]]; then
+  ROOT=/root/Agent_Sandbox_tools
+else
+  echo "REFUSING: cannot resolve authorization-tool ROOT from $0; set TOOLS_ROOT" >&2
+  exit 2
+fi
+EXECUTION_REPO=${EXECUTION_REPO:-${EXECUTION_REPO_DEFAULT:-/root/Agent_Sandbox}}
+if [[ ! -d "$EXECUTION_REPO" && -d /root/Agent_Sandbox ]]; then
+  EXECUTION_REPO=/root/Agent_Sandbox
+fi
+# Prefer authorization-tool modules from ROOT; keep any caller PYTHONPATH after.
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 cd "$EXECUTION_REPO"
 

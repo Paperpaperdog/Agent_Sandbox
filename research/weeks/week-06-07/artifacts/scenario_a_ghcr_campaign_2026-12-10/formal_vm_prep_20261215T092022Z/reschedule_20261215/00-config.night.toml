@@ -1,0 +1,26 @@
+[g5k]
+site = "rennes"
+cluster = "paradoxe"
+# Overnight / weekend long-run (Europe/Paris 19:00-09:00). Explicit -t night.
+# Do not cross weekday 09:00. Submit with G5K_ALLOW_QUEUED_WINDOW=1 before 19:00.
+duration = "12:00:00"
+job_type = ["night"]
+number_servers = 1
+suffix = "00"
+
+[vm]
+image = "/home/bjin/images/debian13-k8s-large.qcow2"
+
+[vm.control_plane]
+cpu = 8
+memory = 16384
+
+[vm.worker]
+number = 1
+cpu = 8
+memory = 16384
+
+[deployment]
+number_k8s = 1
+wait_before_ansible = 45
+ansible_playbook = "k8s.yml"

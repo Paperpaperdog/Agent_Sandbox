@@ -1,8 +1,10 @@
 [g5k]
 site = "rennes"
 cluster = "paradoxe"
-# Long-run config (use after 17:00, overnight, or weekends; do not cross weekday 09:00/19:00).
+# Overnight / weekend long-run (Europe/Paris 19:00-09:00). Explicit -t night.
+# Do not cross weekday 09:00. Submit with G5K_ALLOW_QUEUED_WINDOW=1 before 19:00.
 duration = "12:00:00"
+job_type = ["night"]
 number_servers = 1
 suffix = "00"
 

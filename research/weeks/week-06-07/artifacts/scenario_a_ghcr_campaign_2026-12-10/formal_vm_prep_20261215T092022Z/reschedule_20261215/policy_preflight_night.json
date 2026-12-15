@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "walltime": "12:00:00",
+  "walltime_seconds": 43200,
+  "job_types": [
+    "night"
+  ],
+  "start_paris": "2026-12-15T11:21:21+01:00",
+  "end_paris": "2026-12-15T23:21:21+01:00",
+  "reasons": [],
+  "warnings": [
+    "job_type=night submitted during daytime will wait until Tue 19:00 Europe/Paris"
+  ],
+  "clamped": false,
+  "max_legal_walltime": null
+}
