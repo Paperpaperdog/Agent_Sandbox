@@ -1,6 +1,6 @@
-# Measurement Contract v2 — Part 1: lifecycle performance
+# Measurement Contract v2 — lifecycle and resource consumption
 
-**Status:** v2-draft.1, 16 December 2026. Review before implementation. This document defines common measurement rules and lifecycle metrics for the proposed Agent Sandbox benchmark. Resource, control-plane, load and reliability metric definitions will extend this contract in subsequent parts. It does not revise the frozen v1 experiment.
+**Status:** v2-draft.2, 16 December 2026. Discussion specification, not implemented instrumentation. Part 1 defines common rules and lifecycle metrics; Part 2 defines resource consumption. Control-plane, load and reliability families will follow. The frozen v1 experiment is unchanged.
 
 **Research basis:** [Research framework](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/868f494cc4d1d81400b05bbe426d2a9e6441452f/weeks/week-08-10/research_framework.md) and [existing metrics survey](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/d85c8c7df045cbfd789cc630df26066aa7f9b22d/weeks/week-08-10/existing_metrics_survey.md). KubeCrucible motivates request-to-observed-state timing; Sandman distinguishes acquisition, readiness and first command. Our independent task/state checks extend those endpoints.
 
@@ -109,4 +109,103 @@ Example fixture (seconds on one synthetic driver clock): acquire_request 0.000, 
 - Validate a second workload manifest with different segment counts using the unchanged metric extractor.
 - Cross-check recorded timings and actual state transitions in a small authorized pilot; verify passive observation does not wake the sandbox and compare observer/polling overhead.
 
-**Review gate:** agree on the primary lifecycle set, common readiness/first-command probe, state/reclaim contracts and deadline policy. This is a specification draft, not implemented instrumentation or live evidence. Next define CPU/memory, component scopes, resource windows and baseline/incremental cost with equally explicit rules, then management, load and correctness/reliability metrics.
+**Review gate:** agree on the primary lifecycle set, common readiness/first-command probe, state/reclaim contracts and deadline policy. This is a specification draft, not implemented instrumentation or live evidence. Part 2 extends the contract with resource measurements.
+
+## 9. Resource consumption — scope first (Part 2)
+
+**Purpose (RQ1/RQ3):** measure the cost of serving verified sessions, including idle retention and supported suspension, rather than only the application process. Following KubeCrucible, declare component membership before collecting or summing resource usage. Our session-serving scope includes workload execution, unlike its federation-management-only total.
+
+| Scope ID | Included components | Interpretation |
+| --- | --- | --- |
+| K — common infrastructure | Kubernetes control-plane components (API server, etcd, scheduler, controller manager) and relevant node/network/runtime services, including kubelet and containerd. | Common services may consume different resources under each framework's load. |
+| F — framework management | Required controllers, API/gateway, pool and state/storage services, where present. | Framework-specific management cost. |
+| S — session-serving runtime | Workload Pods, executor/runtime and associated sidecars or shared WorkerPods; prepared execution capacity including warm pool members. | Includes the whole shared worker if it cannot be split reliably. Not an isolated per-session cost. |
+| B — benchmark instrumentation | Driver, observers, Prometheus and other measurement services. | Account separately; quantify interference. |
+
+**Primary scope: SYS = K + F + S.** Record all required components on control-plane and worker nodes, including required services outside Pods. If a necessary component is outside the monitored testbed, disclose it and treat the full-system result as unavailable until it can be included. B is excluded only when independently identified and non-overlapping. A supplementary measured-node total is an audit, not a substitute for SYS or a sum with SYS.
+
+| Configuration | Runtime membership (S), in addition to K and F |
+| --- | --- |
+| Native Pod | All session Pod cgroups, including execution support; no dedicated framework controller assumed. |
+| Agent Sandbox | Sandbox Pods and policy-retained/prepared pool resources, if enabled. |
+| OpenSandbox Batch | Batch workload Pods including their execution support and applicable pool capacity. |
+| Agent Substrate | Entire allocated WorkerPods, including shared runtime and Actor execution, plus any required separate execution resources. Do not add Actor cgroups inside these workers. |
+| OpenSandbox Fast (if retained) | Required Fastlet/VMM/guest-serving execution cgroups with verified hierarchy. Separate hardware stratum unless aligned. Host VMM RSS alone is not SYS. |
+
+These are membership rules, not a verified live inventory. For each tested configuration, freeze the role mapping, component identity, node, Pod UID, container/cgroup generation, parent/child relation and source in a scope manifest. Prefer complete Pod/worker parent cgroups where available; include separate host-service cgroups without counting any descendants twice. A runtime shim outside a Pod must be included if required and observable. Never sum parent and child cgroups, duplicated exporter targets, per-CPU series plus their total, or shared services once per session. A component that cannot be split is assigned one role with a shared label; its cost is still counted once in SYS.
+
+Report SYS and the K/F/S breakdown when all relevant membership and telemetry are valid. Report a documented partial scope only as a diagnostic, not as the full-system total. The scope is a sum of measured cgroup resource charges, not the physical RAM of the complete machine; kernel/unattributed host overhead is not automatically included. The final cross-platform component inventory and completeness checks require live validation.
+
+## 10. Resource windows and collection
+
+Let W = [a,b) be a declared observation window with duration T = b - a seconds, derived from the common lifecycle events. Use the same window definition for all comparable configurations. Use boundary observations for integration; do not include the next phase's samples in the peak.
+
+| Window | Start / end |
+| --- | --- |
+| No-session baseline | After platform preparation and stabilization, before any offered session; no logical sessions. Retain the same native pool/cache policy. |
+| Acquire / active work | acquire_request to first_probe_pass (acquire); segment_request to segment_checkpoint_pass (active segment). Record other phases separately. |
+| Native idle / suspended residence | Previous checkpoint pass to actual return_request (A1); suspended_confirmed to return_request (A2). Observe policy transitions. |
+| Return / cleanup | return_request to prior_checkpoint_pass (return); release_request to required reclaim confirmation (cleanup). Record deadline if incomplete. |
+| Full session / load window | Acquire offer to required cleanup (or declared terminal/censoring boundary); for B, predeclare the shared load measurement window and drain policy. |
+
+No-session, idle and confirmed-suspended steady windows are the first resource-measurement targets. Short active/transition and dynamic-load windows are eligible only after adequate telemetry coverage is demonstrated. Do not infer their resource cost from a five-second or one-minute average extending into other phases.
+
+**Canonical sources:** kubelet/cAdvisor metrics collected continuously by Prometheus; independent host cgroup v2 probes validate the identities and semantics. CPU uses `container_cpu_usage_seconds_total` (cumulative CPU-seconds); memory uses `container_memory_working_set_bytes` (bytes). Confirm the actual endpoint, labels, cgroup level, CPU series layout and pinned exporter version. For non-Pod cgroups, an equivalent collector must be validated before merging its results. Raw `cpu.stat:usage_usec / 10^6` is a candidate CPU source. A cgroup working-set proxy may use max(0, memory.current - memory.stat:inactive_file), only after validating equivalence to the selected working-set implementation on this testbed. Record the source; never substitute RSS or raw memory.current silently. Working set is an estimate that can include reclaimable memory.
+
+**Sampling and alignment (proposed pilot settings):** target h = 1 s effective sample cadence for steady windows. Confirm the source's actual refresh rate and collector overhead; shorten or change the shared cadence only after validation. Store source sample timestamps and collection timestamps; repeated stale readings are not fresh samples. Use synchronized clocks with measured offset/uncertainty to correlate driver windows and host telemetry; target alignment uncertainty at most h/10. Use a common time grid spanning W with step at most h, including both boundaries. Interpolate counters and gauges linearly only between valid adjacent samples of the same identity, source and continuous membership, no more than 2h apart. No extrapolation beyond observed data or interpolation across missing/invalid samples. Grid-based integration and peaks are estimates at the declared resolution. Use direct boundary sampling for short phases only if independently validated; otherwise mark the phase unavailable.
+
+## 11. Resource metric dictionary
+
+For each included component identity c, let C_c(t) be the cumulative CPU-time counter in seconds and M_c(t) the working-set gauge in bytes. At each aligned time t_i, define M_i as the sum of M_c(t_i) over the declared non-overlapping component set. For complete coverage define:
+
+- D = sum of valid CPU-time increments over component lifetimes within W (CPU-seconds); for fixed membership this is sum of [C_c(b) - C_c(a)].
+- I = sum over consecutive grid intervals of (M_i + M_(i+1)) / 2 times (t_(i+1) - t_i) (byte-seconds), integrated piecewise at membership changes rather than across discontinuities.
+- P = max of aligned aggregate memory samples inside W (bytes); exclude b. This is a sampled-grid peak estimate, not a true instantaneous peak.
+
+All three quantities are evaluated for a declared scope and window. CPU and memory are separate dimensions; never add them into a single resource score.
+
+| ID / metric | Formula / unit | Reporting |
+| --- | --- | --- |
+| RC01 — Average CPU usage | 1000 * D / T (mCPU). | Primary; SYS and K/F/S. |
+| RC02 — Average working set | I / (T * 2^20) (MiB). | Primary; SYS and K/F/S. |
+| RC03 — Sampled peak working set | P / 2^20 (MiB). | Primary; report grid resolution; not sum of individual component peaks. |
+| RC04 — CPU time | D (CPU-seconds). | Auxiliary cumulative cost; matched or explicitly stated duration. |
+| RC05 — Working-set occupancy | I / 2^30 (GiB-seconds). | Auxiliary cumulative cost, useful for differing idle durations. |
+| RC06 — Incremental CPU | RC01_session - RC01_baseline (mCPU). | Primary derived cost; paired baseline estimate. |
+| RC07 — Incremental memory | RC02_session - RC02_baseline (MiB). | Primary derived cost; paired baseline estimate. |
+| RC08 — Idle CPU saving | RC01_running - RC01_suspended (mCPU). | Conditional RQ3, matched residence windows. |
+| RC09 — Idle memory saving | RC02_running - RC02_suspended (MiB). | Conditional RQ3, matched residence windows. |
+| RC10 — Relative CPU saving | 100 * RC08 / RC01_running (%). | Secondary; only above calibrated denominator floor. |
+| RC11 — Relative memory saving | 100 * RC09 / RC02_running (%). | Secondary; only above calibrated denominator floor. |
+
+1000 mCPU is an average of one fully used logical CPU over W; it is not a request, limit or utilization percentage of the machine. A working-set gauge is not configured memory. Publish requests, limits, effective QoS and warm-capacity policy separately using actual manifests; do not call requested capacity measured consumption. A future requested-resource-time metric, if needed, must use effective scheduling requests and declared residency, not RC04/RC05.
+
+### Baseline and savings rules
+
+For RC06/07, measure the prepared platform with no logical sessions before and after the session window, in the same experiment block and with matching duration and native capacity/cache policy. Define the baseline as the mean of the two valid no-session window averages for that platform. If cleanup leaves unexpected session resources or the baseline cannot be matched, mark the paired estimate invalid and report the raw measurements. Preserve baseline drift and both values. An incremental result is an estimate, not exact per-actor attribution; retain negative differences rather than clipping to zero.
+
+For RC08–11, compare the same platform, workload/checkpoint, state contract, component scope and residence duration, with independently verified keep-running and suspended states. Native A1 is a running reference only if running is confirmed over the matched window. A deliberately configured keep-running control is a separate configuration. Require successful continuation and state verification in the compared session; retain failed attempts and their resource measurements separately. Use absolute differences first. Relative savings are undefined when the running reference is zero or below a positive, predeclared noise/detection floor established during calibration. Report the floor; do not replace undefined ratios with zero or 100%.
+
+Report suspension/resume latency (LC08/09) and verified continuation (LC06) alongside savings. Separately compare cumulative CPU/memory costs from the last verified checkpoint through the next verified return, using matched programmed application gaps and reporting actual durations; include transition costs. Residence-only savings do not establish end-to-end benefit.
+
+## 12. Validity, analysis and migration from v1
+
+- Record component inventory, native state, actual window boundaries, sample count, effective interval, clock uncertainty, counter generation, telemetry gaps and raw evidence. A valid interval has finite nonnegative samples, monotonic CPU counter within one generation and verified component membership; no duplicate/conflicting timestamps or unknown source.
+- Primary SYS measurements require full valid coverage of W and complete membership, including boundary brackets and any lifetime transitions. If a stable ancestor counter covers internal churn, use it once. Otherwise require lifecycle evidence and valid first/final counter observations for each contributing lifetime; split at membership changes. Confirmed absence may contribute zero outside a known lifetime; disappearing telemetry is not confirmed absence. Do not bridge counter resets or fill missing samples with zero. If the necessary evidence is absent, mark the full metric unavailable.
+- For partial diagnostic results, publish valid duration and coverage = valid duration / T, based on the intersection of valid intervals across all required members for the metric. Use that same valid duration in the denominator, not T; label partial integrals/averages separately. Do not rank platforms using partial-window estimates. Memory peak requires a valid aligned aggregate; invalid data cannot be a peak of zero.
+- Aggregate valid per-session/per-run metrics within identical cells; give counts, median/range, mean/SD where useful, and missing/failed outcomes. If summarizing several idle windows per session, sum integrals and divide by their summed valid durations, then use sessions as independent repetitions. For peaks take the maximum observed per-session grid value.
+- Store raw time series, scope manifest and extraction version. Use Prometheus for collection and diagnostic plots; compute canonical windows offline. Prometheus rate/increase can extrapolate and adjust resets; do not substitute those estimates for the contract's raw-counter interval arithmetic without versioning the definition.
+
+**Migration:** the [current sampler](https://github.com/Paperpaperdog/Agent_Sandbox/blob/24a27b374385cb0f349626d893ffe981cb10b21d/benchmark/metrics/cgroup_sample.py) reads Pod-level usage_usec and memory.current; [resources.py](https://github.com/Paperpaperdog/Agent_Sandbox/blob/24a27b374385cb0f349626d893ffe981cb10b21d/benchmark/metrics/resources.py) integrates compatible samples. The historical Substrate WorkerPod covers shared execution/runtime, while NP/AS/Batch use workload-oriented Pod cgroups. Therefore v1 CPU-seconds may be normalized within the original measured interval, and v1 memory integrals may be expressed as average memory.current, but neither establishes v2 SYS or working set. Retain the frozen evidence and metric names.
+
+**Diagnostics:** collect usage/RSS/cache and CPU throttling, storage and network signals when needed to explain anomalies. They are not additional primary outcomes in this part; define their exact scope, counters and formulas before using them in comparative results.
+
+## 13. Resource measurement acceptance tests
+
+Synthetic two-component fixture (fixed scope, 10 s; samples at 0, 5, 10 s): total CPU counters for components A and B increase by 2 and 1 CPU-seconds; aligned memory totals are 100, 140, 180 MiB. RC01 = 300 mCPU; RC02 = 140 MiB; RC03 = 140 MiB (b is excluded); RC04 = 3 CPU-seconds; RC05 = 1400/1024 = 1.3671875 GiB-seconds. This deliberately coarse fixture uses h = 5 s; it is not a recommended live scrape interval. If matched baseline averages are 100 mCPU and 60 MiB, RC06/07 = 200 mCPU and 80 MiB. If a matched suspended window averages 120 mCPU and 100 MiB, RC08/09 = 180 mCPU and 40 MiB; RC10/11 = 60% and approximately 28.57%, assuming the reference exceeds the calibrated floor.
+
+Test hierarchy overlap, stale samples, missing boundary, reset, cgroup replacement, confirmed absent versus missing, late membership changes, partial scope, unequal durations, baseline drift and zero/near-zero savings denominators. In a controlled pilot, verify known CPU duty-cycle and touched-memory loads with independent host counters and compare cAdvisor, cgroup and node observations; allocated bytes need not equal working set. Confirm passive collection and repeatability before studying historical low NP/AS usage. A small or similar value is not by itself evidence of a measurement bug.
+
+**Sources:** [Kubernetes resource metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/), [cAdvisor Prometheus metric reference](https://github.com/google/cadvisor/blob/master/docs/storage/prometheus.md), [Prometheus query functions](https://prometheus.io/docs/prometheus/latest/querying/functions/), [historical Substrate accounting analysis](https://github.com/Paperpaperdog/Agent_Sandbox/blob/24a27b374385cb0f349626d893ffe981cb10b21d/research/weeks/week-06-07/scenario_a_substrate_accounting_2026-12-11.md), [KubeCrucible reading note](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/1e47aeb2afceba81dd916bc708dcd72022218413/weeks/week-08-10/kubecrucible_paper_review_and_benchmark_lessons.md).
+
+**Review gate:** agree on SYS component completeness, source and effective resolution, matched baseline protocol and validity gates. The 1 s cadence, clock tolerance and scope are proposed pilot settings, not live-validated facts. No telemetry or experimental run has been modified. Next specify control-plane overhead, load/scalability and correctness/reliability in the same contract.
