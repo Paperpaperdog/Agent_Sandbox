@@ -1,6 +1,6 @@
-# Measurement Contract v2 — lifecycle and resource consumption
+# Measurement Contract v2 — common metric specification
 
-**Status:** v2-draft.2, 16 December 2026. Discussion specification, not implemented instrumentation. Part 1 defines common rules and lifecycle metrics; Part 2 defines resource consumption. Control-plane, load and reliability families will follow. The frozen v1 experiment is unchanged.
+**Status:** v2-draft.3, 17 December 2026. Complete five-family discussion draft, not implemented instrumentation or an approved protocol. The frozen v1 experiment is unchanged.
 
 **Research basis:** [Research framework](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/868f494cc4d1d81400b05bbe426d2a9e6441452f/weeks/week-08-10/research_framework.md) and [existing metrics survey](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/d85c8c7df045cbfd789cc630df26066aa7f9b22d/weeks/week-08-10/existing_metrics_survey.md). KubeCrucible motivates request-to-observed-state timing; Sandman distinguishes acquisition, readiness and first command. Our independent task/state checks extend those endpoints.
 
@@ -208,4 +208,73 @@ Test hierarchy overlap, stale samples, missing boundary, reset, cgroup replaceme
 
 **Sources:** [Kubernetes resource metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/), [cAdvisor Prometheus metric reference](https://github.com/google/cadvisor/blob/master/docs/storage/prometheus.md), [Prometheus query functions](https://prometheus.io/docs/prometheus/latest/querying/functions/), [historical Substrate accounting analysis](https://github.com/Paperpaperdog/Agent_Sandbox/blob/24a27b374385cb0f349626d893ffe981cb10b21d/research/weeks/week-06-07/scenario_a_substrate_accounting_2026-12-11.md), [KubeCrucible reading note](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/1e47aeb2afceba81dd916bc708dcd72022218413/weeks/week-08-10/kubecrucible_paper_review_and_benchmark_lessons.md).
 
-**Review gate:** agree on SYS component completeness, source and effective resolution, matched baseline protocol and validity gates. The 1 s cadence, clock tolerance and scope are proposed pilot settings, not live-validated facts. No telemetry or experimental run has been modified. Next specify control-plane overhead, load/scalability and correctness/reliability in the same contract.
+**Review gate:** agree on SYS component completeness, source and effective resolution, matched baseline protocol and validity gates. The 1 s cadence, clock tolerance and scope are proposed pilot settings, not live-validated facts. No telemetry or experimental run has been modified. The remaining metric families follow below.
+
+## 14. Control-plane overhead (Part 3; RQ1/RQ2)
+
+**Purpose:** distinguish Kubernetes management work from framework-specific management and execution costs. Use the same isolated experiment window and logical unit across configurations. Define management scope CP as the non-overlapping subset of K and F in Section 9 responsible for orchestration (API server, etcd, scheduler, controller manager and dedicated framework management services). Include specialized management only when its resource usage is independently attributable. Shared worker/runtime processes that cannot be split remain in S and SYS; disclose incomplete CP coverage rather than claiming exact management cost.
+
+Let W = [a,b), T = b - a seconds. Use a single workload cohort, beginning with no outstanding requests, from first offer through terminal outcomes and required cleanup/drain (or the declared cutoff). Record actual duration, unresolved work and retained capacity. For fixed load-window comparisons, report the load window and drain window separately; do not normalize full-campaign resource totals by load-window completions.
+
+Let A be the sum of valid increments of apiserver_request_total over all distinct API-server instances and series with verb CREATE, UPDATE, PATCH, DELETE or DELETECOLLECTION, including failed response codes and dry-run requests (report dry-run separately if present). Count these as write-class **requests**, not successful mutations or etcd writes. Freeze the label selection, exclude duplicate scrape targets, include subresources and report per-verb/resource/code totals. Let C be CPU time (RC04) for CP over W. Let N be the number of unique cohort units that meet the declared full success contract (QR01) by cutoff. Both numerators include work for failed attempts and background activity.
+
+| ID / metric | Formula / unit | Reporting |
+| --- | --- | --- |
+| CP01 — API write-class requests | A (requests). | Primary raw total; RQ1/RQ2. |
+| CP02 — Requests per verified unit | A / N (requests/unit). | Primary normalized cost; undefined if N = 0. |
+| CP03 — Management CPU time | C (CPU-seconds). | Primary raw total; only complete declared CP scope. |
+| CP04 — Management CPU per verified unit | C / N (CPU-seconds/unit). | Primary normalized cost; undefined if N = 0. |
+
+Use the counter coverage, generation and boundary rules in Section 12. Counter interpolation at window boundaries estimates counts; report estimates as such, including fractional results. Exact integer counts require complete event/audit evidence. Do not mix audit counts and counter estimates under one metric ID. Missing/reset intervals without validated recovery invalidate the full counter metric. A matched no-session baseline may estimate background cost: A_net = A - r_base * T, with r_base = baseline requests / baseline seconds. Report separately with raw A, baseline and uncertainty; retain negative estimates. Monitoring LIST/WATCH and other instrumentation can contribute API traffic and CPU; keep collection policy fixed, disclose and quantify its effect. No per-session attribution is inferred from API counters.
+
+**Diagnostics (not primary rankings):** API latency distributions from apiserver_request_duration_seconds; code 409 and 429 counts from CP01's disjoint response-code breakdown; controller workqueue_depth and workqueue_queue_duration_seconds where exposed; scheduler pending work and native admission/pool events. For histograms, use compatible bucket boundaries and valid interval bucket increments before estimating quantiles; report observation counts. For queue gauges, report aligned time series and sampled peaks, not requests per unit. Client in-flight work is not controller queue depth. Verify actual metric exposure and meanings on each pinned release before use. Source: [Kubernetes metrics reference](https://kubernetes.io/docs/reference/instrumentation/metrics/) and [Prometheus functions](https://prometheus.io/docs/prometheus/latest/querying/functions/).
+
+## 15. Load response and scalability (Part 4; RQ2)
+
+**Unit:** one independent evaluation trial in B; one offered return in optional C. A session, return and command are not interchangeable. Use one fixed task mix, verified workload contract, resource budget and preparation policy. Generate open-loop scheduled offers independently of prior completion for sustained-rate and burst tests. A fixed-concurrency replenishment experiment is a separate closed-loop configuration, not an offered-rate experiment.
+
+Predeclare offer window W = [a,b), T = b - a; deadline per unit from its scheduled offer, and drain cutoff c at or after the last deadline. No unfinished units at a; prewarming is not offered work. Log intended offer timestamps, actual dispatch, admission, completion and outcome using one driver clock. Planned offers that cannot be dispatched remain in the cohort; distinguish generator failure from platform rejection. Validate generator capacity independently. Retain requests completing after b in the cohort outcome analysis, not the within-window throughput numerator.
+
+| ID / metric | Formula / unit | Reporting |
+| --- | --- | --- |
+| SC01 — Offered rate | N_offered(W) / T (units/s). | Primary controlled load; include undispatched scheduled offers. |
+| SC02 — Verified successful throughput | N_success(W) / T (units/s). | Primary; unique offered cohort units meeting QR01 within W. |
+| SC03 — Throughput attainment | 100 * SC02 / SC01 (%). | Secondary; undefined for zero offers; not cohort success rate. |
+| SC04 — Verified completion latency | d(offer, full_success) (ms). | Primary per-unit end-to-end latency including queueing and required cleanup; also report LC02 and relevant execution latency separately. |
+| SC05 — Burst successful makespan | d(first_offer, last_full_success) (ms). | Only when every burst unit succeeds by deadline; otherwise unavailable with outcome counts. |
+| SC06 — Outstanding logical work | Q(t) = number of offered units not yet terminal at t (units). | Diagnostic time series and sampled/event peak; not platform-internal queue depth. |
+
+Use SC01/02 in the same window and QR01 across the complete offered cohort through c. Do not interpret SC03 below 100% as failure: jobs may finish during drain. Also report actual dispatch rate, dispatch lateness, achieved active concurrency (from verified lifecycle intervals), outstanding work at b and c, and terminal drain time from b to the last terminal outcome when all units are terminal. Distinguish timeout decisions from physical resource drainage. Record failed/late completion and cleanup separately.
+
+**Capacity decision:** increase offered rate in predeclared steps with independent runs; compare with a matched low-load reference. Candidate exploratory acceptable-load criterion from the earlier scenario protocol: at least 95% cohort success and median LC02 no more than 2 times low-load median, plus no unresolved cleanup. Report highest tested passing rate and next tested failing rate, not an interpolated maximum or a guarantee of sustainable capacity. Check for backlog growth, throughput flattening, failure and resource saturation; attribution requires supporting phase/telemetry evidence. If no failing rate is tested, the upper boundary is undetermined. Thresholds require team approval; optional C uses return latency rather than first acquisition.
+
+Report per-run rates, sample counts, median/range, mean/SD and independent-run variation. For fewer than 100 verified observations per cell, show raw/sorted latencies and median/range rather than stable tail estimates. With at least 100, p95 may be descriptive; p99 only with substantially more observations (candidate minimum 1,000). These are reporting gates, not guarantees of precision; correlated events do not increase the number of independent runs. Define empirical quantile as sorted value at rank ceil(p * n), with p in (0,1]. Keep failures and censoring visible beside successful latency distributions.
+
+## 16. Correctness and reliability (Part 5; all RQs)
+
+**Success contract:** for A/B, a unique offered session/trial must pass common readiness, required terminal progress/exit checks, all independent task/state assertions and declared cleanup/reclaim checks before its deadline. For C, the offered return must verify the correct retained identity, required previous state and new task result; final user-session cleanup is a separate lifecycle obligation. Full success is timestamped at the last required successful observation. A replay server or API success alone does not establish a correct outcome.
+
+Record exactly one terminal classification per offered logical unit at cutoff: SUCCESS, FAILED (including assertion, platform or cleanup error), TIMEOUT (deadline exceeded), or INCOMPLETE (no defensible terminal result at cutoff, including interrupted observation). Use a separate reason code for generator/infrastructure failures and invalid evidence. Preserve late outcomes without changing on-time classification. Retries are linked to the original unit; no duplicate successes. Preflight-blocked runs without offers are recorded as BLOCKED, excluded from offered-unit denominators and reported in scheduled-run availability. Unsupported mechanisms are N/A before the matrix is built; failure of a declared supported mechanism is not N/A.
+
+Let N_o be all eligible offered units, N_s, N_f, N_t, N_i the mutually exclusive terminal counts, with N_o = N_s + N_f + N_t + N_i. All ratios below are undefined for a zero denominator.
+
+| ID / metric | Formula / unit | Reporting |
+| --- | --- | --- |
+| QR01 — Verified unit success | 100 * N_s / N_o (%). | Primary; all offered units, not only completed ones. |
+| QR02 — Failure/timeout/incomplete | 100 * N_f / N_o, 100 * N_t / N_o, 100 * N_i / N_o (%). | Primary outcome breakdown; mutually exclusive with QR01. |
+| QR03 — Required checkpoint pass | 100 * N_pass / N_required (%). | All predeclared required checkpoint opportunities for offered units, including not reached. Count each checkpoint once, not each assertion. |
+| QR04 — Verified state preservation | 100 * N_return_state_pass / N_return_required (%). | A/C; planned prior-state rechecks, including not reached; separately report observed pass/fail/unobserved counts and conditional pass among evaluated rechecks. |
+| QR05 — Cleanup contract success | 100 * N_cleanup_pass / N_cleanup_required (%). | All units with declared cleanup obligation; confirmed no resource allocated can satisfy a no-resource check. Unknown creation/reclaim is not pass. |
+| QR06 — Mechanism transition success | 100 * N_transition_verified / N_transition_offered (%). | Eligible A2 suspend and resume reported separately; resume also requires declared state verification. |
+
+For QR03/04, required opportunities come from the manifest, not from observed event count. Distinguish an observed state mismatch from a check that never ran; an unobserved check is not evidence of state corruption. Verify identity, cumulative applicable assertions and declared state fidelity; use explicit process-memory or cross-user isolation probes only when in the state contract. QR05 requires stable identity and actual evidence; policy-retained shared capacity or storage is not automatically a leak. Record retained resources and unexpected leftovers separately. Missing telemetry may invalidate a resource metric without automatically invalidating task correctness, unless that telemetry is required by the declared success gate.
+
+## 17. Cross-family acceptance and implementation gate
+
+Synthetic load fixture: 20 scheduled offers over 10 s; 12 full successes within the offer window, three further on-time successes during drain, two failures, two timeouts and one incomplete. SC01 = 2 units/s; SC02 = 1.2 units/s; SC03 = 60%; QR01 = 75%; QR02 = 10%, 10%, 5%. If valid campaign totals are 300 write-class requests and 30 management CPU-seconds, CP02 = 20 requests/unit and CP04 = 2 CPU-seconds/unit. A partial-success burst has no successful makespan. These are arithmetic fixtures, not experimental data.
+
+Test late results, duplicate/retried units, failed cleanup, zero successes, generator overload, incomplete telemetry and counter reset; ensure every offered unit is reconciled. Use fixtures with different segment counts and task manifests. Validate actual component membership, API counters, client/server events and passive observers in a small authorized pilot.
+
+**Primary reporting set for review:** LC02/05/06/10, RC01/02/03/06/07, CP01–04, SC01/02/04, QR01–05; only apply metrics relevant to a scenario. LC08/09, RC08/09 and QR06 are conditional mechanism outcomes. Other defined quantities support interpretation; avoid a universal aggregate score.
+
+**Next gate:** joint review of the five-family metric dictionary, success/deadline contract, resource and management scopes, and primary/diagnostic selection. Then implement the versioned event schema, workload manifest, collectors and tested offline extractor. Metric definitions are now drafted, not frozen or live validated. Do not launch formal repetitions before measurement acceptance and authorization.
