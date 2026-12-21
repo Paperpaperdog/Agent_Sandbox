@@ -1,6 +1,6 @@
 # Post-meeting feedback and action plan
 
-**16 December 2026 — Discussion draft for Weeks 8–10.**
+**Updated 21 December 2026 — Working plan for Weeks 8–10.** Fast is paused by Bingrui's decision; remaining research/protocol decisions require joint review.
 
 ## Supervisor feedback
 
@@ -26,11 +26,11 @@
 
 **1. Research framing (P0).** Review existing studies by their workloads, systems, metrics and limitations. Establish the comparative gap and align the proposal's research questions: cost placement (RQ1), load response (RQ2), and idle/state trade-offs (RQ3). Map A (coding continuation), B (parallel evaluation) and optional C (persistent users) to questions, controls and evidence. These mappings remain subject to joint agreement.
 
-**2. Platform scope (P0).** Prefer the four validated VM-based configurations for the next controlled pilot: Native Pod, Substrate, Agent Sandbox and OpenSandbox Batch. Assess Fast's KVM/storage requirements, common-environment alternatives and lost architecture coverage before deciding whether to exclude it from the main comparison. Preserve its validation evidence.
+**2. Platform scope (P0).** Use the four validated VM-based configurations for next-stage work: Native Pod, Substrate, Agent Sandbox and OpenSandbox Batch. Pause new Fast experiments; preserve its adapter and separate bare-metal evidence. Revisit only after explicit agreement and a fair environment design.
 
 **3. Driver and workloads (P0 design, P1 implementation).** Document the existing Python driver, native adapter calls and common completion conditions. Move fixed Django segments and verifier selection into a manifest containing image/trace pins, segments and assertions. Start with the existing trace plus two additional validated traces. Once onboarded, each trace should reuse the same runner, metrics and analyzer without modifying measurement logic.
 
-**4. Measurement Contract v2 (P0).** Inventory the current metrics and revise the following families; separate primary outcomes from diagnostics.
+**4. Measurement Contract v2 (P0).** The five-family v2 draft is complete (38 metric IDs). Review definitions, build a metric-to-code implementation matrix, and validate instrumentation; separate primary outcomes from diagnostics.
 
 | Family | Candidate measures |
 | --- | --- |
@@ -48,6 +48,6 @@ For every metric, specify its RQ, formula, unit, start/end events, window, compo
 
 ## Decisions for the next meeting
 
-Agree on the canonical research questions, primary platform shortlist, common operation endpoints, resource scope, core metrics, workload selection and idle/suspend semantics. Assign ownership after agreement.
+Confirm the canonical research questions, four-platform scope with the team, common operation endpoints, resource scope, core metrics, workload selection and idle/suspend semantics. Assign ownership after agreement.
 
-**Status:** proposals only; no experiment launched. The earlier detailed outline remains available in [Git history](https://github.com/Paperpaperdog/Agent_Sandbox/blob/fc889127a80a02874d574b9bf6aeb3e6d8b541d4/research/weeks/week-08-10/post_meeting_feedback_and_action_plan_2026-12-16.md).
+**Status:** Fast pause confirmed by Bingrui; other proposals await joint review. No experiment launched. The earlier detailed outline remains available in [Git history](https://github.com/Paperpaperdog/Agent_Sandbox/blob/fc889127a80a02874d574b9bf6aeb3e6d8b541d4/research/weeks/week-08-10/post_meeting_feedback_and_action_plan_2026-12-16.md).
