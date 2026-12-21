@@ -1,6 +1,6 @@
 # Research framework — Agent Sandbox Lifecycle Benchmark
 
-**Discussion draft, 16 December 2026.** Proposed reconciliation of the existing joint proposal and the use-case-grounded A/B/C scenarios; not a new approved project scope.
+**Updated 21 December 2026.** Working research framework for joint review. Bingrui confirmed the next-stage four-VM-platform scope and pause on new Fast experiments; RQ wording and final protocol still require team agreement.
 
 ## 1. Motivation
 
@@ -24,7 +24,7 @@ A logical sandbox is a persistent execution identity with a declared state contr
 | Agent Substrate | Actor identity and specialized scheduling/state management over WorkerPods. |
 | OpenSandbox Fast (exploratory) | Multi-instance worker with Firecracker microVMs; separate bare-metal validation. |
 
-Proposed primary scope: four VM-based configurations on matched Grid'5000 infrastructure. Decide whether to retain Fast only after assessing a common environment and the effect on architecture coverage. These are framework configurations, not five distinct isolation mechanisms. Compare entire configured systems; attribute mechanism-level effects only with supporting evidence. Security strength, LLM reasoning quality and hosted-provider rankings are outside the primary evaluation.
+Primary next-stage scope: four VM-based configurations on matched Grid'5000 infrastructure (Native Pod, Agent Sandbox, OpenSandbox Batch and Agent Substrate). Fast is paused for new runs; retain the adapter and historical bare-metal evidence separately. Revisit only after explicit scope agreement and a fair environment design. These are framework configurations, not five distinct isolation mechanisms. Compare entire configured systems; attribute mechanism-level effects only with supporting evidence. Security strength, LLM reasoning quality and hosted-provider rankings are outside the primary evaluation.
 
 ## 3. Related work and candidate research gap
 
@@ -69,8 +69,8 @@ Following KubeCrucible's modular principle, use configuration-driven workloads, 
 
 Expected outputs: a reusable benchmark and workload manifests; a rigorous metric specification; reproducible measurements of conditional architecture/workload/policy trade-offs. The contribution is not a single performance leaderboard.
 
-**Next step:** derive a workload-independent Measurement Contract v2 from these RQs. For each primary metric define observable endpoints, formula, unit, window, scope, telemetry, valid data, failures and aggregation; distinguish primary results from diagnostics. Validate the measurement implementation before adding traces or scaling runs.
+**Next step:** review the completed five-family Measurement Contract v2 draft (38 metric IDs), map each metric to implementation and evidence, then generalize the workload manifest, implement and validate the event/telemetry/analyzer contracts, and onboard additional traces. Prioritize A, then B; C remains optional. No formal repeats before a separately versioned four-platform gate and joint authorization.
 
-**Evidence boundary:** historical five-platform 10/10 PASS establishes functional feasibility only; Fast is a separate stratum. RQs, platform shortlist, new workloads and v2 measurements remain proposed. No new experiments are authorized.
+**Evidence boundary:** historical five-platform 10/10 PASS establishes functional feasibility only; Fast is a separate stratum. The next-stage platform shortlist is confirmed by Bingrui; RQs, new workloads and v2 measurements remain proposed. No new experiments are authorized.
 
 [Original research questions](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/0fe50603b9df9d288192ac38b83dc6433a44c60b/sections/research_questions.tex) · [Existing related-work survey](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/0fe50603b9df9d288192ac38b83dc6433a44c60b/sections/related_work_benchmarks.tex) · [Scenario protocol](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/0fe50603b9df9d288192ac38b83dc6433a44c60b/weeks/week-03/use_case_grounded_scenario_protocol.md) · [Week 5 Scenario A contract](https://github.com/Paperpaperdog/Agent_Sandbox_Proposal/blob/0fe50603b9df9d288192ac38b83dc6433a44c60b/weeks/week-05/scenario_a_unified_protocol.md).
