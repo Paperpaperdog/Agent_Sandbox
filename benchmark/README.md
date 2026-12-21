@@ -2,6 +2,8 @@
 
 Cross-platform Scenario A driver, workloads, verifiers and adapters.
 
+**Current scope (21 December 2026):** new work targets Native Pod, Agent Substrate, SIGs Agent Sandbox and OpenSandbox Batch on matched VM infrastructure. OpenSandbox Fast is paused; its adapter, frozen config and bare-metal evidence remain historical. Examples below describe existing capabilities, not authorization to run Fast or repeats. See the [current engineering roadmap](../research/weeks/week-08-10/current_engineering_roadmap.md). The historical 10/10 gate is not a v2 readiness gate; a separate four-platform protocol must be reviewed and validated.
+
 This directory contains the shared Scenario A driver, trace-derived verifier,
 resource recorder, validation/stratum gates, and adapters for all five
 platforms: Native Pod, Agent Substrate, SIGs Agent Sandbox, OpenSandbox Batch,
