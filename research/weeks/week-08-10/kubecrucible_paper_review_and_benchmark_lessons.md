@@ -34,7 +34,7 @@ Limitations: controlled VM testbed and pinned versions; network measurements inc
 
 ## Lessons for Agent Sandbox
 
-- **Research narrative:** follow motivation → architecture taxonomy → related-work gap → benchmark objective → scenario design. Establish our agent-specific gap from relevant literature.
+- **Research narrative:** follow KubeCrucible's actual paper structure — §1 Introduction (motivation, gap, benchmark objective & contributions) → §2 Background (domain concepts, management-model taxonomy, evaluated frameworks) → §3 Benchmark System (architecture, metrics, scenarios, workflow) → §4 Evaluation Setup → §5 Results → §6 Discussion & Threats to Validity → §7 Related Work → §8 Conclusion. Establish our agent-specific gap from relevant literature (see [`paper_draft.md`](./paper_draft.md)).
 - **Driver:** separate launcher, scenario executor, native adapters, independent observer, monitoring and offline analyzer. Add our replay service and task/state verifier; Pod Ready alone is insufficient.
 - **Metrics:** define observable completion, formula, unit, window, component membership and exact telemetry for each metric. Measure execution, communication and verification separately where needed.
 - **Resource scope:** classify Kubernetes infrastructure, framework services, session runtime and measurement overhead. Compare consistent totals and matched no-session baselines; diagnose component costs separately. Prefer CPU cores/mCPU and a validated memory working-set gauge in MiB. Retain resource-time integrals as auxiliary quantities.

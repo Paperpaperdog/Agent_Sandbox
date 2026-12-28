@@ -10,7 +10,7 @@
 - Investigate unusual results and measure the mechanisms behind performance differences.
 - Investigate longer idle intervals and explicit suspension separately.
 - Define every metric precisely, including its formula, endpoints, units and measurement method.
-- Review CPU/memory reporting and define a consistent resource measurement scope.
+- Review CPU/memory reporting, justify every metric's origin, define a consistent resource measurement scope, and address why standard observability tools (`kube-prometheus-stack` / Prometheus / Grafana) are used or not used.
 
 **Before the next meeting:** establish the research narrative (motivation, background, related work, gap, objectives and methodology) and a rigorous, workload-independent metric contract.
 
@@ -42,7 +42,7 @@
 
 For every metric, specify its RQ, formula, unit, start/end events, window, component scope, exact source, sampling, validity and aggregation. Validate with known inputs and independent measurements. Distinguish workload execution from transport, polling and verification. Retain all attempts; idle gaps within one session are not independent repetitions.
 
-**5. Resource and idle diagnostics (P1).** Check the low historical NP/AS memory values, 31–32 s cleanup and Substrate transport cost. Evaluate Prometheus/cAdvisor with a consistent component inventory and no-session baseline; do not relabel old memory integrals as working set. Compare matched zero-gap control, native idle and supported explicit suspend/resume separately. Select longer idle durations after auditing actual platform policies and state fidelity.
+**5. Resource, observability stack and idle diagnostics (P1).** Check the low historical NP/AS memory values, 31–32 s cleanup and Substrate transport cost. Evaluate standard `kube-prometheus-stack` (Prometheus/cAdvisor) with a consistent component inventory and no-session baseline; do not relabel old memory integrals as working set. Include an explicit **Grafana checkpoint**: either use Grafana optionally during pilots as a Scope `B` visual diagnostic/sanity-check against our offline analyzer, or explicitly document why Prometheus/cAdvisor + offline raw-counter analysis (same pattern as KubeCrucible) is used instead of Grafana dashboards for canonical benchmark metrics (Grafana is a visualization UI over PromQL, cannot verify agent task/state endpoints or sub-second client lifecycle boundaries, and PromQL `rate()`/`increase()` extrapolate across windows). Compare matched zero-gap control, native idle and supported explicit suspend/resume separately. Select longer idle durations after auditing actual platform policies and state fidelity.
 
 **6. Readiness (P0/P2).** Fix and reproduce the CP Git metadata preflight failure offline. Preserve the 10/10 historical functional validation results and define a separate revised validation gate. Do not start formal repetitions until scope, metric contract, pilots, budget and authorization are agreed.
 

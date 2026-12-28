@@ -16,7 +16,7 @@ Canonical research notes: [framework](https://github.com/Paperpaperdog/Agent_San
 | P0 | Resolve CP Git metadata preflight failure offline | Reproducible failing fixture and passing regression; no bypass of authorization |
 | P0 | Define workload manifest and adapter completion contract | Image/trace digest, variable segments, verifier selection and independent checks; no platform-specific workload semantics |
 | P1 | Implement versioned event schema and offline analyzer | Monotonic endpoints, explicit unit IDs, terminal outcomes, missing/invalid evidence and cleanup checks; v1 artifacts remain readable |
-| P1 | Validate K/F/S resource inventory and telemetry | Non-overlapping components, matched no-session baseline, CPU counter and working-set fixtures, missing/reset handling, calibrated effective cadence |
+| P1 | Validate K/F/S resource inventory and telemetry | Non-overlapping components, matched no-session baseline, CPU counter and working-set fixtures, missing/reset handling, calibrated effective cadence, and explicit `kube-prometheus-stack` / Grafana checkpoint (optional Scope `B` pilot diagnostic vs. justified offline raw-counter analyzer) |
 | P1 | Investigate anomalous historical measurements | NP/SIGs memory, 31–32 s cleanup, Substrate transport; phase evidence rather than inferred causes |
 | P1 | Onboard two additional real traces | Reproducible pins, deterministic replay, independent cumulative verification, no driver/metric code edits for each trace |
 | P2 | Define revised four-platform validation gate | A reference + native idle on each platform (8 cells per workload/config where applicable); explicit suspension separate, supported mechanisms only |
