@@ -237,6 +237,64 @@ class ExtractMetricsTests(unittest.TestCase):
         self.assertTrue(m["reclaim"]["physically_reclaimed"])
         self.assertTrue(EXTRACT.is_file())
 
+    def test_extract_guards_none_and_invalid_integrals(self) -> None:
+        from benchmark.validation.extract_cell_metrics import extract_cell_metrics
+
+        events = [
+            {
+                "name": "idle_end",
+                "payload": {
+                    "resource_integrals": {
+                        "cpu_seconds": None,
+                        "memory_gib_seconds": None,
+                        "integrals_valid": False,
+                        "sample_count": 3,
+                    },
+                    "measurement_coverage": {
+                        "cpu_coverage_ratio": 0.0,
+                        "memory_coverage_ratio": 0.0,
+                    },
+                },
+            },
+            {
+                "name": "idle_end",
+                "payload": {
+                    "resource_integrals": {
+                        "cpu_seconds": 0.75,
+                        "memory_gib_seconds": 1.25,
+                        "integrals_valid": False,
+                        "sample_count": 4,
+                    },
+                    "measurement_coverage": {
+                        "cpu_coverage_ratio": 0.5,
+                        "memory_coverage_ratio": 0.5,
+                    },
+                },
+            },
+            {
+                "name": "idle_end",
+                "payload": {
+                    "resource_integrals": {
+                        "cpu_seconds": 0.2,
+                        "memory_gib_seconds": 2.5,
+                        "integrals_valid": True,
+                        "sample_count": 6,
+                    },
+                    "measurement_coverage": {
+                        "cpu_coverage_ratio": 1.0,
+                        "memory_coverage_ratio": 1.0,
+                    },
+                },
+            },
+        ]
+        m = extract_cell_metrics(events)
+        self.assertEqual(m["idle_cpu_integral_s"], [0.2])
+        self.assertEqual(m["idle_memory_gib_s"], [2.5])
+        self.assertEqual(
+            [c["integrals_valid"] for c in m["idle_measurement_coverage"]],
+            [False, False, True],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,6 +62,10 @@ def integrate_cpu_seconds(points: List[ResourcePoint]) -> Optional[float]:
             if _boundary_reason(prev, point):
                 prev = point
                 continue
+            dt = float(point.t_mono) - float(prev.t_mono)
+            if dt <= 0:
+                prev = point
+                continue
             delta = float(point.cpu_usage_seconds) - float(prev.cpu_usage_seconds)
             if delta < 0:
                 prev = point
@@ -117,25 +121,44 @@ def integrate_memory_gib_seconds(points: List[ResourcePoint]) -> Optional[float]
     return gib_s if contributed else None
 
 
-def measurement_coverage(points: List[ResourcePoint]) -> Dict[str, Any]:
+def measurement_coverage(
+    points: List[ResourcePoint],
+    *,
+    window_duration_s: Optional[float] = None,
+) -> Dict[str, Any]:
     """Report which idle intervals produced valid integrable measurements."""
     if not points:
+        denom = float(window_duration_s) if window_duration_s is not None else 0.0
         return {
             "span_seconds": 0.0,
+            "window_duration_s": denom,
             "valid_cpu_seconds": 0.0,
             "valid_memory_seconds": 0.0,
-            "cpu_coverage_ratio": None,
-            "memory_coverage_ratio": None,
+            "cpu_coverage_ratio": (0.0 if window_duration_s is not None and denom > 0 else None),
+            "memory_coverage_ratio": (0.0 if window_duration_s is not None and denom > 0 else None),
             "skipped_intervals": [],
             "skipped_interval_count": 0,
         }
     span = float(points[-1].t_mono - points[0].t_mono)
+    denom = float(window_duration_s) if window_duration_s is not None else span
     valid_cpu = 0.0
     valid_mem = 0.0
     skipped: List[Dict[str, Any]] = []
     for a, b in zip(points, points[1:]):
         dt = float(b.t_mono - a.t_mono)
         if dt <= 0:
+            for metric in ("cpu", "memory"):
+                skipped.append(
+                    {
+                        "metric": metric,
+                        "t0": a.t_mono,
+                        "t1": b.t_mono,
+                        "dt": dt,
+                        "reason": "non_positive_dt",
+                        "cgroup_identity_a": _identity(a),
+                        "cgroup_identity_b": _identity(b),
+                    }
+                )
             continue
         boundary = _boundary_reason(a, b)
         cpu_ok = (
@@ -186,10 +209,11 @@ def measurement_coverage(points: List[ResourcePoint]) -> Dict[str, Any]:
             )
     return {
         "span_seconds": span,
+        "window_duration_s": denom,
         "valid_cpu_seconds": valid_cpu,
         "valid_memory_seconds": valid_mem,
-        "cpu_coverage_ratio": (valid_cpu / span) if span > 0 else None,
-        "memory_coverage_ratio": (valid_mem / span) if span > 0 else None,
+        "cpu_coverage_ratio": (valid_cpu / denom) if denom > 0 else None,
+        "memory_coverage_ratio": (valid_mem / denom) if denom > 0 else None,
         "skipped_intervals": skipped,
         "skipped_interval_count": len(skipped),
     }
@@ -206,13 +230,17 @@ def serialize_points(points: List[ResourcePoint]) -> List[Dict[str, Any]]:
     return out
 
 
-def summarize_window(points: List[ResourcePoint]) -> Dict[str, Any]:
+def summarize_window(
+    points: List[ResourcePoint],
+    *,
+    window_duration_s: Optional[float] = None,
+) -> Dict[str, Any]:
     cpu = integrate_cpu_seconds(points)
     mem = integrate_memory_gib_seconds(points)
     unavailable = [p.unavailable_reason for p in points if p.unavailable_reason]
     sources = sorted({p.source for p in points if p.source})
     identities = sorted({_identity(p) for p in points if _identity(p)})
-    coverage = measurement_coverage(points)
+    coverage = measurement_coverage(points, window_duration_s=window_duration_s)
     return {
         "sample_count": len(points),
         "usable_cpu_samples": sum(1 for p in points if p.cpu_usage_seconds is not None),

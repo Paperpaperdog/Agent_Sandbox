@@ -35,8 +35,9 @@ def _durations(events: list[dict[str, Any]], name: str) -> list[float]:
         if evt.get("name") != name:
             continue
         p = _payload(evt)
-        if "duration_s" in p:
-            out.append(float(p["duration_s"]))
+        val = p.get("duration_s")
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            out.append(float(val))
     return out
 
 
@@ -73,10 +74,14 @@ def extract_cell_metrics(events: list[dict[str, Any]]) -> dict[str, Any]:
             continue
         p = _payload(evt)
         ri = p.get("resource_integrals") or {}
-        if "cpu_seconds" in ri:
-            idle_cpu.append(float(ri["cpu_seconds"]))
-        if "memory_gib_seconds" in ri:
-            idle_mem.append(float(ri["memory_gib_seconds"]))
+        integrals_valid = ri.get("integrals_valid")
+        if integrals_valid is not False:
+            cpu_val = ri.get("cpu_seconds")
+            if isinstance(cpu_val, (int, float)) and not isinstance(cpu_val, bool):
+                idle_cpu.append(float(cpu_val))
+            mem_val = ri.get("memory_gib_seconds")
+            if isinstance(mem_val, (int, float)) and not isinstance(mem_val, bool):
+                idle_mem.append(float(mem_val))
         cov = p.get("measurement_coverage") or ri.get("measurement_coverage") or {}
         if isinstance(cov, dict):
             coverage.append(
@@ -84,6 +89,7 @@ def extract_cell_metrics(events: list[dict[str, Any]]) -> dict[str, Any]:
                     "cpu_coverage_ratio": cov.get("cpu_coverage_ratio"),
                     "memory_coverage_ratio": cov.get("memory_coverage_ratio"),
                     "sample_count": ri.get("sample_count"),
+                    "integrals_valid": integrals_valid,
                 }
             )
             if ri.get("sample_count") is not None:

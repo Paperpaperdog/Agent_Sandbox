@@ -27,11 +27,13 @@ from benchmark.adapters.workload_launch import (
     is_historical_campaign_image,
     resolve_container_command,
 )
-from benchmark.metrics.recorder import EventRecorder
+from benchmark.metrics.recorder import DEFAULT_CLOCK_DOMAIN, EventRecorder
 from benchmark.runtime_env import load_environment_file
 from benchmark.scenarios.scenario_a import (
+    CONTRACT_VERSION,
     EXPERIMENT_EXPLICIT_SUSPEND_RESUME,
     EXPERIMENT_NATIVE_IDLE,
+    EXPERIMENT_ZERO_GAP_CONTROL,
     ScenarioAConfig,
     ScenarioADriver,
 )
@@ -78,6 +80,57 @@ def _unique_run_dir(base: Path) -> Path:
     raise RuntimeError(f"could not allocate unique run dir near {base}")
 
 
+def _build_adapter(
+    platform_name: str,
+    cfg: dict[str, Any],
+    *,
+    kubeconfig: str | None,
+    image: str,
+    digest_label: str,
+    experiment_kind: str,
+) -> Any:
+    """Instantiate the selected platform adapter honoring YAML platform blocks."""
+    platforms_cfg = cfg.get("platform") if isinstance(cfg, dict) else {}
+    if not isinstance(platforms_cfg, dict):
+        platforms_cfg = {}
+
+    if platform_name == "native_pod":
+        platform_cfg = dict(platforms_cfg.get("native_pod") or {})
+        if kubeconfig:
+            platform_cfg["kubeconfig"] = kubeconfig
+        platform_cfg["image"] = image
+        platform_cfg["digest_label"] = digest_label
+        platform_cfg.setdefault("enable_readiness_probe", False)
+        return NativePodAdapter(**platform_cfg)
+    if platform_name == "substrate":
+        platform_cfg = dict(platforms_cfg.get("substrate") or {})
+        if kubeconfig:
+            platform_cfg["kubeconfig"] = kubeconfig
+        platform_cfg["image"] = image
+        platform_cfg["digest_label"] = digest_label
+        platform_cfg["allow_auto_resume_sandbox"] = (
+            experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME
+        )
+        return SubstrateAdapter(**platform_cfg)
+    if platform_name == "agent_sandbox":
+        platform_cfg = dict(platforms_cfg.get("agent_sandbox") or {})
+        if kubeconfig:
+            platform_cfg["kubeconfig"] = kubeconfig
+        platform_cfg.pop("image", None)
+        return AgentSandboxAdapter(**platform_cfg)
+    if platform_name == "opensandbox_batch":
+        platform_cfg = dict(platforms_cfg.get("opensandbox_batch") or {})
+        if kubeconfig:
+            platform_cfg["kubeconfig"] = kubeconfig
+        platform_cfg.pop("image", None)
+        return OpenSandboxBatchAdapter(**platform_cfg)
+    platform_cfg = dict(platforms_cfg.get("opensandbox_fast") or {})
+    if kubeconfig:
+        platform_cfg["kubeconfig"] = kubeconfig
+    platform_cfg.pop("image", None)
+    return OpenSandboxFastAdapter(**platform_cfg)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -87,10 +140,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("reference", "idle", "explicit_suspend_resume"),
+        choices=("reference", "zero_gap", "idle", "explicit_suspend_resume"),
         default="reference",
-        help="reference=0 idle; idle=native-policy 243s gaps; "
-        "explicit_suspend_resume=mechanism experiment (Substrate)",
+        help="reference=no idle/return; zero_gap=A0 matched control (0s wait); "
+        "idle=A1 native-policy 243s gaps; "
+        "explicit_suspend_resume=A2 mechanism experiment (Substrate)",
     )
     parser.add_argument("--run-dir", type=Path, default=None)
     parser.add_argument("--config", type=Path, default=None, help="YAML config (pinned or regen)")
@@ -237,49 +291,28 @@ def main() -> int:
     if run_dir != requested:
         print(f"NOTE: refusing overwrite of {requested}; using {run_dir}", file=sys.stderr)
 
-    experiment_kind = (
-        EXPERIMENT_EXPLICIT_SUSPEND_RESUME
-        if args.mode == "explicit_suspend_resume"
-        else EXPERIMENT_NATIVE_IDLE
-    )
+    if args.mode == "explicit_suspend_resume":
+        experiment_kind = EXPERIMENT_EXPLICIT_SUSPEND_RESUME
+    elif args.mode == "zero_gap":
+        experiment_kind = EXPERIMENT_ZERO_GAP_CONTROL
+    else:
+        experiment_kind = EXPERIMENT_NATIVE_IDLE
     reference_mode = args.mode == "reference"
 
-    adapter: Any
-    if args.platform == "native_pod":
-        adapter = NativePodAdapter(
-            kubeconfig=args.kubeconfig,
-            image=image,
-            digest_label=digest_label,
-            enable_readiness_probe=False,
-        )
-    elif args.platform == "substrate":
-        adapter = SubstrateAdapter(
-            kubeconfig=args.kubeconfig,
-            image=image,
-            digest_label=digest_label,
-            allow_auto_resume_sandbox=(experiment_kind == EXPERIMENT_EXPLICIT_SUSPEND_RESUME),
-        )
-    elif args.platform == "agent_sandbox":
-        platform_cfg = dict((cfg.get("platform") or {}).get("agent_sandbox") or {})
-        if args.kubeconfig:
-            platform_cfg["kubeconfig"] = args.kubeconfig
-        platform_cfg.pop("image", None)
-        adapter = AgentSandboxAdapter(**platform_cfg)
-    elif args.platform == "opensandbox_batch":
-        platform_cfg = dict((cfg.get("platform") or {}).get("opensandbox_batch") or {})
-        if args.kubeconfig:
-            platform_cfg["kubeconfig"] = args.kubeconfig
-        platform_cfg.pop("image", None)
-        adapter = OpenSandboxBatchAdapter(**platform_cfg)
-    else:
-        platform_cfg = dict((cfg.get("platform") or {}).get("opensandbox_fast") or {})
-        if args.kubeconfig:
-            platform_cfg["kubeconfig"] = args.kubeconfig
-        platform_cfg.pop("image", None)
-        adapter = OpenSandboxFastAdapter(**platform_cfg)
+    adapter = _build_adapter(
+        args.platform,
+        cfg,
+        kubeconfig=args.kubeconfig,
+        image=image,
+        digest_label=digest_label,
+        experiment_kind=experiment_kind,
+    )
 
-    idle_seconds = args.idle_seconds
-    if idle_seconds is None:
+    if args.mode == "zero_gap":
+        idle_seconds = 0.0
+    elif args.idle_seconds is not None:
+        idle_seconds = args.idle_seconds
+    else:
         idle_seconds = float(workload.get("idle_gap_seconds", 243.0))
 
     config = ScenarioAConfig(
@@ -304,8 +337,15 @@ def main() -> int:
     launch_cfg = {k: v for k, v in launch_cfg.items() if v is not None}
     effective_command = resolve_container_command(launch_cfg)
 
-    recorder = EventRecorder(run_dir)
+    trace_sha256_configured = bool(str(workload.get("trace_sha256") or "").strip())
+    recorder = EventRecorder(
+        run_dir,
+        contract_version=CONTRACT_VERSION,
+        logical_session_id=run_id,
+        clock_domain=DEFAULT_CLOCK_DOMAIN,
+    )
     recorder.write_meta(
+        contract_version=CONTRACT_VERSION,
         platform=args.platform,
         mode=args.mode,
         experiment_kind=experiment_kind,
@@ -317,7 +357,7 @@ def main() -> int:
         observe_native_idle_policy=bool(workload.get("observe_native_idle_policy", True)),
         require_replay_exit_status=config.require_replay_exit_status,
         configured_trace_sha256=workload.get("trace_sha256"),
-        expected_trace_sha256_runtime_verified=True,
+        expected_trace_sha256_runtime_verified=trace_sha256_configured,
         effective_container_command=effective_command,
         historical_default_command=HISTORICAL_REPLAY_COMMAND,
         status_api_shim_command=STATUS_API_SHIM_COMMAND,

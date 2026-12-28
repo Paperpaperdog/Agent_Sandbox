@@ -294,6 +294,19 @@ class AcceptanceTests(unittest.TestCase):
         result = evaluate_events(ordered, mode="explicit_suspend_resume", exit_code=0)
         self.assertEqual(result.verdict, "FAIL", result.reasons)
         self.assertTrue(any("sandbox_suspended_count" in r for r in result.reasons))
+        self.assertFalse(result.checks["workload_correctness"]["ok"])
+        self.assertTrue(
+            any(
+                r.startswith("sandbox_suspended_count_")
+                for r in result.checks["workload_correctness"]["issues"]
+            )
+        )
+        self.assertTrue(
+            any(
+                r.startswith("sandbox_resumed_count_")
+                for r in result.checks["workload_correctness"]["issues"]
+            )
+        )
 
         # Add matching suspend/resume events before each idle window verify path.
         with_hooks: list[dict] = list(head)

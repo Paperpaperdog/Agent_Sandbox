@@ -390,6 +390,8 @@ def evaluate_events(
                 "completed_steps_mismatch",
                 "idle_window_count",
                 "idle_duration_out_of_tolerance",
+                "sandbox_suspended_count_",
+                "sandbox_resumed_count_",
                 "logical_deleted_not_true",
                 "reference_mode_had_idle",
                 "trace_sha256_verify_failed",
