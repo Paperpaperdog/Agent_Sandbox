@@ -29,7 +29,7 @@ Native Kubernetes Pod is the baseline: after either cluster path is Ready, use
 | Path | When to use |
 |------|-------------|
 | [`cluster-enoslib-day/`](./cluster-enoslib-day) | Daytime VM K8s (`job_type = ["day"]`, default `02:00:00`, auto-clamps before 19:00 Paris time) |
-| [`cluster-enoslib/`](./cluster-enoslib) | Long-run VM K8s (default `12:00:00`; use after 17:00, overnight, or weekends) |
+| [`cluster-enoslib/`](./cluster-enoslib) | VM K8s (now defaults to daytime `job_type = ["day"]`, `02:00:00`, auto-clamping before 19:00; adjust `00-config.toml` intentionally for longer after-17:00/weekend runs) |
 | [`cluster-baremetal/`](./cluster-baremetal) | Firecracker / Fast Sandbox (needs `/dev/kvm`, XFS reflink; auto-clamps daytime runs before 19:00 via `g5k_policy.py`) |
 
 **Grid'5000 Usage Policy guardrails ([`g5k_policy.py`](./g5k_policy.py)):** all reservation entrypoints enforce Europe/Paris `09:00`/`19:00` boundaries (including the `>= 17:00` same-day exception and the 14 h non-weekend cap) before submitting OAR/EnOSlib jobs. Always run `usagepolicycheck -t` on the frontend and release jobs (`oardel` / `03-delete.sh`) immediately when finished. Never run VS Code Remote-SSH or AI agents directly on Grid'5000 frontends.
@@ -39,10 +39,10 @@ Master walkthrough: [`TUTORIAL.md`](./TUTORIAL.md).
 ## Quick examples
 
 ```bash
-# EnOSlib cluster (frontend)
+# EnOSlib cluster (frontend) — 01-deploy.sh already sources 02-prepare.sh at the end
 cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
-bash 01-deploy.sh && bash 02-prepare.sh
+bash 01-deploy.sh
 
 # Bare-metal OpenSandbox + Firecracker
 cd ~/Agent_Sandbox/deploy/opensandbox

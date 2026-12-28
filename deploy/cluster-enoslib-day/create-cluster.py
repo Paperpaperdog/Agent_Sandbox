@@ -1,4 +1,5 @@
 import getpass
+import os
 from pathlib import Path
 from enoslib.api import generate_inventory, run_ansible
 import enoslib as en
@@ -79,10 +80,12 @@ subnet = networks["my_subnet"]
 cp = 1
 w1 = config["vm"]["worker"]["number"]
 
+vm_image = os.path.expanduser(os.environ.get("VM_IMAGE") or config["vm"]["image"])
+
 for i in range(1):
     start = i * (cp + w1)
     virt_conf = (
-        en.VMonG5kConf.from_settings(image = config["vm"]["image"])
+        en.VMonG5kConf.from_settings(image=vm_image)
         .add_machine(
             roles=["cp"],
             number=cp,

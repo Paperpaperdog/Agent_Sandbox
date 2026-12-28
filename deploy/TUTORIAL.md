@@ -9,8 +9,8 @@ Pick a cluster path, then a platform tutorial.
 
 | Goal | Cluster path | Doc |
 |------|--------------|-----|
-| Daytime VM K8s (weekday 09:00–19:00 Paris time, `-t day`) | `cluster-enoslib-day` (`02:00:00` default, auto-clamps to `18:55`) | [`cluster-enoslib/DEPLOYMENT.md`](./cluster-enoslib/DEPLOYMENT.md) |
-| Long-run VM K8s (after 17:00 / overnight / weekends) | `cluster-enoslib` (`12:00:00` default) | [`cluster-enoslib/DEPLOYMENT.md`](./cluster-enoslib/DEPLOYMENT.md) |
+| Daytime VM K8s (weekday 09:00–19:00 Paris time, `-t day`) | `cluster-enoslib-day` (`02:00:00` default, auto-clamps to `18:55`) | [`cluster-enoslib-day/DEPLOYMENT.md`](./cluster-enoslib-day/DEPLOYMENT.md) |
+| Standard VM K8s (defaults to `-t day` / `02:00:00`, auto-clamps to `18:55`; edit `00-config.toml` for longer after-17:00/weekend runs) | `cluster-enoslib` (`02:00:00` default) | [`cluster-enoslib/DEPLOYMENT.md`](./cluster-enoslib/DEPLOYMENT.md) |
 | OpenSandbox + Fast Sandbox (Firecracker) | Bare metal (`deploy` + kadeploy, `G5K_TIME_WINDOW=auto`) | [`cluster-baremetal/README.md`](./cluster-baremetal/README.md) |
 
 > **Grid'5000 Usage Policy:** `deploy/g5k_policy.py` prevents accidental weekday `09:00`/`19:00` boundary crossings in Europe/Paris time and auto-trims daytime runs to `18:55` (set `G5K_AUTO_CLAMP_DAY=0` to abort instead). Check `usagepolicycheck -t` after submitting, release jobs as soon as you finish, and never run VS Code Remote or AI agents on Grid'5000 frontends.
@@ -21,9 +21,8 @@ Pick a cluster path, then a platform tutorial.
 ssh -J <login>@access.grid5000.fr <login>@rennes
 cd ~/Agent_Sandbox/deploy/cluster-enoslib
 source ~/venvs/g5k/bin/activate
-bash 01-deploy.sh
-bash 02-prepare.sh
-ssh root@$(cat cp_node_list)   # or the printed CP IP
+bash 01-deploy.sh   # already sources 02-prepare.sh automatically at the end
+ssh -i .ephemeral_ssh/id_ed25519_reservation root@$(cat cp_node_list)   # or the printed CP IP
 kubectl get nodes
 ```
 

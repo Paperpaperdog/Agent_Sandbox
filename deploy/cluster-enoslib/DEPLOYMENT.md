@@ -201,11 +201,11 @@ ls -lh ~/images/debian13-k8s-large.qcow2
 
 ## Step 6 – Update the configuration file
 
-`00-config.toml` in this repo already points at the local image:
+`00-config.toml` in this repo defaults to your home images directory (and can be overridden with `VM_IMAGE`):
 
 ```toml
 [vm]
-image = "/home/bjin/images/debian13-k8s-large.qcow2"
+image = "~/images/debian13-k8s-large.qcow2"
 ```
 
 Verify:
@@ -216,11 +216,9 @@ grep image 00-config.toml
 
 Also confirm SSH key used by Ansible / prepare scripts:
 
-- Playbook (`k8s.yml`) installs `~/.ssh/id_rsa.pub` on VMs
-- `02-prepare.sh` copies `~/.ssh/id_rsa` to control planes
-
-If you prefer ed25519, generate a key and switch both files back to
-`id_ed25519` / `id_ed25519.pub`.
+- Playbook (`k8s.yml`) installs `~/.ssh/id_rsa.pub` on VMs for initial bootstrap
+- `02-prepare.sh` mints a fresh reservation-scoped ephemeral key (`.ephemeral_ssh/id_ed25519_reservation`) for inter-node SSH rather than copying your personal `~/.ssh/id_rsa` private key onto ephemeral VMs
+- `01-deploy.sh` already sources `02-prepare.sh` automatically at the end (no need to run `02-prepare.sh` twice)
 
 ---
 

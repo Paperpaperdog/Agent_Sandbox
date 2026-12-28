@@ -1,14 +1,14 @@
 # Cumulative assertion contract for django-11099 (Scenario A).
-# Derived from trace.regenerated-from-traj.json (SHA-256
-# d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68).
-# Status: draft_from_trace_semantics — live reference values not yet frozen
-# against a running container (T4 gate still open for measured evidence).
+# Active cleaned GHCR trace SHA-256:
+# 67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a
+# (supersedes earlier Dec 6 Path-C trace d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68).
 
 version: 1
 task: django-11099
 trace_ref: workloads/sweperf/trace.regenerated-from-traj.json
-trace_sha256: d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68
-provenance: regenerated_from_public_traj_not_digest_verified
+trace_sha256: 67e2693cd6ca22c9b586ebf6668b55ee06a270c565055cd7e65e0ea0eaa89a2a
+legacy_path_c_trace_sha256: d34b1d838514150b16a7c9c7997464920dad10ae7199be7b2151a63e1302ab68
+provenance: ghcr_public_rebuilt_status_api_fast_nc_v1
 workspace_root: /testbed  # replay.py default when present
 
 checkpoints:

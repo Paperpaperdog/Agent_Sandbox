@@ -42,14 +42,16 @@ chmod 600 benchmark/configs/runtime.env
 ```
 
 `runtime.env` is ignored by Git. It may contain the OpenSandbox API key,
-server domain, Fast template ID, kubeconfig, Git SHA and preserve directory.
+server domain, Fast template ID, kubeconfig, and preserve directory.
+Orchestration controls (`GIT_SHA`, `APPROVE_REPEATS`, etc.) are forbidden in
+`runtime.env` by `runtime_env.py` and must be passed in the process environment.
 The runner loads it with `--env-file`:
 
 ```bash
 PYTHONPATH=. python3 benchmark/run.py \
   --platform opensandbox_batch \
   --mode reference \
-  --config benchmark/configs/scenario_a_ghcr_status_api.yaml \
+  --config benchmark/configs/scenario_a_ghcr_status_api_fast_nc_v1.yaml \
   --env-file benchmark/configs/runtime.env
 ```
 

@@ -9,7 +9,9 @@ number_servers = 1
 suffix = "14"
 
 [vm]
-image = "/home/bjin/images/debian13-k8s-large.qcow2"
+# Download from Chih-Kai's public Rennes URL (see DEPLOYMENT.md Step 5);
+# overridable via VM_IMAGE env var and expanded via os.path.expanduser.
+image = "~/images/debian13-k8s-large.qcow2"
 
 [vm.control_plane]
 cpu = 8

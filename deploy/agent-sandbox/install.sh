@@ -3,7 +3,11 @@
 # Run on the control-plane VM (where kubectl talks to the local apiserver).
 set -euo pipefail
 
-MANIFEST_URL="${AGENT_SANDBOX_MANIFEST_URL:-https://github.com/kubernetes-sigs/agent-sandbox/releases/latest/download/sandbox-with-extensions.yaml}"
+# Pin a reproducible default release tag (latest stable as of Dec 2026).
+# Override AGENT_SANDBOX_VERSION (or AGENT_SANDBOX_MANIFEST_URL) intentionally
+# when benchmarking a newer release so runs never drift silently.
+AGENT_SANDBOX_VERSION="${AGENT_SANDBOX_VERSION:-v1.0.15}"
+MANIFEST_URL="${AGENT_SANDBOX_MANIFEST_URL:-https://github.com/kubernetes-sigs/agent-sandbox/releases/download/${AGENT_SANDBOX_VERSION}/sandbox-with-extensions.yaml}"
 NAMESPACE="${AGENT_SANDBOX_NAMESPACE:-agent-sandbox-system}"
 TIMEOUT="${AGENT_SANDBOX_TIMEOUT:-180s}"
 
