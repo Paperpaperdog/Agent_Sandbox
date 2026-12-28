@@ -372,6 +372,151 @@ class AgentSandboxAdapterTests(unittest.TestCase):
         self.assertIsNone(result["physically_reclaimed"])
         self.assertEqual(result["unavailable_reason"], "ssh_or_probe_failure")
 
+    def test_prepare_caches_versions_and_skips_setup_in_acquire(self) -> None:
+        adapter = AgentSandboxAdapter(namespace="benchmark")
+        kubectl_calls: list[tuple[str, ...]] = []
+
+        def fake_kubectl(*args: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+            kubectl_calls.append(args)
+            if args[:1] == ("version",):
+                return subprocess.CompletedProcess(
+                    args,
+                    0,
+                    json.dumps({"serverVersion": {"gitVersion": "v1.36.0"}}),
+                    "",
+                )
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="node-1",
+            ),
+        ):
+            prep = adapter.prepare({"namespace": "benchmark"})
+        self.assertEqual(prep["expected_node"], "node-1")
+        self.assertEqual(prep["platform_versions"]["kubernetes_server"], "v1.36.0")
+        kubectl_calls.clear()
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch.object(
+                adapter,
+                "_wait_ready",
+                return_value={"status": {"selector": "agents.x-k8s.io/sandbox-name-hash=123"}},
+            ),
+            patch.object(adapter, "_pod_name", return_value="sweperf-test-pod"),
+            patch(
+                "benchmark.adapters.agent_sandbox.resolve_pod_placement",
+                return_value={"uid": "uid-1", "node_name": "node-1", "node_ip": "10.0.0.1"},
+            ),
+        ):
+            handle = adapter.acquire(
+                {
+                    "image": "ghcr.io/example/sweperf@sha256:abc",
+                    "sandbox_name": "sweperf-test",
+                }
+            )
+        self.assertFalse(any(c[:2] == ("create", "namespace") for c in kubectl_calls))
+        self.assertFalse(any(c[:1] == ("version",) for c in kubectl_calls))
+        self.assertEqual(handle.meta["platform_versions"]["kubernetes_server"], "v1.36.0")
+
+    def test_probe_first_command_and_transport_error_contract(self) -> None:
+        adapter = AgentSandboxAdapter(namespace="benchmark")
+        handle = LogicalHandle(
+            platform="agent_sandbox",
+            identity="benchmark/sweperf-test",
+            meta={"namespace": "benchmark", "sandbox": "sweperf-test"},
+        )
+        with patch.object(
+            adapter,
+            "_exec",
+            return_value=subprocess.CompletedProcess(["kubectl"], 0, "nonce-as-1", ""),
+        ):
+            probe = adapter.probe_first_command(handle, "nonce-as-1")
+        self.assertTrue(probe["ok"])
+        self.assertEqual(probe["stdout"], "nonce-as-1")
+        self.assertEqual(probe["transport"], "kubectl_exec")
+
+        with patch.object(adapter, "_exec", side_effect=RuntimeError("exec lost")):
+            st = adapter.status(handle, JobHandle(job_id="j1", start_step=1, end_step=2))
+            hl = adapter.health(handle)
+        self.assertEqual(st["failure_class"], "transport_failure")
+        self.assertEqual(hl["failure_class"], "transport_failure")
+
+    def test_release_delete_failure_returns_structured_dict_and_wires_reclaim_timeout(
+        self,
+    ) -> None:
+        from benchmark.adapters.base import POLL_MAX_S
+
+        adapter = AgentSandboxAdapter(
+            namespace="benchmark", delete_timeout_s=0.01, reclaim_timeout_s=5.0
+        )
+        handle = LogicalHandle(
+            platform="agent_sandbox",
+            identity="benchmark/sweperf-test",
+            meta={
+                "namespace": "benchmark",
+                "sandbox": "sweperf-test",
+                "pod": "sweperf-test-pod",
+                "pod_uid": "uid-1",
+                "node_ip": "10.0.0.1",
+            },
+        )
+        with patch.object(
+            adapter,
+            "_kubectl",
+            return_value=subprocess.CompletedProcess(
+                ["kubectl"], 1, "", "api timeout"
+            ),
+        ):
+            failed = adapter.release_with_reclaim(handle)
+        self.assertFalse(failed["logical_deleted"])
+        self.assertEqual(failed["unavailable_reason"], "delete_api_or_transport_failure")
+
+        # Now succeed delete, require 2 pod-get polls (> delete_timeout_s=0.01, < reclaim_timeout_s=5.0),
+        # and verify distinct LC10 / LC11 timestamps.
+        sleeps: list[float] = []
+        adapter._sleeper = sleeps.append  # type: ignore[method-assign]
+        ticks = iter([100.0, 100.2, 100.25, 100.4, 100.5, 100.8, 101.0])
+        adapter._clock = lambda: next(ticks)  # type: ignore[method-assign]
+        pod_gets = iter(
+            [
+                subprocess.CompletedProcess(["kubectl"], 0, "pod-still-terminating", ""),
+                subprocess.CompletedProcess(
+                    ["kubectl"],
+                    1,
+                    "",
+                    'Error from server (NotFound): pods "sweperf-test-pod" not found',
+                ),
+            ]
+        )
+
+        def fake_kubectl(*args: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if args and args[0] == "delete":
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return next(pod_gets)
+
+        with (
+            patch.object(adapter, "_kubectl", side_effect=fake_kubectl),
+            patch(
+                "benchmark.adapters.agent_sandbox.probe_pod_cgroup_reclaim",
+                return_value={"physically_reclaimed": True, "cgroup_present": False},
+            ),
+        ):
+            ok = adapter.release_with_reclaim(handle)
+
+        self.assertTrue(ok["logical_deleted"])
+        self.assertTrue(ok["pod_reclaimed"])
+        self.assertTrue(ok["physically_reclaimed"])
+        self.assertIn("logical_deleted_t_mono_ns", ok)
+        self.assertIn("reclaim_confirmed_t_mono_ns", ok)
+        self.assertGreater(
+            ok["reclaim_confirmed_t_mono_ns"], ok["logical_deleted_t_mono_ns"]
+        )
+        self.assertTrue(sleeps and all(s <= POLL_MAX_S for s in sleeps), sleeps)
+
 
 if __name__ == "__main__":
     unittest.main()

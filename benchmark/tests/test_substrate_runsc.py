@@ -462,6 +462,85 @@ class SubstrateSandboxCgroupProbeTests(unittest.TestCase):
         self.assertEqual(got["source"], "host_ssh_sandbox_cgroup_v2")
         self.assertEqual(got["cpu_usage_seconds"], 1.0)
 
+
+class SubstrateProbeAndReclaimTests(unittest.TestCase):
+    def test_probe_first_command_runsc_fallback_and_distinct_reclaim_timestamps(
+        self,
+    ) -> None:
+        from benchmark.adapters.base import POLL_MAX_S
+
+        adapter = SubstrateAdapter(kubeconfig="/tmp/fake.kube", reclaim_timeout_s=10.0)
+        sleeps: list[float] = []
+        adapter._sleeper = sleeps.append  # type: ignore[method-assign]
+        ticks = iter([20.0, 20.1, 20.2, 20.35, 20.5, 20.9, 21.2])
+        adapter._clock = lambda: next(ticks)  # type: ignore[method-assign]
+        handle = LogicalHandle(
+            platform="substrate",
+            identity="scenario-a-sweperf/actor-1",
+            meta={
+                "actor": "actor-1",
+                "actor_uid": "uid-1",
+                "assigned_node": "node-1",
+                "base_url": "http://127.0.0.1:18081",
+            },
+        )
+        captured: Dict[str, str] = {}
+
+        def fake_ssh(node: str, script: str) -> subprocess.CompletedProcess[str]:
+            captured["script"] = script
+            return subprocess.CompletedProcess(["ssh"], 0, "nonce-sub-9", "")
+
+        with (
+            patch(
+                "benchmark.adapters.substrate.urlopen",
+                side_effect=OSError("proxy unavailable"),
+            ),
+            patch.object(adapter, "_ssh_on_node", side_effect=fake_ssh),
+        ):
+            probe = adapter.probe_first_command(handle, "nonce-sub-9")
+
+        self.assertTrue(probe["ok"])
+        self.assertEqual(probe["stdout"], "nonce-sub-9")
+        self.assertEqual(probe["transport"], "runsc_exec")
+        self.assertIn("rc -eq 128", captured["script"])
+
+        ate_gets = iter(
+            [
+                subprocess.CompletedProcess(["kubectl-ate"], 0, "actor-1", ""),
+                subprocess.CompletedProcess(
+                    ["kubectl-ate"],
+                    1,
+                    "",
+                    'Error from server (NotFound): actors "actor-1" not found',
+                ),
+            ]
+        )
+
+        def fake_ate(*args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+            if args and args[0] == "delete":
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return next(ate_gets)
+
+        with (
+            patch.object(adapter, "_stop_proxy"),
+            patch.object(adapter, "_ate", side_effect=fake_ate),
+            patch.object(
+                adapter,
+                "_ssh_on_node",
+                return_value=subprocess.CompletedProcess(["ssh"], 0, "", ""),
+            ),
+        ):
+            rel = adapter.release_with_reclaim(handle)
+
+        self.assertTrue(rel["logical_deleted"])
+        self.assertTrue(rel["physically_reclaimed"])
+        self.assertIn("logical_deleted_t_mono_ns", rel)
+        self.assertIn("reclaim_confirmed_t_mono_ns", rel)
+        self.assertGreater(
+            rel["reclaim_confirmed_t_mono_ns"], rel["logical_deleted_t_mono_ns"]
+        )
+        self.assertTrue(sleeps and all(s <= POLL_MAX_S for s in sleeps), sleeps)
+
 class MatrixPreserveAndProvenanceTests(unittest.TestCase):
     def test_matrix_refuses_without_preserve_dir(self) -> None:
         import os

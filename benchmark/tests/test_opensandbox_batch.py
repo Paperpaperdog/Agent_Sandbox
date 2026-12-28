@@ -372,6 +372,158 @@ class OpenSandboxBatchAdapterTests(unittest.TestCase):
         self.assertFalse(out["cpu_usage_seconds_estimate"])
         self.assertEqual(out["accounting_boundary"], "opensandbox_batch_pod_cgroup")
 
+    def test_prepare_skips_version_lookup_in_acquire_and_placement_failure_releases(
+        self,
+    ) -> None:
+        adapter = OpenSandboxBatchAdapter(namespace="opensandbox", sdk=fake_sdk())
+
+        def fake_deploy_versions(handle: LogicalHandle, **_k: Any) -> None:
+            handle.meta["platform_versions"]["opensandbox-server"] = "v1.3.0"
+
+        with (
+            patch.object(
+                adapter, "_capture_deployed_versions", side_effect=fake_deploy_versions
+            ) as capture_ver,
+            patch(
+                "benchmark.adapters.placement.resolve_workload_node",
+                return_value="node-1",
+            ),
+        ):
+            prep = adapter.prepare({"namespace": "opensandbox"})
+        self.assertEqual(prep["expected_node"], "node-1")
+        self.assertEqual(prep["platform_versions"]["opensandbox-server"], "v1.3.0")
+        capture_ver.assert_called_once()
+
+        cr = json.dumps({"metadata": {"uid": "uid-1"}})
+        pods = json.dumps(
+            {
+                "items": [
+                    {
+                        "metadata": {
+                            "name": "batch-pod-1",
+                            "ownerReferences": [{"uid": "uid-1"}],
+                        }
+                    }
+                ]
+            }
+        )
+
+        def fake_kubectl(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if args[:2] == ("get", "batchsandbox"):
+                return subprocess.CompletedProcess(args, 0, cr, "")
+            if args[:2] == ("get", "pods"):
+                return subprocess.CompletedProcess(args, 0, pods, "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        adapter._kubectl = fake_kubectl  # type: ignore[method-assign]
+        # 1) Normal acquire after prepare does not call _capture_deployed_versions again.
+        with (
+            patch.object(
+                adapter,
+                "_capture_deployed_versions",
+                side_effect=AssertionError("must not capture versions inside acquire"),
+            ),
+            patch(
+                "benchmark.adapters.opensandbox_batch.resolve_pod_placement",
+                return_value={"uid": "p1", "node_ip": "10.0.0.1", "node_name": "node-1"},
+            ),
+        ):
+            handle = adapter.acquire(
+                {
+                    "image": "ghcr.io/example/sweperf@sha256:abc",
+                    "resources": {"cpu": "2", "memory": "4Gi"},
+                }
+            )
+        self.assertEqual(handle.meta["platform_versions"]["opensandbox-server"], "v1.3.0")
+
+        # 2) Post-create placement mismatch releases the leaked sandbox before raising.
+        with (
+            patch.object(adapter, "release") as release_mock,
+            patch(
+                "benchmark.adapters.opensandbox_batch.resolve_pod_placement",
+                return_value={
+                    "uid": "p2",
+                    "node_ip": "10.0.0.99",
+                    "node_name": "control-plane-node",
+                },
+            ),
+        ):
+            with self.assertRaises(RuntimeError):
+                adapter.acquire(
+                    {
+                        "image": "ghcr.io/example/sweperf@sha256:abc",
+                        "resources": {"cpu": "2", "memory": "4Gi"},
+                    }
+                )
+        release_mock.assert_called_once()
+
+    def test_probe_first_command_and_distinct_reclaim_timestamps(self) -> None:
+        from benchmark.adapters.base import POLL_MAX_S
+
+        fake = FakeSandbox([FakeExecution("nonce-batch-7", exit_code=0)])
+        adapter = OpenSandboxBatchAdapter(namespace="opensandbox", sdk=fake_sdk())
+        adapter._sandbox = fake
+        adapter._transport_up = True
+        sleeps: list[float] = []
+        adapter._sleeper = sleeps.append  # type: ignore[method-assign]
+        ticks = iter([50.0, 50.1, 50.2, 50.3, 50.4, 50.5, 50.6, 50.8, 51.0, 51.2, 51.5])
+        adapter._clock = lambda: next(ticks)  # type: ignore[method-assign]
+
+        handle = LogicalHandle(
+            platform="opensandbox_batch",
+            identity="opensandbox/sandbox-batch-1",
+            meta={
+                "sandbox_id": "sandbox-batch-1",
+                "namespace": "opensandbox",
+                "batchsandbox_pod_names": ["batch-pod-1"],
+                "batchsandbox_pod_placements": {
+                    "batch-pod-1": {"uid": "p1", "node_ip": "10.0.0.1", "node_name": "n1"}
+                },
+            },
+        )
+        probe = adapter.probe_first_command(handle, "nonce-batch-7")
+        self.assertTrue(probe["ok"])
+        self.assertEqual(probe["stdout"], "nonce-batch-7")
+        self.assertEqual(probe["transport"], "opensandbox_sdk_execd")
+
+        cr_responses = iter(
+            [
+                subprocess.CompletedProcess(["kubectl"], 0, "still-there", ""),
+                subprocess.CompletedProcess(
+                    ["kubectl"],
+                    1,
+                    "",
+                    'Error from server (NotFound): batchsandboxes "sandbox-batch-1" not found',
+                ),
+            ]
+        )
+
+        def fake_kubectl(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if args[:2] == ("get", "batchsandbox"):
+                return next(cr_responses)
+            return subprocess.CompletedProcess(
+                args,
+                1,
+                "",
+                'Error from server (NotFound): pods "batch-pod-1" not found',
+            )
+
+        adapter._kubectl = fake_kubectl  # type: ignore[method-assign]
+        with patch(
+            "benchmark.adapters.opensandbox_batch.probe_pod_cgroup_reclaim",
+            return_value={"physically_reclaimed": True, "cgroup_present": False},
+        ):
+            rel = adapter.release_with_reclaim(handle)
+
+        self.assertTrue(rel["logical_deleted"])
+        self.assertTrue(rel["physically_reclaimed"])
+        self.assertIn("logical_deleted_t_mono_ns", rel)
+        self.assertIn("reclaim_confirmed_t_mono_ns", rel)
+        self.assertGreater(
+            rel["reclaim_confirmed_t_mono_ns"], rel["logical_deleted_t_mono_ns"]
+        )
+        self.assertTrue(sleeps and all(s <= POLL_MAX_S for s in sleeps), sleeps)
+
 
 if __name__ == "__main__":
     unittest.main()

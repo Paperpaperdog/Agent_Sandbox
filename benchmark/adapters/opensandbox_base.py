@@ -11,7 +11,14 @@ from datetime import timedelta
 from typing import Any, Dict, Mapping, Optional, Sequence
 from urllib.parse import quote
 
-from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.base import (
+    POLL_INITIAL_S,
+    JobHandle,
+    LogicalHandle,
+    build_probe_result,
+    mono_ns_from_clock,
+    sleep_backoff,
+)
 from benchmark.adapters.workload_launch import (
     merge_launch_meta,
     resolve_container_command,
@@ -231,6 +238,27 @@ class OpenSandboxAdapterBase:
                 f"OpenSandbox command failed: {result.get('error') or result}"
             )
         return str(result.get("text") or "")
+
+    def probe_first_command(self, handle: LogicalHandle, nonce: str) -> Dict[str, Any]:
+        """Execute a non-mutating nonce command through OpenSandbox's normal execd path (LC02)."""
+        result = self._command_result(
+            handle,
+            [
+                "/bin/sh",
+                "-c",
+                'cd /tmp 2>/dev/null || true; printf "%s" "$1"',
+                "probe",
+                nonce,
+            ],
+        )
+        ok = bool(result.get("ok"))
+        return build_probe_result(
+            nonce,
+            exit_code=int(result.get("exit_code", 0 if ok else 1)),
+            stdout=str(result.get("text") or ""),
+            stderr=str(result.get("stderr") or result.get("error") or ""),
+            transport="opensandbox_sdk_execd",
+        )
 
     def execute_range(
         self, handle: LogicalHandle, start_step: int, end_step: int
@@ -549,6 +577,7 @@ class OpenSandboxAdapterBase:
         manager = sdk.SandboxManagerSync.create(self._connection_config())
         deadline = self._clock() + self.reclaim_timeout_s
         last_error = ""
+        poll_s = POLL_INITIAL_S
         try:
             while self._clock() < deadline:
                 try:
@@ -557,11 +586,16 @@ class OpenSandboxAdapterBase:
                 except sdk.SandboxApiException as exc:
                     if getattr(exc, "status_code", None) == 404:
                         result["logical_deleted"] = True
+                        logical_ns = mono_ns_from_clock(self._clock)
+                        result["logical_deleted_t_mono_ns"] = logical_ns
+                        result["logical_deleted_t_mono"] = logical_ns / 1_000_000_000.0
                         break
                     last_error = str(exc)
                 except Exception as exc:  # noqa: BLE001
                     last_error = str(exc)
-                self._sleeper(1)
+                poll_s = sleep_backoff(
+                    self._sleeper, poll_s, deadline - self._clock()
+                )
             if not result["logical_deleted"]:
                 result["unavailable_reason"] = "sdk_get_info_timeout"
                 result["get_info_error"] = last_error[:500]
@@ -580,8 +614,19 @@ class OpenSandboxAdapterBase:
                 result.get("logical_deleted")
                 or probe.get("logical_deleted")
             )
+            logical_ns = (
+                result.get("logical_deleted_t_mono_ns")
+                or probe.get("logical_deleted_t_mono_ns")
+            )
+            logical_s = (
+                result.get("logical_deleted_t_mono")
+                or probe.get("logical_deleted_t_mono")
+            )
             result.update(probe)
             result["logical_deleted"] = logical_deleted
+            if logical_ns is not None:
+                result["logical_deleted_t_mono_ns"] = logical_ns
+                result["logical_deleted_t_mono"] = logical_s
         return result
 
     def _probe_physical_reclaim(self, handle: LogicalHandle) -> Dict[str, Any]:

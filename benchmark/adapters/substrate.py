@@ -12,15 +12,27 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
+import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+from urllib.error import HTTPError
 from urllib.parse import quote, urljoin
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
-from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.base import (
+    POLL_INITIAL_S,
+    JobHandle,
+    LogicalHandle,
+    build_probe_result,
+    mono_ns_from_clock,
+    parse_cpu_millicores,
+    parse_memory_bytes,
+    sleep_backoff,
+)
 from benchmark.adapters.workload_launch import (
     kubectl_not_found,
     merge_launch_meta,
@@ -134,6 +146,9 @@ class SubstrateAdapter:
         allow_auto_resume_sandbox: bool = False,
         reclaim_timeout_s: float = 180.0,
         probe_actor_sandbox_cgroup: Optional[bool] = None,
+        worker_image: Optional[str] = None,
+        cpu: str = "2",
+        memory: str = "4Gi",
     ) -> None:
         self.atespace = atespace
         self.template_name = template_name
@@ -144,6 +159,9 @@ class SubstrateAdapter:
         self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
         self.digest_label = digest_label
         self.ssh_user = ssh_user
+        self.worker_image = worker_image or os.environ.get("SUBSTRATE_WORKER_IMAGE") or None
+        self.cpu = cpu
+        self.memory = memory
         # Native-idle experiments must not silently resume actors during verify.
         self.allow_auto_resume_sandbox = allow_auto_resume_sandbox
         self.reclaim_timeout_s = reclaim_timeout_s
@@ -155,7 +173,11 @@ class SubstrateAdapter:
         self.probe_actor_sandbox_cgroup = bool(probe_actor_sandbox_cgroup)
         self._proxy: Optional[subprocess.Popen[str]] = None
         self._actor_name = ""
-        self._clock = time.monotonic
+        self._clock: Callable[[], float] = time.monotonic
+        self._sleeper: Callable[[float], None] = time.sleep
+        self._prepared = False
+        self._prepared_key: Optional[Tuple[Any, ...]] = None
+        self._prepared_versions: Optional[Dict[str, Any]] = None
 
     def _env(self) -> Dict[str, str]:
         env = os.environ.copy()
@@ -256,22 +278,28 @@ class SubstrateAdapter:
         *,
         cpu: str = "2",
         memory: str = "4Gi",
+        worker_image: Optional[str] = None,
     ) -> None:
         self._kubectl("create", "namespace", self.atespace, check=False)
         self._ate("create", "atespace", self.atespace, check=False)
 
-        worker_img = self._kubectl(
-            "get",
-            "workerpool",
-            "counter",
-            "-n",
-            "ate-demo-counter",
-            "-o",
-            "jsonpath={.spec.workerImage}",
-            check=False,
-        ).stdout.strip()
+        worker_img = (worker_image or self.worker_image or "").strip()
         if not worker_img:
-            raise RuntimeError("ateworker image not found on ate-demo-counter/counter WorkerPool")
+            worker_img = self._kubectl(
+                "get",
+                "workerpool",
+                "counter",
+                "-n",
+                "ate-demo-counter",
+                "-o",
+                "jsonpath={.spec.workerImage}",
+                check=False,
+            ).stdout.strip()
+        if not worker_img:
+            raise RuntimeError(
+                "workerImage not configured (pass worker_image / SUBSTRATE_WORKER_IMAGE) "
+                "and not found on ate-demo-counter/counter WorkerPool"
+            )
 
         from benchmark.adapters.placement import (
             apply_node_selector,
@@ -280,12 +308,25 @@ class SubstrateAdapter:
 
         expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_cmd())
         self._expected_workload_node = expected_node
+        cpu_millicores = parse_cpu_millicores(cpu)
+        memory_bytes = parse_memory_bytes(memory)
         # WorkerPool CRD (ate.dev/v1) places scheduling on template directly
         # (nodeSelector, tolerations, …). Do not nest under template.spec —
         # that PodSpec shape is rejected by strict CRD validation.
+        limit_cpu_m = max(3000, cpu_millicores + 1000)
+        limit_cpu = (
+            str(limit_cpu_m // 1000) if limit_cpu_m % 1000 == 0 else f"{limit_cpu_m}m"
+        )
+        gib = 1024**3
+        limit_mem_b = max(6 * gib, memory_bytes + 2 * gib)
+        limit_mem = (
+            f"{limit_mem_b // gib}Gi"
+            if limit_mem_b % gib == 0
+            else f"{max(1, limit_mem_b // (1024**2))}Mi"
+        )
         template: dict[str, Any] = {
             "resources": {
-                "limits": {"cpu": "3", "memory": "6Gi"},
+                "limits": {"cpu": limit_cpu, "memory": limit_mem},
                 "requests": {"cpu": cpu, "memory": memory},
             },
         }
@@ -308,8 +349,9 @@ class SubstrateAdapter:
             }
         )
 
-        deadline = time.time() + 300
-        while time.time() < deadline:
+        deadline = self._clock() + 300
+        poll_s = POLL_INITIAL_S
+        while self._clock() < deadline:
             ready = self._kubectl(
                 "get",
                 "workerpool",
@@ -322,7 +364,9 @@ class SubstrateAdapter:
             ).stdout.strip()
             if ready == "1":
                 break
-            time.sleep(3)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         else:
             raise RuntimeError(f"WorkerPool {self.worker_pool} not ready")
 
@@ -337,10 +381,18 @@ class SubstrateAdapter:
                 cur_container = (cur.get("containers") or [{}])[0]
                 cur_img = cur_container.get("image", "")
                 cur_cmd = cur_container.get("command") or []
+                cur_limits = (cur.get("resources") or {}).get("limits") or {}
+                cur_cpu = cur_limits.get("cpuMillicores")
+                cur_mem = cur_limits.get("memoryBytes")
             except json.JSONDecodeError:
                 cur_img = ""
                 cur_cmd = []
-            if cur_img == image and list(cur_cmd) == list(command):
+                cur_cpu = None
+                cur_mem = None
+            resources_match = (cur_cpu in (None, cpu_millicores)) and (
+                cur_mem in (None, memory_bytes)
+            )
+            if cur_img == image and list(cur_cmd) == list(command) and resources_match:
                 need_create = False
             else:
                 self._ate("delete", "actor-template", self.template_name, "-a", self.atespace, check=False)
@@ -359,15 +411,44 @@ class SubstrateAdapter:
                 "  - name: PORT\n    value: \"80\"\n"
                 "  wakeupProbe:\n    httpGet:\n      path: /health\n      port: 80\n"
                 "    timeoutSeconds: 60\n"
-                "resources:\n  limits:\n    cpuMillicores: 2000\n    memoryBytes: 4294967296\n"
+                f"resources:\n  limits:\n    cpuMillicores: {cpu_millicores}\n    memoryBytes: {memory_bytes}\n"
                 "snapshotConfig:\n  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY\n"
             )
-            path = Path(f"/tmp/{self.template_name}-{uuid.uuid4().hex}.yaml")
-            path.write_text(tmpl)
+            path = Path(tempfile.gettempdir()) / f"{self.template_name}-{uuid.uuid4().hex}.yaml"
+            path.write_text(tmpl, encoding="utf-8")
             created = self._ate("create", "actor-template", "-f", str(path), check=False)
             path.unlink(missing_ok=True)
             if created.returncode != 0:
                 raise RuntimeError(f"actor-template create failed: {created.stderr.strip()}")
+
+    def prepare(self, config: Mapping[str, Any]) -> Dict[str, Any]:
+        """One-time WorkerPool, ActorTemplate, and version setup outside acquire."""
+        self._require_tools()
+        image = str(config.get("image", self.image))
+        cpu, memory = resolve_cpu_memory(
+            config, default_cpu=self.cpu, default_memory=self.memory
+        )
+        worker_img = config.get("worker_image") or self.worker_image
+        launch_cfg = {
+            **dict(config),
+            "image": image,
+            "digest_label": config.get("digest_label", self.digest_label),
+        }
+        command = resolve_container_command(launch_cfg)
+        self._ensure_pool_and_template(
+            image, command, cpu=cpu, memory=memory, worker_image=worker_img
+        )
+        versions = self.platform_versions()
+        self._prepared = True
+        self._prepared_key = (image, tuple(command), cpu, memory, worker_img)
+        self._prepared_versions = versions
+        return {
+            "atespace": self.atespace,
+            "worker_pool": self.worker_pool,
+            "template_name": self.template_name,
+            "expected_node": getattr(self, "_expected_workload_node", ""),
+            "platform_versions": versions,
+        }
 
     def _actor_json(self, actor: str) -> Dict[str, Any]:
         got = self._ate("get", "actor", actor, "-a", self.atespace, "-o", "json", check=False)
@@ -376,16 +457,19 @@ class SubstrateAdapter:
         return json.loads(got.stdout)
 
     def _wait_actor_state(self, actor: str, want: str, timeout_s: int = 300) -> str:
-        deadline = time.time() + timeout_s
+        deadline = self._clock() + timeout_s
         last = ""
-        while time.time() < deadline:
+        poll_s = POLL_INITIAL_S
+        while self._clock() < deadline:
             state = self._actor_json(actor).get("status", {}).get("state", "")
             last = state
             if want in state:
                 return state
             if "FAIL" in state or "ERROR" in state:
                 raise RuntimeError(f"actor failure state: {state}")
-            time.sleep(2)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         raise TimeoutError(f"actor {actor} did not reach {want}; last={last}")
 
     def _transport_up(self) -> bool:
@@ -416,15 +500,18 @@ class SubstrateAdapter:
         t_h = self._clock()
         deadline = self._clock() + 180
         last_err = ""
-        time.sleep(2)  # proxy process / atunnel path often needs a moment
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             try:
-                health(f"http://127.0.0.1:{self.local_port}")
+                health_payload = health(f"http://127.0.0.1:{self.local_port}")
                 timing["health_s"] = self._clock() - t_h
+                timing["health_payload"] = health_payload
                 return timing
             except Exception as exc:  # noqa: BLE001
                 last_err = str(exc)
-                time.sleep(2)
+                poll_s = sleep_backoff(
+                    self._sleeper, poll_s, deadline - self._clock()
+                )
         raise RuntimeError(f"substrate proxy /health not reachable: {last_err}")
 
     def _stop_proxy(self) -> None:
@@ -454,6 +541,7 @@ class SubstrateAdapter:
             except Exception:
                 self._stop_proxy()
         timing = self._start_proxy(wait_health=True)
+        timing.pop("health_payload", None)
         handle.meta["base_url"] = f"http://127.0.0.1:{self.local_port}"
         return {"already_up": False, **timing}
 
@@ -481,19 +569,31 @@ class SubstrateAdapter:
         return {"state": state, "duration_s": self._clock() - t0}
 
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
-        self._require_tools()
         image = str(config.get("image", self.image))
         actor = str(config.get("actor_name", f"django-{uuid.uuid4().hex[:8]}"))
         self.local_port = int(config.get("local_port", self.local_port))
         self._actor_name = actor
-        cpu, memory = resolve_cpu_memory(config, default_cpu="2", default_memory="4Gi")
+        cpu, memory = resolve_cpu_memory(
+            config, default_cpu=self.cpu, default_memory=self.memory
+        )
+        worker_img = config.get("worker_image") or self.worker_image
         launch_cfg = {
             **dict(config),
             "image": image,
             "digest_label": config.get("digest_label", self.digest_label),
         }
         command = resolve_container_command(launch_cfg)
-        self._ensure_pool_and_template(image, command, cpu=cpu, memory=memory)
+        prep_key = (image, tuple(command), cpu, memory, worker_img)
+        if not self._prepared or self._prepared_key != prep_key:
+            self._require_tools()
+            self._ensure_pool_and_template(
+                image, command, cpu=cpu, memory=memory, worker_image=worker_img
+            )
+            versions = self.platform_versions()
+        else:
+            versions = dict(self._prepared_versions or {})
+        cpu_millicores = parse_cpu_millicores(cpu)
+        memory_bytes = parse_memory_bytes(memory)
 
         created = self._ate(
             "create",
@@ -515,6 +615,7 @@ class SubstrateAdapter:
             raise RuntimeError(f"resume actor failed: {resumed.stderr.strip()}")
         self._wait_actor_state(actor, "RUNNING")
         timing = self._start_proxy()
+        health_payload = timing.pop("health_payload", None)
         base = f"http://127.0.0.1:{self.local_port}"
         data = self._actor_json(actor)
         assign = data.get("status", {}).get("workerAssignment", {}) or {}
@@ -538,7 +639,7 @@ class SubstrateAdapter:
                 "base_url": base,
                 "transport": "kubectl_ate_proxy",
                 "digest_label": self.digest_label,
-                "platform_versions": self.platform_versions(),
+                "platform_versions": versions,
                 "assigned_node": assigned,
                 "expected_node": expected_node,
                 "worker_pod": assign.get("workerPod"),
@@ -568,18 +669,21 @@ class SubstrateAdapter:
                 "resource_limits": {
                     "cpu": cpu,
                     "memory": memory,
-                    "cpuMillicores": 2000,
-                    "memoryBytes": 4294967296,
+                    "cpuMillicores": cpu_millicores,
+                    "memoryBytes": memory_bytes,
                     "worker_requests": {"cpu": cpu, "memory": memory},
                     "accounting_boundary": "worker_pod_cgroup_not_isolated_actor",
                 },
             },
         )
-        try:
-            handle.meta["health"] = health(base)
-        except Exception as exc:  # noqa: BLE001
-            self.release(handle)
-            raise RuntimeError(f"substrate /health failed after acquire: {exc}") from exc
+        if health_payload is not None:
+            handle.meta["health"] = health_payload
+        else:
+            try:
+                handle.meta["health"] = health(base)
+            except Exception as exc:  # noqa: BLE001
+                self.release(handle)
+                raise RuntimeError(f"substrate /health failed after acquire: {exc}") from exc
         return handle
 
     def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
@@ -1135,6 +1239,76 @@ exit 2
             }
         return out
 
+    def probe_first_command(self, handle: LogicalHandle, nonce: str) -> Dict[str, Any]:
+        """Execute a non-mutating nonce command through Substrate's normal path (LC02)."""
+        base = str(handle.meta.get("base_url") or f"http://127.0.0.1:{self.local_port}")
+        req = Request(
+            urljoin(base.rstrip("/") + "/", "probe"),
+            data=json.dumps({"nonce": nonce}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return build_probe_result(
+                nonce,
+                exit_code=int(data.get("exit_code", 0 if data.get("ok") else 1)),
+                stdout=str(data.get("stdout") or ""),
+                stderr=str(data.get("stderr") or ""),
+                transport="http_probe_ate_proxy",
+                probe_exec_ms=data.get("probe_exec_ms"),
+            )
+        except HTTPError as exc:
+            code = exc.code
+            exc.close()
+            if code != 404:
+                return build_probe_result(
+                    nonce,
+                    exit_code=1,
+                    stdout="",
+                    stderr=f"http_probe_error_{code}",
+                    transport="http_probe_ate_proxy",
+                )
+        except Exception:  # noqa: BLE001
+            # Fall back to Actor-bundled runsc exec for v1 images without /probe.
+            pass
+
+        uid = str(handle.meta.get("actor_uid") or "")
+        node = str(handle.meta.get("assigned_node") or "")
+        if not uid or not node:
+            return build_probe_result(
+                nonce,
+                exit_code=1,
+                stdout="",
+                stderr="missing_actor_uid_or_assigned_node",
+                transport="runsc_exec",
+            )
+        quoted = shlex.quote(nonce)
+        script = f"""set -euo pipefail
+{build_runsc_resolve_bash(uid)}
+set +e
+OUT=$("$RUNSC" --root="$ROOT" exec django /bin/sh -c 'cd /tmp 2>/dev/null || true; printf "%s" "$1"' probe {quoted})
+rc=$?
+set -e
+printf '%s' "$OUT"
+if [[ $rc -eq 0 ]]; then
+  exit 0
+fi
+if [[ $rc -eq 128 && "$OUT" == {quoted} ]]; then
+  exit 0
+fi
+exit "$rc"
+"""
+        proc = self._ssh_on_node(node, script)
+        return build_probe_result(
+            nonce,
+            exit_code=proc.returncode,
+            stdout=proc.stdout or "",
+            stderr=proc.stderr or "",
+            transport="runsc_exec",
+        )
+
     def release(self, handle: LogicalHandle) -> None:
         self.release_with_reclaim(handle)
 
@@ -1163,16 +1337,22 @@ exit 2
         deadline = self._clock() + self.reclaim_timeout_s
         gone = False
         last_get_error = ""
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             got = self._ate("get", "actor", str(actor), "-a", self.atespace, check=False)
             if kubectl_not_found(got):
                 gone = True
+                logical_ns = mono_ns_from_clock(self._clock)
+                result["logical_deleted_t_mono_ns"] = logical_ns
+                result["logical_deleted_t_mono"] = logical_ns / 1_000_000_000.0
                 break
             if got.returncode != 0:
                 last_get_error = (got.stderr or got.stdout or "").strip()[:300]
                 result["unavailable_reason"] = "get_api_or_transport_failure"
                 result["get_stderr"] = last_get_error
-            time.sleep(2)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         result["logical_deleted"] = gone
         # Physical: actor runsc root gone. Worker-pod cgroup samples are a
         # different accounting boundary and must not be treated as actor reclaim.
@@ -1184,6 +1364,9 @@ exit 2
             if phys_probe.returncode == 0:
                 result["physically_reclaimed"] = True
                 result["actor_dir_absent"] = True
+                reclaim_ns = mono_ns_from_clock(self._clock)
+                result["reclaim_confirmed_t_mono_ns"] = reclaim_ns
+                result["reclaim_confirmed_t_mono"] = reclaim_ns / 1_000_000_000.0
             else:
                 # SSH/transport failure is not proof the directory still exists.
                 err = (phys_probe.stderr or phys_probe.stdout or "").strip()[:300]

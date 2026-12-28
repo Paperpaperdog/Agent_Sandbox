@@ -6,7 +6,13 @@ import json
 from datetime import timedelta
 from typing import Any, Dict, Mapping, Optional
 
-from benchmark.adapters.base import LogicalHandle
+from benchmark.adapters.base import (
+    POLL_INITIAL_S,
+    POLL_MAX_S,
+    LogicalHandle,
+    mono_ns_from_clock,
+    sleep_backoff,
+)
 from benchmark.adapters.opensandbox_base import OpenSandboxAdapterBase
 from benchmark.adapters.workload_launch import (
     kubectl_not_found,
@@ -58,6 +64,41 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             raise ValueError("namespace must not be empty")
         self.namespace = namespace
         self.ssh_user = ssh_user
+        self._prepared = False
+        self._prepared_node: Optional[str] = None
+        self._prepared_versions: Optional[Dict[str, Any]] = None
+
+    def prepare(self, config: Mapping[str, Any]) -> Dict[str, Any]:
+        """One-time node & deployed controller version discovery outside acquire."""
+        from benchmark.adapters.placement import resolve_workload_node
+
+        namespace = str(config.get("namespace", self.namespace))
+        self.namespace = namespace
+        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
+        sdk = self._load_sdk()
+        dummy = LogicalHandle(
+            platform=self.name,
+            identity=f"{namespace}/prepare",
+            meta={
+                "platform_versions": {
+                    "sdk": sdk.version,
+                    "backend": "opensandbox_batch",
+                }
+            },
+        )
+        self._capture_deployed_versions(
+            dummy,
+            deployments=("opensandbox-server", "opensandbox-controller-manager"),
+        )
+        versions = dict(dummy.meta.get("platform_versions") or {})
+        self._prepared = True
+        self._prepared_node = expected_node
+        self._prepared_versions = versions
+        return {
+            "namespace": namespace,
+            "expected_node": expected_node,
+            "platform_versions": versions,
+        }
 
     def _capture_batch_resources(self, handle: LogicalHandle) -> None:
         sandbox_id = str(handle.meta["sandbox_id"])
@@ -135,7 +176,10 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         command = self._container_command(config)
         namespace = str(config.get("namespace", self.namespace))
         self.namespace = namespace
-        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
+        if self._prepared and self._prepared_node:
+            expected_node = self._prepared_node
+        else:
+            expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
         env = {
             "SWEPERF_DISABLE_INTERNAL_SLEEP": "1",
             **dict(config.get("container_env") or {}),
@@ -143,6 +187,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         # Match requests to limits so Batch lands Guaranteed like NP/AS (frozen
         # cpu/memory contract unchanged). Default OS create was Burstable.
         resource = {"cpu": cpu, "memory": memory}
+        sdk_poll_s = min(self.poll_interval_s, POLL_MAX_S)
         sandbox = sdk.SandboxSync.create(
             image,
             timeout=None,
@@ -158,7 +203,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             entrypoint=list(command),
             connection_config=self._connection_config(),
             health_check_polling_interval=timedelta(
-                milliseconds=self.poll_interval_s * 1000
+                milliseconds=sdk_poll_s * 1000
             ),
         )
         self._set_sandbox(sandbox)
@@ -177,10 +222,14 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                     "auto_suspend": False,
                     "client_transport_paused_during_idle": True,
                 },
-                "platform_versions": {
-                    "sdk": sdk.version,
-                    "backend": "opensandbox_batch",
-                },
+                "platform_versions": (
+                    dict(self._prepared_versions)
+                    if self._prepared and self._prepared_versions is not None
+                    else {
+                        "sdk": sdk.version,
+                        "backend": "opensandbox_batch",
+                    }
+                ),
             },
         )
         self._record_launch_meta(
@@ -197,30 +246,38 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                 "qos_class_expected": qos_class(resource, resource),
             },
         )
-        self._capture_batch_resources(handle)
-        placements = dict(handle.meta.get("batchsandbox_pod_placements") or {})
-        actual_nodes = {
-            str((place or {}).get("node_name") or "")
-            for place in placements.values()
-        }
-        actual_nodes.discard("")
-        if len(actual_nodes) != 1:
-            raise RuntimeError(
-                f"opensandbox_batch expected single worker placement on "
-                f"{expected_node!r}; got nodes={sorted(actual_nodes)!r}. "
-                "Run placement_preflight --apply-batch-template before the matrix "
-                "(default OS template tolerates control-plane via operator=Exists)."
+        try:
+            self._capture_batch_resources(handle)
+            placements = dict(handle.meta.get("batchsandbox_pod_placements") or {})
+            actual_nodes = {
+                str((place or {}).get("node_name") or "")
+                for place in placements.values()
+            }
+            actual_nodes.discard("")
+            if len(actual_nodes) != 1:
+                raise RuntimeError(
+                    f"opensandbox_batch expected single worker placement on "
+                    f"{expected_node!r}; got nodes={sorted(actual_nodes)!r}. "
+                    "Run placement_preflight --apply-batch-template before the matrix "
+                    "(default OS template tolerates control-plane via operator=Exists)."
+                )
+            actual = next(iter(actual_nodes))
+            verify_placement(
+                actual_node=actual, expected_node=expected_node, platform=self.name
             )
-        actual = next(iter(actual_nodes))
-        verify_placement(
-            actual_node=actual, expected_node=expected_node, platform=self.name
-        )
-        handle.meta["node_name"] = actual
-        self._capture_deployed_versions(
-            handle,
-            deployments=("opensandbox-server", "opensandbox-controller-manager"),
-        )
-        return handle
+            handle.meta["node_name"] = actual
+            if not self._prepared:
+                self._capture_deployed_versions(
+                    handle,
+                    deployments=("opensandbox-server", "opensandbox-controller-manager"),
+                )
+            return handle
+        except Exception:
+            try:
+                self.release(handle)
+            except Exception:  # noqa: BLE001
+                pass
+            raise
 
     def observe_lifecycle(self, handle: LogicalHandle) -> Dict[str, Any]:
         """Passive Batch lifecycle via Kubernetes CR/Pod — never SDK reconnect."""
@@ -476,6 +533,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         deadline = self._clock() + self.reclaim_timeout_s
         cr_gone = False
         last_error = ""
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             got = self._kubectl(
                 "get",
@@ -487,10 +545,15 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             )
             if kubectl_not_found(got):
                 cr_gone = True
+                logical_ns = mono_ns_from_clock(self._clock)
+                result["logical_deleted_t_mono_ns"] = logical_ns
+                result["logical_deleted_t_mono"] = logical_ns / 1_000_000_000.0
                 break
             if got.returncode != 0:
                 last_error = (got.stderr or got.stdout or "").strip()[:500]
-            self._sleeper(1)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         result["logical_deleted"] = cr_gone
         if not cr_gone:
             result["physically_reclaimed"] = False
@@ -503,6 +566,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
         all_pods_gone = True
         last_error = ""
         deadline = self._clock() + self.reclaim_timeout_s
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             all_pods_gone = True
             for pod in pod_names:
@@ -523,7 +587,9 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
                     return result
             if all_pods_gone:
                 break
-            self._sleeper(1)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         result["physically_reclaimed"] = all_pods_gone
         if not all_pods_gone:
             result["error"] = last_error or "batchsandbox pod still present"
@@ -545,4 +611,7 @@ class OpenSandboxBatchAdapter(OpenSandboxAdapterBase):
             result["physically_reclaimed"] = False
         else:
             result["physically_reclaimed"] = True
+            reclaim_ns = mono_ns_from_clock(self._clock)
+            result["reclaim_confirmed_t_mono_ns"] = reclaim_ns
+            result["reclaim_confirmed_t_mono"] = reclaim_ns / 1_000_000_000.0
         return result

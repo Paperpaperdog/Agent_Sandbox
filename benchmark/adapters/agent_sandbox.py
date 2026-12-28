@@ -9,10 +9,18 @@ import shlex
 import subprocess
 import time
 import uuid
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional
 from urllib.parse import quote
 
-from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.base import (
+    POLL_INITIAL_S,
+    POLL_MAX_S,
+    JobHandle,
+    LogicalHandle,
+    build_probe_result,
+    mono_ns_from_clock,
+    sleep_backoff,
+)
 from benchmark.adapters.workload_launch import (
     kubectl_not_found,
     merge_launch_meta,
@@ -91,6 +99,12 @@ class AgentSandboxAdapter:
         self.kubeconfig = kubeconfig or os.environ.get("KUBECONFIG")
         self.context = context
         self.ssh_user = ssh_user
+        self._clock: Callable[[], float] = time.monotonic
+        self._sleeper: Callable[[float], None] = time.sleep
+        self._prepared = False
+        self._prepared_namespace: Optional[str] = None
+        self._prepared_node: Optional[str] = None
+        self._prepared_versions: Optional[Dict[str, Any]] = None
 
     def _kubectl_base(self) -> list[str]:
         cmd = ["kubectl"]
@@ -172,9 +186,11 @@ class AgentSandboxAdapter:
         return name
 
     def _wait_ready(self, sandbox_name: str) -> Dict[str, Any]:
-        deadline = time.monotonic() + self.ready_timeout_s
+        deadline = self._clock() + self.ready_timeout_s
         last_error = ""
-        while time.monotonic() < deadline:
+        poll_cap = min(self.poll_interval_s, POLL_MAX_S)
+        poll_s = min(POLL_INITIAL_S, poll_cap)
+        while self._clock() < deadline:
             result = self._kubectl(
                 "get",
                 "sandbox",
@@ -205,11 +221,69 @@ class AgentSandboxAdapter:
                     last_error = str(failures[0].get("message") or failures[0])
             else:
                 last_error = result.stderr.strip()
-            time.sleep(min(self.poll_interval_s, max(0.0, deadline - time.monotonic())))
+            poll_s = sleep_backoff(
+                self._sleeper,
+                poll_s,
+                deadline - self._clock(),
+                max_s=poll_cap,
+            )
         raise TimeoutError(
             f"Sandbox {sandbox_name} did not become Ready within "
             f"{self.ready_timeout_s:g}s: {last_error}"
         )
+
+    def platform_versions(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        ver = self._kubectl("version", "-o", "json", check=False)
+        if ver.returncode == 0 and ver.stdout.strip():
+            try:
+                data = json.loads(ver.stdout)
+                out["kubernetes_server"] = (data.get("serverVersion") or {}).get("gitVersion", "")
+                out["kubernetes_client"] = (data.get("clientVersion") or {}).get("gitVersion", "")
+            except json.JSONDecodeError:
+                out["kubernetes_raw"] = ver.stdout[:500]
+        ctrl = self._kubectl(
+            "get",
+            "deployment",
+            "agent-sandbox-controller",
+            "-n",
+            "agent-sandbox-system",
+            "-o",
+            "json",
+            check=False,
+        )
+        if ctrl.returncode == 0 and ctrl.stdout.strip():
+            try:
+                doc = json.loads(ctrl.stdout)
+                containers = (
+                    (((doc.get("spec") or {}).get("template") or {}).get("spec") or {})
+                    .get("containers")
+                    or []
+                )
+                if containers:
+                    out["agent_sandbox_controller_image"] = containers[0].get("image")
+            except json.JSONDecodeError:
+                pass
+        return out
+
+    def prepare(self, config: Mapping[str, Any]) -> Dict[str, Any]:
+        """One-time namespace & version discovery outside the acquire timer."""
+        namespace = str(config.get("namespace", self.namespace))
+        self.namespace = namespace
+        self._kubectl("create", "namespace", namespace, check=False)
+        from benchmark.adapters.placement import resolve_workload_node
+
+        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
+        versions = self.platform_versions()
+        self._prepared = True
+        self._prepared_namespace = namespace
+        self._prepared_node = expected_node
+        self._prepared_versions = versions
+        return {
+            "namespace": namespace,
+            "expected_node": expected_node,
+            "platform_versions": versions,
+        }
 
     def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
         image = str(config.get("image", "")).strip()
@@ -267,7 +341,12 @@ class AgentSandboxAdapter:
             "restartPolicy": "Never",
             "containers": [container],
         }
-        expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
+        if self._prepared and self._prepared_namespace == namespace and self._prepared_node:
+            expected_node = self._prepared_node
+            versions = dict(self._prepared_versions or {})
+        else:
+            expected_node = resolve_workload_node(kubectl_cmd=self._kubectl_base())
+            versions = {}
         apply_node_selector(pod_spec, expected_node)
         manifest = {
             "apiVersion": "agents.x-k8s.io/v1beta1",
@@ -294,6 +373,13 @@ class AgentSandboxAdapter:
                 "namespace": namespace,
                 "sandbox": sandbox_name,
                 "transport": "kubectl_exec",
+                "platform_versions": versions,
+                "resource_accounting_boundary": "agent_sandbox_pod_cgroup",
+                "native_idle_policy": {
+                    "operating_mode": "Running",
+                    "auto_suspend_on_idle": False,
+                    "client_transport_stateless_exec": True,
+                },
             },
         )
         merge_launch_meta(
@@ -404,14 +490,48 @@ class AgentSandboxAdapter:
             time.sleep(min(self.poll_interval_s, remaining))
         return None
 
+    def probe_first_command(self, handle: LogicalHandle, nonce: str) -> Dict[str, Any]:
+        """Execute a non-mutating nonce command through Agent Sandbox's normal exec path (LC02)."""
+        try:
+            proc = self._exec(
+                handle,
+                "/bin/sh",
+                "-c",
+                'cd /tmp 2>/dev/null || true; printf "%s" "$1"',
+                "probe",
+                nonce,
+            )
+            return build_probe_result(
+                nonce,
+                exit_code=proc.returncode,
+                stdout=proc.stdout or "",
+                stderr=proc.stderr or "",
+                transport="kubectl_exec",
+            )
+        except Exception as exc:  # noqa: BLE001
+            return build_probe_result(
+                nonce,
+                exit_code=1,
+                stdout="",
+                stderr=str(exc),
+                transport="kubectl_exec",
+            )
+
     def status(self, handle: LogicalHandle, job: JobHandle) -> Dict[str, Any]:
-        result = self._exec(
-            handle,
-            "sh",
-            "-c",
-            "curl --fail --silent --show-error "
-            f"'http://localhost:{self.replay_port}/status?job_id={quote(job.job_id)}'",
-        )
+        try:
+            result = self._exec(
+                handle,
+                "sh",
+                "-c",
+                "curl --fail --silent --show-error "
+                f"'http://localhost:{self.replay_port}/status?job_id={quote(job.job_id)}'",
+            )
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "status": "TRANSPORT_ERROR",
+                "failure_class": "transport_failure",
+                "error": str(exc),
+            }
         try:
             data = json.loads(result.stdout)
         except json.JSONDecodeError as exc:
@@ -461,13 +581,16 @@ class AgentSandboxAdapter:
         return {**data, "exit_code": exit_code, "completed_step": completed_step}
 
     def health(self, handle: LogicalHandle) -> Dict[str, Any]:
-        result = self._exec(
-            handle,
-            "sh",
-            "-c",
-            f"curl --fail --silent --show-error "
-            f"http://localhost:{self.replay_port}/health",
-        )
+        try:
+            result = self._exec(
+                handle,
+                "sh",
+                "-c",
+                f"curl --fail --silent --show-error "
+                f"http://localhost:{self.replay_port}/health",
+            )
+        except Exception as exc:  # noqa: BLE001
+            return {"failure_class": "transport_failure", "error": str(exc)}
         try:
             return json.loads(result.stdout)
         except json.JSONDecodeError as exc:
@@ -587,8 +710,6 @@ class AgentSandboxAdapter:
             check=False,
             timeout_s=self.delete_timeout_s + 10,
         )
-        if deleted.returncode != 0 and not kubectl_not_found(deleted):
-            raise RuntimeError(f"Sandbox deletion failed: {deleted.stderr.strip()}")
         logical_deleted = deleted.returncode == 0 or kubectl_not_found(deleted)
         result: Dict[str, Any] = {
             "logical_deleted": logical_deleted,
@@ -603,12 +724,17 @@ class AgentSandboxAdapter:
             result["unavailable_reason"] = "delete_api_or_transport_failure"
             result["delete_stderr"] = (deleted.stderr or "")[:300]
             return result
+        logical_ns = mono_ns_from_clock(self._clock)
+        result["logical_deleted_t_mono_ns"] = logical_ns
+        result["logical_deleted_t_mono"] = logical_ns / 1_000_000_000.0
 
         pod_gone = False
         if pod_name:
-            deadline = time.monotonic() + self.delete_timeout_s
+            deadline = self._clock() + self.reclaim_timeout_s
             last_get_error = ""
-            while time.monotonic() < deadline:
+            poll_cap = min(self.poll_interval_s, POLL_MAX_S)
+            poll_s = min(POLL_INITIAL_S, poll_cap)
+            while self._clock() < deadline:
                 pod = self._kubectl(
                     "get",
                     "pod",
@@ -622,8 +748,11 @@ class AgentSandboxAdapter:
                     break
                 if pod.returncode != 0:
                     last_get_error = (pod.stderr or pod.stdout or "").strip()[:300]
-                time.sleep(
-                    min(self.poll_interval_s, max(0.0, deadline - time.monotonic()))
+                poll_s = sleep_backoff(
+                    self._sleeper,
+                    poll_s,
+                    deadline - self._clock(),
+                    max_s=poll_cap,
                 )
             result["pod_reclaimed"] = pod_gone
             if not pod_gone:
@@ -645,6 +774,10 @@ class AgentSandboxAdapter:
         probe = probe_pod_cgroup_reclaim(node, uid, ssh_user=self.ssh_user)
         result["physically_reclaimed"] = probe.get("physically_reclaimed")
         result["cgroup_present"] = probe.get("cgroup_present")
+        if probe.get("physically_reclaimed") is True:
+            reclaim_ns = mono_ns_from_clock(self._clock)
+            result["reclaim_confirmed_t_mono_ns"] = reclaim_ns
+            result["reclaim_confirmed_t_mono"] = reclaim_ns / 1_000_000_000.0
         if probe.get("unavailable_reason"):
             result["unavailable_reason"] = probe["unavailable_reason"]
         if probe.get("probe_stderr"):

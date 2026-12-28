@@ -11,11 +11,19 @@ import os
 import subprocess
 import time
 import uuid
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
+from urllib.error import HTTPError
 from urllib.parse import quote, urljoin
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
-from benchmark.adapters.base import JobHandle, LogicalHandle
+from benchmark.adapters.base import (
+    POLL_INITIAL_S,
+    JobHandle,
+    LogicalHandle,
+    build_probe_result,
+    mono_ns_from_clock,
+    sleep_backoff,
+)
 from benchmark.adapters.workload_launch import (
     kubectl_not_found,
     merge_launch_meta,
@@ -24,6 +32,7 @@ from benchmark.adapters.workload_launch import (
 )
 from benchmark.metrics.cgroup_sample import (
     probe_pod_cgroup_reclaim,
+    resolve_pod_placement,
     sample_native_pod_resources,
 )
 from benchmark.verifiers.django_11099 import IN_SANDBOX_DJANGO_VALIDATOR
@@ -75,7 +84,12 @@ class NativePodAdapter:
         self.reclaim_timeout_s = reclaim_timeout_s
         self._pf: Optional[subprocess.Popen[str]] = None
         self._pod_name = ""
-        self._clock = time.monotonic
+        self._clock: Callable[[], float] = time.monotonic
+        self._sleeper: Callable[[float], None] = time.sleep
+        self._prepared = False
+        self._prepared_namespace: Optional[str] = None
+        self._prepared_node: Optional[str] = None
+        self._prepared_versions: Optional[Dict[str, Any]] = None
 
     def _cmd(self, *args: str) -> List[str]:
         cmd = ["kubectl"]
@@ -125,14 +139,18 @@ class NativePodAdapter:
         t_h = self._clock()
         deadline = self._clock() + 60
         last_err = ""
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             try:
-                health(f"http://127.0.0.1:{self.local_port}")
+                health_payload = health(f"http://127.0.0.1:{self.local_port}")
                 timing["health_s"] = self._clock() - t_h
+                timing["health_payload"] = health_payload
                 return timing
             except Exception as exc:  # noqa: BLE001
                 last_err = str(exc)
-                time.sleep(0.5)
+                poll_s = sleep_backoff(
+                    self._sleeper, poll_s, deadline - self._clock()
+                )
         raise RuntimeError(f"port-forward /health not reachable: {last_err}")
 
     def _stop_port_forward(self) -> None:
@@ -167,8 +185,27 @@ class NativePodAdapter:
         handle.meta["base_url"] = f"http://127.0.0.1:{self.local_port}"
         return {"already_up": False, **timing}
 
-    def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
+    def prepare(self, config: Mapping[str, Any]) -> Dict[str, Any]:
+        """One-time setup & version discovery outside the acquire timer."""
         self._require_tools()
+        namespace = str(config.get("namespace", self.namespace))
+        self.namespace = namespace
+        self._kubectl("create", "namespace", namespace, check=False)
+        from benchmark.adapters.placement import resolve_workload_node
+
+        expected_node = resolve_workload_node(kubectl_cmd=self._cmd())
+        versions = self.platform_versions()
+        self._prepared = True
+        self._prepared_namespace = namespace
+        self._prepared_node = expected_node
+        self._prepared_versions = versions
+        return {
+            "namespace": namespace,
+            "expected_node": expected_node,
+            "platform_versions": versions,
+        }
+
+    def acquire(self, config: Mapping[str, Any]) -> LogicalHandle:
         image = str(config.get("image", self.image))
         name = str(config.get("pod_name", f"sweperf-{uuid.uuid4().hex[:8]}"))
         namespace = str(config.get("namespace", self.namespace))
@@ -185,7 +222,23 @@ class NativePodAdapter:
         }
         command = resolve_container_command(launch_cfg)
 
-        self._kubectl("create", "namespace", namespace, check=False)
+        from benchmark.adapters.placement import (
+            apply_node_selector,
+            resolve_workload_node,
+            verify_placement,
+        )
+
+        if not self._prepared or self._prepared_namespace != namespace:
+            self._require_tools()
+            self._kubectl("create", "namespace", namespace, check=False)
+            expected_node = resolve_workload_node(kubectl_cmd=self._cmd())
+            versions = self.platform_versions()
+        else:
+            expected_node = str(self._prepared_node or "")
+            if not expected_node:
+                expected_node = resolve_workload_node(kubectl_cmd=self._cmd())
+            versions = dict(self._prepared_versions or {})
+
         container: Dict[str, Any] = {
             "name": "sweperf",
             "image": image,
@@ -207,17 +260,11 @@ class NativePodAdapter:
                 "initialDelaySeconds": 3,
                 "periodSeconds": 2,
             }
-        from benchmark.adapters.placement import (
-            apply_node_selector,
-            resolve_workload_node,
-            verify_placement,
-        )
 
         pod_spec: Dict[str, Any] = {
             "restartPolicy": "Never",
             "containers": [container],
         }
-        expected_node = resolve_workload_node(kubectl_cmd=self._cmd())
         apply_node_selector(pod_spec, expected_node)
         pod = {
             "apiVersion": "v1",
@@ -243,13 +290,16 @@ class NativePodAdapter:
             raise RuntimeError(f"kubectl apply failed: {apply.stderr.strip()}")
 
         deadline = self._clock() + int(config.get("ready_timeout_s", 300))
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             got = self._kubectl(
                 "get", "pod", name, "-n", namespace, "-o", "jsonpath={.status.phase}", check=False
             )
             if got.stdout.strip() == "Running":
                 break
-            time.sleep(2)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         else:
             describe = self._kubectl("describe", "pod", name, "-n", namespace, check=False)
             raise RuntimeError(f"pod not Running before timeout\n{describe.stdout}\n{describe.stderr}")
@@ -260,11 +310,15 @@ class NativePodAdapter:
         node = self._kubectl(
             "get", "pod", name, "-n", namespace, "-o", "jsonpath={.spec.nodeName}", check=False
         ).stdout.strip()
+        node_ip = self._kubectl(
+            "get", "pod", name, "-n", namespace, "-o", "jsonpath={.status.hostIP}", check=False
+        ).stdout.strip()
         verify_placement(
             actual_node=node, expected_node=expected_node, platform=self.name
         )
 
         timing = self._start_port_forward(namespace, name)
+        health_payload = timing.pop("health_payload", None)
         base = f"http://127.0.0.1:{self.local_port}"
         handle = LogicalHandle(
             platform=self.name,
@@ -274,6 +328,7 @@ class NativePodAdapter:
                 "pod": name,
                 "pod_uid": uid,
                 "node_name": node,
+                "node_ip": node_ip,
                 "expected_node": expected_node,
                 "base_url": base,
                 "transport": "kubectl_port_forward",
@@ -285,7 +340,7 @@ class NativePodAdapter:
                     "client_transport_paused_during_idle": True,
                     "no_explicit_suspend": True,
                 },
-                "platform_versions": self.platform_versions(),
+                "platform_versions": versions,
                 "acquire_transport_timing": timing,
             },
         )
@@ -296,12 +351,73 @@ class NativePodAdapter:
             cpu=cpu,
             memory=memory,
         )
-        try:
-            handle.meta["health"] = health(base)
-        except Exception as exc:  # noqa: BLE001
-            self.release(handle)
-            raise RuntimeError(f"replay /health not reachable via port-forward: {exc}") from exc
+        if health_payload is not None:
+            handle.meta["health"] = health_payload
+        else:
+            try:
+                handle.meta["health"] = health(base)
+            except Exception as exc:  # noqa: BLE001
+                self.release(handle)
+                raise RuntimeError(f"replay /health not reachable via port-forward: {exc}") from exc
         return handle
+
+    def probe_first_command(self, handle: LogicalHandle, nonce: str) -> Dict[str, Any]:
+        """Execute a non-mutating nonce command through Native Pod's normal path (LC02)."""
+        base = str(handle.meta.get("base_url") or f"http://127.0.0.1:{self.local_port}")
+        req = Request(
+            urljoin(base.rstrip("/") + "/", "probe"),
+            data=json.dumps({"nonce": nonce}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return build_probe_result(
+                nonce,
+                exit_code=int(data.get("exit_code", 0 if data.get("ok") else 1)),
+                stdout=str(data.get("stdout") or ""),
+                stderr=str(data.get("stderr") or ""),
+                transport="http_probe_port_forward",
+                probe_exec_ms=data.get("probe_exec_ms"),
+            )
+        except HTTPError as exc:
+            code = exc.code
+            exc.close()
+            if code != 404:
+                return build_probe_result(
+                    nonce,
+                    exit_code=1,
+                    stdout="",
+                    stderr=f"http_probe_error_{code}",
+                    transport="http_probe_port_forward",
+                )
+        except Exception:  # noqa: BLE001
+            # Fall back to kubectl exec for v1 images without /probe.
+            pass
+
+        namespace = str(handle.meta.get("namespace", self.namespace))
+        pod = str(handle.meta.get("pod") or self._pod_name)
+        proc = self._kubectl(
+            "exec",
+            "-n",
+            namespace,
+            pod,
+            "--",
+            "/bin/sh",
+            "-c",
+            'cd /tmp 2>/dev/null || true; printf "%s" "$1"',
+            "probe",
+            nonce,
+            check=False,
+        )
+        return build_probe_result(
+            nonce,
+            exit_code=proc.returncode,
+            stdout=proc.stdout or "",
+            stderr=proc.stderr or "",
+            transport="kubectl_exec",
+        )
 
     def verify_trace_sha256(self, handle: LogicalHandle, expected: str) -> Dict[str, Any]:
         namespace = str(handle.meta.get("namespace", self.namespace))
@@ -484,12 +600,20 @@ class NativePodAdapter:
         namespace = str(handle.meta.get("namespace", self.namespace))
         pod = handle.meta.get("pod")
         uid = str(handle.meta.get("pod_uid") or "")
-        node = str(handle.meta.get("node_name") or "")
+        node_name = str(handle.meta.get("node_name") or "")
+        node_ip = str(handle.meta.get("node_ip") or "")
+        if pod and (not uid or not node_ip):
+            place = resolve_pod_placement(self._cmd(), namespace, str(pod))
+            uid = uid or str(place.get("uid") or "")
+            node_ip = node_ip or str(place.get("node_ip") or "")
+            node_name = node_name or str(place.get("node_name") or "")
+        node = node_ip or node_name
         result: Dict[str, Any] = {
             "logical_deleted": False,
             "physically_reclaimed": None,
             "pod": pod,
             "uid": uid,
+            "node": node,
         }
         if not pod:
             return result
@@ -507,23 +631,33 @@ class NativePodAdapter:
         deadline = self._clock() + self.reclaim_timeout_s
         gone = False
         last_get_error = ""
+        poll_s = POLL_INITIAL_S
         while self._clock() < deadline:
             got = self._kubectl("get", "pod", str(pod), "-n", namespace, check=False)
             if kubectl_not_found(got):
                 gone = True
+                logical_ns = mono_ns_from_clock(self._clock)
+                result["logical_deleted_t_mono_ns"] = logical_ns
+                result["logical_deleted_t_mono"] = logical_ns / 1_000_000_000.0
                 break
             if got.returncode != 0:
                 last_get_error = (got.stderr or got.stdout or "").strip()[:300]
                 result["unavailable_reason"] = "get_api_or_transport_failure"
                 result["get_stderr"] = last_get_error
                 # Do not claim deletion; keep polling until timeout.
-            time.sleep(1)
+            poll_s = sleep_backoff(
+                self._sleeper, poll_s, deadline - self._clock()
+            )
         result["logical_deleted"] = gone
         if gone and uid and node:
             # Tri-state probe: SSH failure must not look like successful reclaim.
             probe = probe_pod_cgroup_reclaim(node, uid, ssh_user=self.ssh_user)
             result["physically_reclaimed"] = probe.get("physically_reclaimed")
             result["cgroup_present"] = probe.get("cgroup_present")
+            if probe.get("physically_reclaimed") is True:
+                reclaim_ns = mono_ns_from_clock(self._clock)
+                result["reclaim_confirmed_t_mono_ns"] = reclaim_ns
+                result["reclaim_confirmed_t_mono"] = reclaim_ns / 1_000_000_000.0
             if probe.get("unavailable_reason"):
                 result["unavailable_reason"] = probe["unavailable_reason"]
             if probe.get("probe_stderr"):
